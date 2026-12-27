@@ -74,16 +74,22 @@ export function makeView(newCanvas) {
   const wave = (x, t, h) => h * (Math.sin(x * 0.9 + t * 1.25) * 0.6 + Math.sin(x * 1.7 - t * 1.9) * 0.4);
   function surface(t, h) { c.strokeStyle = '#e8f3ec'; c.lineWidth = 2; c.beginPath(); for (let px = -4; px <= v.W + 4; px += 10) { const x = (px - v.W / 2) / v.px + v.cam.x; c.lineTo(px, Y(wave(x, t, h))); } c.stroke(); }
 
+  /** On the glass over the raft: how many lie in a bundle, and where a thing in the hand would go. */
+  function counts(g, hover, at = 0) {
+    const r = g.raft, s = v.px, w = r.width * s; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt);
+    if (hover) { c.strokeStyle = '#fff'; c.setLineDash([5, 5]); c.lineWidth = 2; const k = THINGS[hover.kind]; if (hover.how === 'widen') c.strokeRect(hover.side > 0 ? w / 2 : -w / 2 - s * 0.8, 0, s * 0.8, s * HULL); else if (hover.how === 'under') c.strokeRect((hover.x - k.w / 2) * s, HULL * s, k.w * s, k.h * s); else c.strokeRect((hover.x - k.w / 2) * s, -k.h * s, k.w * s, k.h * s); c.setLineDash([]); }
+    if (g.phase !== 'dive') for (const a of r.deck) { const n = a.n || 1; if (n > 1) { c.save(); c.translate((a.x + a.w * 0.42) * s, -(a.y + a.h) * s); c.rotate(-r.tilt); c.fillStyle = '#07151acc'; c.beginPath(); c.roundRect(-7.5, -7, 15, 14, 7); c.fill(); words(String(n), 0, 0.5, 11, '#fff', 'center', 600); c.restore(); } }
+    c.restore();
+  }
   function raft(g, t, at = 0, hover) {
     const r = g.raft, s = v.px; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt); const w = r.width * s;
     // Lashed under the hull: floats and barrels lift, iron steadies.
     for (const a of r.under) item(a.kind, a.x * s, (HULL + 0.02 + a.y + a.h / 2) * s, s);
     c.fillStyle = '#6a5236'; c.strokeStyle = '#4a3a26'; c.lineWidth = 2; for (let x = -w / 2; x < w / 2 - 2; x += s * 0.8) { const q = Math.min(s * 0.8, w / 2 - x); c.beginPath(); c.roundRect(x, s * 0.1, q, s * HULL - s * 0.1, q * 0.3); c.fill(); c.stroke(); } c.fillStyle = '#a5855c'; c.fillRect(-w / 2, 0, w, s * 0.17);
     c.strokeStyle = '#6f5a3f'; c.lineWidth = s * 0.14; line(0, 0, 0, -s * 3.7); v.sea.sail(c, g, s, t);
-    if (hover) { c.strokeStyle = '#fff'; c.setLineDash([5, 5]); c.lineWidth = 2; const k = THINGS[hover.kind]; if (hover.how === 'widen') c.strokeRect(hover.side > 0 ? w / 2 : -w / 2 - s * 0.8, 0, s * 0.8, s * HULL); else if (hover.how === 'under') c.strokeRect((hover.x - k.w / 2) * s, HULL * s, k.w * s, k.h * s); else c.strokeRect((hover.x - k.w / 2) * s, -k.h * s, k.w * s, k.h * s); c.setLineDash([]); }
-    for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) item(a.kind, (a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0)) * s, -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0)) * s, s); if (n > 1 && g.phase !== 'dive') { c.save(); c.translate((a.x + a.w * 0.42) * s, -(a.y + a.h) * s); c.rotate(-r.tilt); c.fillStyle = '#07151acc'; c.beginPath(); c.roundRect(-7.5, -7, 15, 14, 7); c.fill(); words(String(n), 0, 0.5, 11, '#fff', 'center', 600); c.restore(); } }
+    for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) item(a.kind, (a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0)) * s, -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0)) * s, s); }
     if (g.phase !== 'dive') person(r.body * s, -s * 0.95, s, -r.tilt * 0.7, 0, null, 0);
-    c.restore();
+    c.restore(); counts(g, hover, at);
   }
 
   function darkness(g, glows, day, fear) {
@@ -108,7 +114,7 @@ export function makeView(newCanvas) {
     c = ctx; v.clock += dt; if (g.phase === 'dive') return dive(g, ui, dt, v.clock, 1 - g.sun * 0.9, g.sun); v.fear = 0; v.sea.draw(ctx, g, ui, dt, v.clock);
   };
   // What the sea view may use.
-  v.kit = { X, Y, item, person, wave, surface, camera, circle, line, words, darkness, raft: (...a) => raft(...a), sea: (...a) => sea(...a), use: ctx => { c = ctx; } };
+  v.kit = { X, Y, item, person, wave, surface, camera, circle, line, words, darkness, counts: (...a) => counts(...a), raft: (...a) => raft(...a), sea: (...a) => sea(...a), use: ctx => { c = ctx; } };
 
   /** Long, dark, and only its eye shows until your light finds it. */
   function hunter(h, t, s) {
@@ -151,11 +157,16 @@ export function makeView(newCanvas) {
     for (const q of site.glows) if (!q.taken && seen(q.x, q.y)) { c.fillStyle = GLOW; if (q.grows) { c.strokeStyle = GLOW; c.lineWidth = 2; for (const [a, h] of [[-0.3, 0.35], [0, 0.6], [0.28, 0.42]]) { line(X(q.x + a), Y(q.y + 0.3), X(q.x + a * 1.2), Y(q.y + 0.3 - h)); c.beginPath(); c.arc(X(q.x + a * 1.2), Y(q.y + 0.3 - h), 5 + Math.sin(t * 2 + a * 9), Math.PI, 0); c.fill(); } continue; } for (let i = 0; i < 6; i++) { c.globalAlpha = 0.5 + 0.4 * Math.sin(t * 2 + i + q.beat); circle(X(q.x + Math.cos(i * 1.05 + t * 0.4) * 0.45), Y(q.y + Math.sin(i * 2.1 + t * 0.5) * 0.35), 2.6); } c.globalAlpha = 1; }
     for (const j of site.jellies) if (seen(j.x, j.y)) { const p = Math.sin(j.beat * 1.6), r = s * (0.5 + 0.06 * p); c.fillStyle = j.sting ? '#ffffff99' : '#d48fb866'; c.strokeStyle = '#eab6d3'; c.lineWidth = 2; c.beginPath(); c.ellipse(X(j.x), Y(j.y), r, r * (0.8 - p * 0.12), 0, Math.PI, 0); c.fill(); c.stroke(); c.lineWidth = 1.5; for (const q of [-0.6, -0.2, 0.2, 0.6]) { c.beginPath(); c.moveTo(X(j.x) + q * r, Y(j.y)); c.quadraticCurveTo(X(j.x) + q * r + 6 * p, Y(j.y) + r * 0.8, X(j.x) + q * r, Y(j.y) + r * 1.5); c.stroke(); } }
     c.strokeStyle = GLOW; c.globalAlpha = 0.25 + 0.6 * d.stir; c.fillStyle = GLOW; circle(px + s * 0.3 * d.face, py + s * 0.28, 3 + 2 * d.stir); c.globalAlpha = 1;
+    v.hints(c, g, ui);
+  }
+  /** On the glass in a dive: what a thumb is doing, and what it could take. */
+  v.hints = (ctx, g, ui) => {
+    c = ctx; const d = g.dive, site = g.site, s = v.px, px = X(d.x), py = Y(d.y);
     // What the other thumb would take.
     const n = d.work || d.near; if (n) { const nx = X(n.x), ny = Y(n.y), r = Math.max(THINGS[n.kind].w, THINGS[n.kind].h) * s * 0.62 + 5; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash(d.work ? [] : [4, 5]); if (!d.work) c.stroke(); c.setLineDash([]); if (d.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * (1 - n.pin / THINGS[n.kind].pin)); c.stroke(); } c.globalAlpha = 1; }
     if (d.aim) { const q = d.aim, r = (site.hunters.includes(q) ? 1.5 : 0.6) * s + 5, nx = X(q.x), ny = Y(q.y); c.strokeStyle = '#ff7a5c'; c.lineWidth = 2.5; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.stroke(); c.globalAlpha = 0.5; line(px, py, nx, ny); c.globalAlpha = 1; }
     if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff2e'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff2e'; circle(bx, by, 16); }
     if (ui.hold > 0) { c.strokeStyle = '#ffffff88'; c.lineWidth = 4; c.beginPath(); c.arc(ui.hx, ui.hy, 40, -1.57, -1.57 + 6.283 * ui.hold); c.stroke(); }
-  }
+  };
   return v;
 }

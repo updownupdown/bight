@@ -66,18 +66,18 @@ export function makeSeaView(v) {
     // Wind on the water: streaks that run the way it blows.
     const wd = g.wind(), rel = turn(wd.to - g.look) * Math.PI / 180, vx = Math.sin(rel) * wd.force * 0.05, vy = -Math.cos(rel) * wd.force * 0.05 + (g.phase === 'sail' ? g.sail.speed * 0.075 : 0); c.strokeStyle = dim ? '#5c7480' : '#d5e6de'; for (const f of streaks) { f[0] = (f[0] + vx * v.dt + 1) % 1; f[1] = (f[1] + vy * v.dt + 1) % 1; const d = f[1] * f[1], sy2 = y + 5 + d * (Y(0) - y - 12), len = (4 + 20 * d) * f[2]; c.globalAlpha = 0.14 + 0.3 * d; c.lineWidth = 1 + d; line(f[0] * W - len * Math.sin(rel), sy2 + len * 0.25 * Math.cos(rel), f[0] * W + len * Math.sin(rel), sy2 - len * 0.25 * Math.cos(rel)); } c.globalAlpha = 1;
     q.signs = signs.filter(s => s.sx > -10 && s.sx < W + 10);
-    c.fillStyle = '#fff'; for (const s of q.signs) if (g.notes.some(n => n.day === g.day && n.id === s.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5)) { c.globalAlpha = 0.85; c.beginPath(); c.moveTo(s.sx, y - 1); c.lineTo(s.sx - 5, y + 9); c.lineTo(s.sx + 5, y + 9); c.fill(); } c.globalAlpha = 1;
-    // The way you mean to go.
-    if (g.phase === 'sail') { const a = clamp(q.at(g.sail.want, g), 12, W - 12); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a - 7, y - 13); c.lineTo(a, y - 5); c.lineTo(a + 7, y - 13); c.stroke(); }
     return night;
   }
 
   /** How close to look: the whole raft and a little water at both ends, however long it has grown. Closer while something is carried, if there is room. */
   const room = (g, ui) => { const all = v.W / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
+  q.room = room;
+  /** Where to look, so that both ends of a long raft can be reached with something in the hand. */
+  q.edge = (g, ui) => { const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
   q.draw = (ctx, g, ui, dt, t) => {
     c = ctx; k.use(ctx); v.dt = dt; const sail = g.phase === 'sail', W = v.W;
-    q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; const edge = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0, spare = Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); k.camera(edge * spare, 0, v.tall ? 0.45 : 0.55, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
-    const y = q.level(), night = horizon(g, t, y, ui), day = 1 - night * 0.85 - (g.hour > 16 && night < 0.1 ? ramp(g.hour, 16, 19) * 0.3 : 0), marks = q.marks(g);
+    q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; k.camera(q.edge(g, ui), 0, v.tall ? 0.45 : 0.55, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
+    const y = q.level(), night = horizon(g, t, y, ui), day = 1 - night * 0.85 - (g.hour > 16 && night < 0.1 ? ramp(g.hour, 16, 19) * 0.3 : 0);
     if (g.place?.kind === 'island' && !sail) { land(W / 2, y + 16, Math.min(W * 0.36, 230), blend('#64806f', '#152028', night)); c.fillStyle = blend('#d9c58f', '#2a3036', night); c.beginPath(); c.ellipse(W / 2, y + 17, Math.min(W * 0.5, 320), 7, 0, 0, 6.3); c.fill(); }
     // The water in front, cut open to show what hangs below.
     const top = Y(0), wash = c.createLinearGradient(0, top, 0, top + 20 * v.px), pale = g.place && !sail ? 0.35 : 0; wash.addColorStop(0, blend(blend('#2f6d72', '#0c1c26', night), '#6fb5a8', pale * (1 - night))); wash.addColorStop(0.4, blend('#123740', '#060f16', night)); wash.addColorStop(1, '#040a0e'); c.fillStyle = wash; const swell = sail ? 0.13 + 0.1 * g.wind().force : 0.07; c.beginPath(); c.moveTo(0, v.H); for (let px = 0; px <= W + 10; px += 10) c.lineTo(px, Y(k.wave((px - W / 2) / v.px + (sail ? g.sail.t * g.sail.speed * 0.95 : 0), t, swell))); c.lineTo(W, v.H); c.fill();
@@ -85,24 +85,34 @@ export function makeSeaView(v) {
     k.raft(g, t, 0, ui.hover);
     // The line over the stern.
     const e = g.raft.width / 2, L = g.line, rx = X(-e + 0.1), ry = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e), bite = L.bite > 0, pull = bite ? 0.35 + 0.15 * Math.sin(t * 22) : 0, tx = rx - v.px * 1.15, ty = ry - v.px * (1.35 - pull); c.strokeStyle = '#d9c79c'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx, ry); c.quadraticCurveTo(rx - v.px * 0.5, ry - v.px * 1.3, tx, ty); c.stroke();
-    if (L.out) { c.strokeStyle = '#e8efe6'; c.lineWidth = 1.2; line(tx, ty, tx - v.px * (sail ? 0.9 : 0.1), Y(1.6)); } if (bite) { c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 16); c.beginPath(); c.arc(tx, ty, 24 + 5 * Math.sin(t * 10), 0, 6.3); c.stroke(); c.globalAlpha = 1; words('Pull!', tx, ty - 36, 15, '#ffe2a6', 'center', 700); }
+    if (L.out) { c.strokeStyle = '#e8efe6'; c.lineWidth = 1.2; line(tx, ty, tx - v.px * (sail ? 0.9 : 0.1), Y(1.6)); }
     c.strokeStyle = '#e8f3ec'; c.globalAlpha = 1 - night * 0.6; c.lineWidth = 2; c.beginPath(); for (let px = -4; px <= W + 8; px += 10) c.lineTo(px, Y(k.wave((px - W / 2) / v.px + (sail ? g.sail.t * g.sail.speed * 0.95 : 0), t, swell))); c.stroke(); c.globalAlpha = 1;
     if (sail) {
-      for (const it of g.sail.drift) { const x = X(it.x), yy = Y(k.wave(it.x + g.sail.t * g.sail.speed * 0.95, t, swell)) + 3; if (x < -40 || x > W + 40) continue; k.item(it.kind, x, yy, v.px * 1.1, Math.sin(t * 1.6 + it.bob) * 0.2); if (!g.sail.hook && Math.abs(it.x) < e + 4.4) { c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, yy, 25, 0, 6.3); c.stroke(); c.setLineDash([]); } }
+      for (const it of g.sail.drift) { const x = X(it.x), yy = Y(k.wave(it.x + g.sail.t * g.sail.speed * 0.95, t, swell)) + 3; if (x < -40 || x > W + 40) continue; k.item(it.kind, x, yy, v.px * 1.1, Math.sin(t * 1.6 + it.bob) * 0.2); }
       const hk = g.sail.hook; if (hk) { const far = hk.t < 0.35 ? hk.t / 0.35 : 1, x = lerp(X(0), X(hk.it.x), far), yy = lerp(Y(-1.2), Y(0), far) - Math.sin(far * Math.PI) * 26 * (hk.t < 0.35 ? 1 : 0); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; line(X(0), Y(-1.2), x, yy); c.fillStyle = '#c9d6cf'; circle(x, yy, 4); }
       const f = g.sail.speed; c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = Math.min(0.8, f * 0.4); for (const i of [0, 1, 2]) { c.beginPath(); c.moveTo(X(e), Y(0.1)); c.quadraticCurveTo(X(e + 0.4 + i * 0.25 * f), Y(-0.25 - 0.1 * i), X(e + 0.8 + i * 0.4 * f), Y(0.12)); c.stroke(); } c.globalAlpha = 1;
-    } else g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); k.item(it.kind, X(x), Y(yy) + Math.sin(t * 1.4 + i) * 3, v.px * 1.12); words(THINGS[it.kind].name + (it.n > 1 ? ` ×${it.n}` : ''), X(x), Y(yy) + v.px * 0.95, 12, '#c9d6cfaa'); });
+    } else g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); k.item(it.kind, X(x), Y(yy) + Math.sin(t * 1.4 + i) * 3, v.px * 1.12); });
+    if (night > 0.3) { c.fillStyle = `rgba(4,8,18,${0.32 * night})`; c.fillRect(0, Y(-4.2), W, v.H); const h = g.raft.deck.find(a => a.kind === 'hearth'); if (h) { const x = X(h.x), yy = Y(g.raft.low - 1), g2 = c.createRadialGradient(x, yy, 0, x, yy, 4.4 * v.px); g2.addColorStop(0, 'rgba(255,170,90,0.42)'); g2.addColorStop(1, 'rgba(255,150,80,0)'); c.fillStyle = g2; c.fillRect(x - 5 * v.px, yy - 5 * v.px, 10 * v.px, 10 * v.px); } }
+    if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); q.hints(ctx, g, ui, t, night);
+  };
+  /** Everything on the glass above water: marks, names and what a thumb could do here. */
+  q.hints = (ctx, g, ui, t, night) => {
+    c = ctx; k.use(ctx); const sail = g.phase === 'sail', W = v.W, y = q.level(), e = g.raft.width / 2, marks = q.marks(g);
+    c.fillStyle = '#fff'; for (const s of q.signs) if (g.notes.some(n => n.day === g.day && n.id === s.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5)) { c.globalAlpha = 0.85; c.beginPath(); c.moveTo(s.sx, y - 1); c.lineTo(s.sx - 5, y + 9); c.lineTo(s.sx + 5, y + 9); c.fill(); } c.globalAlpha = 1;
+    // The way you mean to go.
+    if (g.phase === 'sail') { const a = clamp(q.at(g.sail.want, g), 12, W - 12); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a - 7, y - 13); c.lineTo(a, y - 5); c.lineTo(a + 7, y - 13); c.stroke(); }
+    if (g.line.bite > 0) { const pull = 0.35 + 0.15 * Math.sin(t * 22), tx = X(-e + 0.1) - v.px * 1.15, ty = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e) - v.px * (1.35 - pull); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 16); c.beginPath(); c.arc(tx, ty, 24 + 5 * Math.sin(t * 10), 0, 6.3); c.stroke(); c.globalAlpha = 1; words('Pull!', tx, ty - 36, 15, '#ffe2a6', 'center', 700); }
+    if (sail && !g.sail.hook) for (const it of g.sail.drift) if (Math.abs(it.x) < e + 4.4 && X(it.x) > -40 && X(it.x) < W + 40) { c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(X(it.x), Y(0.05), 25, 0, 6.3); c.stroke(); c.setLineDash([]); }
+    if (!sail) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); words(THINGS[it.kind].name + (it.n > 1 ? ` ×${it.n}` : ''), X(x), Y(yy) + v.px * 0.95, 12, '#c9d6cfaa'); });
     if (ui.feed) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(X(ui.feed[0]), Y(ui.feed[1]), 32, 0, 6.3); c.stroke(); c.setLineDash([]); }
     if (!ui.drag) for (const m of marks) {
       if (!m.text) continue; const x = X(m.x), yy = Y(m.y), p = 0.5 + 0.5 * Math.sin(t * 2.4);
       if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.35 + 0.4 * p; for (const i of [0, 1]) { const y2 = yy + i * 9 + p * 4; c.beginPath(); c.moveTo(x - 9, y2); c.lineTo(x, y2 + 8); c.lineTo(x + 9, y2); c.stroke(); } c.globalAlpha = 1; words(m.text, x, yy + 38, 15, '#eef6f0', 'center', 600); }
       else if (m.id === 'anchor') { c.globalAlpha = m.call ? 0.75 + 0.25 * p : 0.5; c.strokeStyle = '#eef6f0'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, yy - 16, 4, 0, 6.3); c.moveTo(x, yy - 12); c.lineTo(x, yy + 8); c.moveTo(x - 11, yy); c.quadraticCurveTo(x - 8, yy + 9, x, yy + 9); c.quadraticCurveTo(x + 8, yy + 9, x + 11, yy); c.stroke(); if (m.call) { c.beginPath(); c.arc(x, yy - 3, 26 + 5 * p, 0, 6.3); c.stroke(); } words(m.text, x, yy + 34, 14, '#eef6f0', 'center', 600); c.globalAlpha = 1; }
-      else if (m.id === 'fetch') {  const col = FETCH[m.kind][1]; c.fillStyle = '#07151ad0'; c.beginPath(); c.arc(x, yy, 21, 0, 6.3); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); k.item(m.kind, x, yy, 26); words(m.text, x, yy + 33, 13, night > 0.5 ? '#e6efe9' : '#0c2026', 'center', 700); }
+      else if (m.id === 'fetch') {  const col = FETCH[m.kind][1]; c.fillStyle = '#07151ad0'; c.beginPath(); c.arc(x, yy, 21, 0, 6.3); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); k.item(m.kind, x, yy, 26); c.shadowColor = '#07151a'; c.shadowBlur = 6; words(m.text, x, yy + 33, 13, '#f2f1e4', 'center', 700); c.shadowBlur = 0; }
       else if (m.id === 'sleep') { c.fillStyle = '#07151ab0'; c.beginPath(); c.roundRect(x - 27, yy - 13, 54, 25, 12); c.fill(); words('Sleep', x, yy, 14.5, '#f4efe0', 'center', 700); }
       else words(m.text, x, yy + v.px * 0.12, 15, '#14262b', 'center', 700);
     }
-    if (night > 0.3) { c.fillStyle = `rgba(4,8,18,${0.32 * night})`; c.fillRect(0, Y(-4.2), W, v.H); const h = g.raft.deck.find(a => a.kind === 'hearth'); if (h) { const x = X(h.x), yy = Y(g.raft.low - 1), g2 = c.createRadialGradient(x, yy, 0, x, yy, 4.4 * v.px); g2.addColorStop(0, 'rgba(255,170,90,0.42)'); g2.addColorStop(1, 'rgba(255,150,80,0)'); c.fillStyle = g2; c.fillRect(x - 5 * v.px, yy - 5 * v.px, 10 * v.px, 10 * v.px); } }
-    if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15);
   };
   return q;
 }

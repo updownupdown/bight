@@ -1,0 +1,100 @@
+// The painting machine: a soft background worked out small, a small picture of all the light, and one stream of painted shapes over them.
+// Everything is in metres, y down from the waterline, as in the game.
+import { INK } from './hours.js';
+
+const HEAD = `precision highp float;
+uniform float uT; uniform vec4 uCam; uniform vec2 uPx; uniform vec3 uC[8]; uniform vec4 uSw,uD,uSky,uSun,uMoon,uWind; uniform vec4 uSea; uniform vec3 uHue; uniform sampler2D uTex,uLm,uNz,uFar;
+varying vec2 vU,vW,vS; varying vec4 vM,vC;
+#define cTop uC[0]
+#define cLow uC[1]
+#define cSun uC[2]
+#define cFar uC[3]
+#define cWater uC[4]
+#define cDeep uC[5]
+#define cLight uC[6]
+#define cShade uC[7]
+const vec3 INK=vec3(${INK.join(',')});
+float sm(float a,float b,float x){return smoothstep(a,b,x);}
+float wave(float x){return uSw.x*(sin((x+uSw.y)*.9+uT*1.25)*.6+sin((x+uSw.y)*1.7-uT*1.9)*.4);}
+// Under water: how much of the day is left at a depth, and the colour of the water there.
+float amb(float y){return exp(-max(y-1.5,0.)/uD.y)*uD.x;}
+vec3 sea(vec2 p){float y=max(p.y,0.),a=amb(y);vec3 c=mix(cWater*1.25,cDeep,sm(0.,8.,y));c=mix(c,dot(c,vec3(.3,.5,.2))*uHue*1.25,.62*sm(0.,6.,y));c=mix(INK*1.05+cDeep*uHue*.17*uD.x,c,.10+.90*sqrt(a));float b=(y-uD.z)/7.;c+=cWater*uHue*exp(-b*b)*.34*(.45+.55*uD.x);return mix(c,INK,sm(uD.z+4.,uD.z+20.,y)*.9);}
+`;
+const VS = `precision highp float; attribute vec4 a,m; attribute vec4 c; uniform vec4 uCam; varying vec2 vU,vW,vS; varying vec4 vM,vC;
+void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
+// uSky: horizon (share of the height), stars, rain, look in turns. uSun and uMoon: place in px, height, strength. uSea: travelled x, y, wind bearing, wind force.
+const BG = `
+vec3 sky(vec2 s){float hz=uSky.x,k=clamp(1.-s.y/hz,0.,1.);vec2 q=s*uPx,S=uSun.xy;float r=length((q-S)*vec2(.8,1.)),up=uSun.w;vec3 c=mix(cLow,cTop,pow(k,.62));c+=cSun*(exp(-r/58.)*.42+exp(-r/210.)*.24)*up;
+ c+=cSun*exp(-length(q-uMoon.xy)/70.)*.20*uMoon.w;
+ float u=uSky.w*10.+(s.x-.5)*uWind.z,v=(1.-k)*1.35;vec2 w=vec2(u*.3+uT*.0010,v*.62);float d=texture2D(uNz,w*.6+.3).x;float n=texture2D(uNz,w+vec2(d*.10,d*.05)).x,n2=texture2D(uNz,w+vec2(d*.10-.02,d*.05-.05)).x;
+ float cl=sm(.44,.74,n)*sm(1.,.72,k)*sm(0.,.22,k);vec3 lit=mix(cLow,cSun,.35+.4*exp(-r/190.)*up),dk=mix(cTop,cLow,.35);c=mix(c,mix(dk,lit,clamp((n-n2)*5.+.42+.4*exp(-r/150.)*up,0.,1.)),cl*.62);
+ c=mix(c,mix(cFar,cLow,.35)*mix(1.,.8,uSky.z),uSky.z*.72);c=mix(c,mix(cLow,cFar,.35),sm(.17,0.,k)*.5);
+ return c;}
+vec3 plain(vec2 s){float hz=uSky.x,wl=uSw.z,k=clamp((s.y-hz)/max(wl-hz,.001),0.,1.);vec2 q=s*uPx;
+ vec3 c=mix(mix(cLow,cFar,.62),mix(cWater,INK,.52),sm(0.,.62,k));c=mix(c,INK,sm(.45,1.05,k)*.62);
+ float z=1./(k+.055),X=(s.x-.5)*uPx.x*.013*z;vec2 f=vec2(uWind.x,uWind.y);vec2 P=vec2(X*f.y+z*f.x,-X*f.x+z*f.y)+uSea.xy;vec2 wd=vec2(sin(uSea.z),cos(uSea.z));float al=dot(P,wd),ac=dot(P,vec2(wd.y,-wd.x));
+ float n=texture2D(uNz,vec2(al*.055-uT*.022*uSea.w,ac*.17)).y,g=texture2D(uNz,vec2(al*.018-uT*.018*uSea.w,ac*.034)+.4).x;float fade=sm(.0,.10,k);
+ c=mix(c,INK*1.1,sm(.52,.74,g)*.42*fade);c+=mix(cLow,cLight,.4)*sm(.58,.82,n)*(.07+.20*sm(.45,.75,g))*fade*uD.w*(1.-.7*k);
+ float dx=(q.x-uSun.x)/(16.+90.*k),gl=texture2D(uNz,vec2(X*.05,z*.16-uT*.03)).z;c+=cSun*exp(-dx*dx)*sm(.50-.12*exp(-dx*dx),.70,gl)*uSun.w*(.85-.45*k);float mx=(q.x-uMoon.x)/(12.+60.*k);c+=cSun*exp(-mx*mx)*sm(.44,.66,gl)*uMoon.w*.55;
+ return mix(c,mix(cFar,cLow,.35),uSky.z*.45*(1.-k));}
+void main(){vec2 p=vW,s=vS;float W=wave(p.x);vec3 c;vec3 L=texture2D(uLm,vec2(s.x,1.-s.y)).rgb*2.;
+ if(p.y<W){c=s.y<uSky.x?sky(s):plain(s);c+=L*(cLow*.35+.05);}
+ else{c=sea(p);float d=p.y-W,a=amb(p.y);float sx=p.x+p.y*.24;float sh=texture2D(uNz,vec2(sx*.031+uT*.0016,.2+uT*.002)).x*texture2D(uNz,vec2(sx*.079-uT*.003,.7)).y;c+=mix(cLight,cWater,.45)*sm(.20,.46,sh)*sm(0.,2.6,d)*a*.36;
+  // The drowned town, or the hills of the sea bed, far behind.
+  float cx=uCam.x+uCam.z*.5;vec2 f1=vec2((p.x-cx*.66)/30.+uD.z*.13,(p.y-uD.z-1.5)/15.+1.),f2=vec2((p.x-cx*.42)/21.+.37,(p.y-uD.z-.5)/11.+1.);
+  float r1=sm(-.03,.05,f1.y-.52-.62*(texture2D(uNz,vec2(f1.x*.5,.1)).x-.38)),r2=sm(-.03,.04,f2.y-.62-.7*(texture2D(uNz,vec2(f2.x*.5,.6)).x-.38));
+  float t1=f1.y>0.?texture2D(uFar,vec2(f1.x,min(f1.y,.995))).g:0.,t2=f2.y>0.?texture2D(uFar,vec2(f2.x,min(f2.y,.995))).r:0.;r1=max(r1,t1*uMoon.z);r2=max(r2,t2*uMoon.z);vec3 fog=c;
+  c=mix(c,fog*.70+INK*.05,r1);c=mix(c,fog*.44+INK*.25,r2);
+  float mist=texture2D(uNz,vec2(p.x*.018+uT*.004,p.y*.034-uT*.003)).x;c+=fog*(mist-.45)*.55*sm(1.,6.,d);c+=L*(fog*.62+cWater*.07+.014)*(.6+.8*mist);
+  c+=mix(cLow,cLight,.5)*exp(-d*2.6)*.10*uD.x;}
+ gl_FragColor=vec4(c,1.);}`;
+const COPY = `void main(){vec3 c=texture2D(uTex,vec2(vS.x,1.-vS.y)).rgb;float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(c+(n-.5)*.011,1.);}`;
+// vM: haze, shines by itself, where it stands (0 in the world, a half on the horizon, 1 in the sky).
+const SPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){gl_FragColor=vec4(0.);return;}vec3 c=t.rgb/t.a*vC.rgb;vec3 L=texture2D(uLm,vec2(vS.x,1.-vS.y)).rgb*2.;float lum=dot(c,vec3(.35,.5,.15));vec3 o;float W=wave(vW.x);
+ if(vM.z>.25){o=c*mix(cShade,cLight,sm(.12,.72,lum))*uD.w;o+=c*L*.6;o=mix(o,mix(cFar,cLow,.42)*(vM.z>.75?1.15:1.),vM.x);}
+ else if(vW.y<W){o=c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w+c*L;o=mix(o,mix(cFar,cLow,.42),vM.x);}
+ else{float y=vW.y,am=amb(y);vec3 w=sea(vW);vec3 tint=mix(cShade,cLight,sm(.1,.7,lum));o=c*(tint*(am*1.12+.05+.11*sm(.55,.80,lum))+L*.98);float d=1.-exp(-(y-W)*.10);o=mix(o,w,d*.62*am);o=mix(o,w*(1.-.25*vM.x)+L*w*1.2,vM.x);}
+ o=mix(o,c,vM.y);gl_FragColor=vec4(o*a,a);}`;
+const LITE = `void main(){float d=length(vU);float f=1.-sm(.12,1.,d);gl_FragColor=vec4(vC.rgb*f*vC.a,0.);}`;
+// Last of all: the bright skin of the water, the dark that closes in at the edges, and the darker one that comes when air runs out.
+const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCam.w/uPx.y;float e=sm(1.8*w,.3*w,abs(d))*(.35+.9*texture2D(uNz,vec2(vW.x*.05-uT*.01,.3)).x);vec3 c=mix(cLow,cLight,.55)*mix(.45,1.,uD.w);vec4 o=vec4(c*e,e);vec2 v=(vS-.5)*vec2(1.12,1.);float g=sm(.36,.80,length(v))*.62*sm(-3.,1.5,vW.y);o=vec4(o.rgb*(1.-g)+INK*.5*g,o.a+(1.-o.a)*g);
+ if(uFear.w>.01){float r=length(vW-uFear.xy)/uFear.z,q=sm(.42,1.25,r)*(.5+.48*uFear.w)*min(1.,uFear.w*3.);o=vec4(o.rgb*(1.-q)+vec3(.050,.008,.016)*q,o.a+(1.-o.a)*q);}gl_FragColor=o;}`;
+
+export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false }); if (!gl) return null;
+  const prog = src => { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + src)); ['a', 'm', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const at = {}; return { p, u: n => (n in at ? at[n] : (at[n] = gl.getUniformLocation(p, n === 'uC' ? 'uC[0]' : n))) }; };
+  const P = { bg: prog(BG), copy: prog(COPY), spr: prog(SPR), lite: prog(LITE), over: prog(OVER) };
+  const set = (t, wrap, mip) => { gl.texParameteri(t, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(t, gl.TEXTURE_WRAP_T, wrap); gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
+  const tex = (cv, wrap = gl.CLAMP_TO_EDGE, mip = false) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); if (mip) gl.generateMipmap(gl.TEXTURE_2D); set(gl.TEXTURE_2D, wrap, mip); return t; };
+  const T = { sheet: tex(sheet.canvas, gl.CLAMP_TO_EDGE, true), noise: tex(noise, gl.REPEAT, true), far: tex(far, gl.REPEAT) }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.far); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const target = () => ({ t: gl.createTexture(), f: gl.createFramebuffer(), w: 0, h: 0 }), size = (o, w, h) => { if (o.w === w && o.h === h) return; o.w = w; o.h = h; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); set(gl.TEXTURE_2D, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.t, 0); };
+  const back = target(), light = target(); let big = 0;
+  // One growing buffer of corners: x y u v, haze shine place rim, colour.
+  const MAX = 24000, data = new ArrayBuffer(MAX * 24), F = new Float32Array(data), B = new Uint8ClampedArray(data), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, MAX * 24, gl.DYNAMIC_DRAW);
+  const ix = new Uint16Array(MAX / 4 * 6); for (let i = 0, j = 0; i < MAX; i += 4) { ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2; ix[j++] = i + 2; ix[j++] = i + 1; ix[j++] = i + 3; } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.enable(gl.BLEND); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+  let n = 0, runs = [], last = null, S = null;
+  const corner = (x, y, u, v, M, C) => { const i = n * 6, b = n * 24; F[i] = x; F[i + 1] = y; F[i + 2] = u; F[i + 3] = v; B[b + 16] = M[0]; B[b + 17] = M[1]; B[b + 18] = M[2]; B[b + 19] = M[3]; B[b + 20] = C[0]; B[b + 21] = C[1]; B[b + 22] = C[2]; B[b + 23] = C[3]; n++; };
+  const E = {
+    gl, T, tex, count: 0, free: t => gl.deleteTexture(t),
+    /** Starts a picture. S holds everything the shaders need to know about this moment. */
+    begin(state) { S = E.state = state; n = 0; runs = []; last = null; },
+    /** What follows is drawn with this program and picture, until the next call. */
+    use(kind, t) { const k = kind + (t ? t.id || (t.id = ++E.count) : 0); if (last?.k === k) return; if (last) last.n = n - last.at; last = { k, kind, t, at: n, n: 0 }; runs.push(last); },
+    quad(p, u0, v0, u1, v1, M, C) { if (n > MAX - 8) return; corner(p[0], p[1], u0, v0, M, C); corner(p[2], p[3], u1, v0, M, C); corner(p[4], p[5], u0, v1, M, C); corner(p[6], p[7], u1, v1, M, C); },
+    end(w, h) {
+      if (last) last.n = n - last.at; const bw = Math.max(2, Math.round(w * S.soft)), bh = Math.max(2, Math.round(h * S.soft)); size(back, bw, bh); size(light, Math.max(2, Math.ceil(w / 14)), Math.max(2, Math.ceil(h / 14)));
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb); const full = n; { const M = [0, 0, 0, 0], C = [255, 255, 255, 255], [x, y, W, H] = S.cam; corner(x, y, 0, 0, M, C); corner(x + W, y, 1, 0, M, C); corner(x, y + H, 0, 1, M, C); corner(x + W, y + H, 1, 1, M, C); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data, 0, n * 24)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      const seen = new Set(), on = (kind, t0) => { const p = P[kind]; gl.useProgram(p.p); if (!seen.has(kind)) { seen.add(kind); const u = p.u; for (const [k, v] of Object.entries(S.u)) { const l = u(k); if (!l) continue; if (v.length === undefined) gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else if (v.length === 4) gl.uniform4f(l, ...v); else gl.uniform3fv(l, v); } gl.uniform4f(u('uCam'), ...S.cam); for (const [i, k] of ['uTex', 'uLm', 'uNz', 'uFar'].entries()) if (u(k)) gl.uniform1i(u(k), i); } gl.activeTexture(gl.TEXTURE0); if (t0) gl.bindTexture(gl.TEXTURE_2D, t0); };
+      const draw = (at, m) => { for (let q = 0; q < m; q += 16000) { const from = at + q, k = Math.min(16000, m - q); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, from * 24); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 16); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 20); gl.drawElements(gl.TRIANGLES, k / 4 * 6, gl.UNSIGNED_SHORT, 0); } };
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.noise); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T.far); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, light.f); gl.viewport(0, 0, light.w, light.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE); on('lite'); for (const r of runs) if (r.kind === 'lite') draw(r.at, r.n);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, light.t); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, back.f); gl.viewport(0, 0, bw, bh); on('bg', T.noise); draw(full, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); on('copy', back.t); draw(full, 4);
+      for (const r of runs) if (r.kind !== 'lite' && r.n) { on(r.kind, r.t); draw(r.at, r.n); } on('over'); draw(full, 4); E.used = n;
+    },
+  };
+  return E;
+}
