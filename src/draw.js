@@ -2,7 +2,6 @@
 import { clamp, lerp, ramp } from './util.js';
 import { THINGS } from './things.js';
 import { FREE, HULL } from './raft.js';
-import { DAYLIGHT } from './run.js';
 
 const INK = '#04090c', LINE = '#c9d6cf', SKY = ['#b9c4bd', '#a89f8c', '#3f4b55'], FONT = 'system-ui, sans-serif';
 const HUE = { stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
@@ -59,7 +58,7 @@ export function makeView(newCanvas) {
     wash.addColorStop(0, day > 0.7 ? '#3f7f82' : day > 0.4 ? '#386668' : '#223c44'); wash.addColorStop(0.25, '#1b464f'); wash.addColorStop(0.6, '#0c222b'); wash.addColorStop(1, INK); c.fillStyle = wash; c.fillRect(0, Math.max(0, top), v.W, v.H);
   }
   function sky(g, lightT, t, island) {
-    const top = Y(0); if (top <= 0) return; const i = clamp(lightT * (DAYLIGHT - 1), 0, 1.999), a = Math.floor(i); c.fillStyle = SKY[Math.min(2, a + 1)]; c.fillRect(0, 0, v.W, top); c.globalAlpha = 1 - (i - a); c.fillStyle = SKY[a]; c.fillRect(0, 0, v.W, top); c.globalAlpha = 1;
+    const top = Y(0); if (top <= 0) return; const i = clamp(lightT * 2, 0, 1.999), a = Math.floor(i); c.fillStyle = SKY[Math.min(2, a + 1)]; c.fillRect(0, 0, v.W, top); c.globalAlpha = 1 - (i - a); c.fillStyle = SKY[a]; c.fillRect(0, 0, v.W, top); c.globalAlpha = 1;
     // The sun is the clock: it sinks with every dive.
     c.fillStyle = lightT > 0.7 ? '#d8935e' : '#f2ecd2'; const sunY = top - lerp(5.2, -0.2, lightT) * v.px; c.save(); c.beginPath(); c.rect(0, 0, v.W, top); c.clip(); circle(v.W * lerp(0.7, 0.84, lightT), sunY, v.px * 0.75);
     if (island != null) { const x = v.W * island; c.fillStyle = '#5e6a68'; c.beginPath(); c.moveTo(x - 70, top); c.lineTo(x - 30, top - 26); c.lineTo(x - 6, top - 18); c.lineTo(x + 22, top - 40); c.lineTo(x + 74, top); c.fill(); }
@@ -99,7 +98,7 @@ export function makeView(newCanvas) {
 
   /** ui: { thumb, hold, drag, hover, note } from the thumbs and the coach. */
   v.draw = (ctx, g, ui, dt) => {
-    c = ctx; v.clock += dt; const t = v.clock, day = 1 - clamp((g.dives - (g.phase === 'dive' ? 1 : 0)) / DAYLIGHT, 0, 1) * 0.85, noon = clamp((g.dives - (g.phase === 'dive' ? 1 : 0)) / (DAYLIGHT - 1), 0, 1);
+    c = ctx; v.clock += dt; const t = v.clock, day = 1 - g.sun * 0.9, noon = g.sun;
     if (g.phase === 'dive') return dive(g, ui, dt, t, day, noon);
     v.fear = 0; const sail = g.phase === 'sail';
     v.zoom += ((ui.drag ? 1.4 : 1) - v.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * v.zoom; camera(0, 0, v.tall ? 0.43 : ui.drag ? 0.5 : 0.44, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0;

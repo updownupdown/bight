@@ -13,12 +13,12 @@ export function sink(site, dt, gone = () => {}) {
   }
 }
 export const SWIM = 2.3, REACH = 1.7, CORD = 6, BREATH = 42, HEART = 8;
-const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.34;
+const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.32;
 
 export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1 } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], stir: 0.4, near: null, work: null, wait: 0, long: false, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
+    held: [], stir: 0.4, near: null, work: null, wait: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
   };
   if (stone) d.held.push(thing('stone', d.x, 1.4, { pin: 0, loose: true }));
   const say = (type, more) => d.events.push({ type, ...more });
@@ -59,12 +59,12 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     const shake = Math.hypot(d.vx - ox, d.vy - oy) * 0.32 + Math.hypot(d.vx, d.vy) * 0.2 * dt; d.stir = clamp(d.stir + shake - d.stir * 0.36 * dt, 0.12, 1);
     // ---- breath
     d.near = nearest(); const toil = !!d.work;
-    if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 1.6); }
+    if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 3); }
     else { if (d.y > 2) d.wet = true; d.air -= dt * (toil ? 1.15 : rate(eff)); }
     d.slack = d.air - d.need();
     // ---- the other thumb: a tap takes, a hold lets go. Never both, so a panicked thumb can't grab more.
-    if (ask.act) { d.wait += dt; if (d.wait > HOLD && d.held.length) { d.work = null; if (stoneHeld()) dropStone(); else letGo(); d.wait = HOLD - 0.4; d.long = true; } }
-    else { if (d.wait > 0 && !d.long && d.wait < HOLD) tap(); d.wait = 0; d.long = false; }
+    if (ask.act) { d.wait += dt; if (d.wait > HOLD && d.held.length) { d.work = null; if (stoneHeld()) dropStone(); else letGo(); d.wait = HOLD - 0.4; } }
+    else d.wait = 0;
     if (ask.tap) tap();
     if (d.work) {                      // prying something free goes on by itself while you stay close
       if (Math.hypot(d.work.x - d.x, d.work.y - d.y) > REACH + 0.3) d.work = null;

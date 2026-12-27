@@ -11,6 +11,7 @@ A 2D raft and diving game for phones, in planning. What is here now is a **rough
 - **Out of air.** The haul sinks. If it lands on rock or a ledge you can go back for it. If not, it is gone.
 - **Light and life.** Your jar glows when you move fast. That scares the fish you could eat, and draws the hunter you would rather not meet.
 - **The raft.** Drag things onto the deck or under it. It leans to where the weight is, and the water climbs its side. Floats lift from below, low iron steadies it, copper pots hold air for a longer dive, and timber at an end makes it wider.
+- **Daylight.** The sun sinks while you are in the water. When it is down, it is time to sail.
 - **Sail.** Tap the sail. Slide a thumb to lean against the swell, or things slide off. Each place lies deeper than the last.
 
 On a computer: arrow keys swim, space is the other thumb (tap and hold), Enter dives, N sails.

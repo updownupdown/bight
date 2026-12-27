@@ -1,10 +1,10 @@
 // Thumbs. The first one down swims: it is a floating stick, wherever it lands.
 // Any other thumb is the hand: a tap takes, a hold lets go. A quick tap with a lone thumb takes too.
 import { clamp } from './util.js';
-const REACH = 52, DEAD = 7, TAP = 0.24;
+const REACH = 52, DEAD = 7, TAP = 0.3;
 
 export function makeInput() {
-  const keys = new Set(), touch = new Map(); let swim = null, hand = null, taps = 0, now = 0;
+  const keys = new Set(), touch = new Map(); let swim = null, hand = null, taps = 0, now = 0, spaced = 0;
   const self = {
     keys, at: null,
     down(id, x, y) { const p = { id, x, y, x0: x, y0: y, t: now, far: 0 }; touch.set(id, p); self.at = p; if (swim == null) swim = id; else if (hand == null) hand = id; },
@@ -13,7 +13,8 @@ export function makeInput() {
       // Past full stretch the middle comes along, so turning back bites at once.
       if (id === swim && q > REACH) { p.x0 = x - dx / q * REACH; p.y0 = y - dy / q * REACH; }
     },
-    up(id, lost) { const p = touch.get(id); if (!p) return; touch.delete(id); if (id === swim) { if (!lost && now - p.t < TAP && p.far < DEAD) taps++; swim = null; } if (id === hand) hand = null; },
+    up(id, lost) { const p = touch.get(id); if (!p) return; touch.delete(id); if (id === swim) { if (!lost && now - p.t < TAP && p.far < DEAD) taps++; swim = null; } if (id === hand) { if (!lost && now - p.t < TAP) taps++; hand = null; } },
+    press(k) { keys.add(k); if (k === ' ') spaced = now; }, release(k) { if (k === ' ' && keys.has(k) && now - spaced < TAP) taps++; keys.delete(k); },
     clear() { touch.clear(); swim = hand = null; taps = 0; keys.clear(); },
     get stick() { const p = touch.get(swim); return p && p.far >= DEAD ? [p.x0, p.y0, p.x, p.y] : null; },
     get hand() { return touch.get(hand); },

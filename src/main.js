@@ -35,8 +35,8 @@ cv.addEventListener('pointermove', e => { const [x, y] = point(e); if (drag?.id 
 const lift = e => { const [x, y] = point(e); if (pressed?.[0] === e.pointerId) { const b = buttons.find(q => q.id === pressed[1]); pressed = null; if (b && e.type === 'pointerup' && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) press(b.id); return; } if (mark?.id === e.pointerId) { const m = mark.m, ok = e.type === 'pointerup' && Math.hypot(x - mark.x, y - mark.y) < 40; mark = null; if (ok) press(m.id, m.side); return; } if (drag?.id === e.pointerId) drop(e.type !== 'pointerup'); input.up(e.pointerId, e.type !== 'pointerup'); };
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, lift);
 for (const n of ['contextmenu', 'touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false });
-addEventListener('keydown', e => { if (e.repeat) return; sound.start(); if (e.key === 'Enter') { if (menu) press('play'); else if (g.phase === 'deck') press('dive'); } else if (e.key === 'n' && g.phase === 'deck') press('sail'); else if (e.key === 'Escape') press('menu'); else input.keys.add(e.key); });
-addEventListener('keyup', e => input.keys.delete(e.key));
+addEventListener('keydown', e => { if (e.repeat) return; sound.start(); if (e.key === 'Enter') { if (menu) press('play'); else if (g.phase === 'deck') press('dive'); } else if (e.key === 'n' && g.phase === 'deck') press('sail'); else if (e.key === 'Escape') press('menu'); else input.press(e.key); });
+addEventListener('keyup', e => input.release(e.key));
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); if (document.hidden) { input.clear(); if (g.phase === 'dive' || g.phase === 'sail') menu = true; } });
 
 // ---- moving things about on the raft
@@ -63,13 +63,13 @@ function press(id, side = 1) {
   if (id === 'dive') { held = view.tall ? 'up' : 'side'; g.startDive(side); input.clear(); }
   if (id === 'sail') { g.startSail(); input.clear(); }
 }
-const tell = (text, long = 3.4) => { note = { text, t: long }; }, teach = k => { if (!taught[k]) { taught[k] = 1; keep.taught = taught; store(); } };
+const tell = (text, long = 3.4, keep = false) => { if (!note?.keep || keep) note = { text, t: long, keep }; }, teach = k => { if (!taught[k]) { taught[k] = 1; keep.taught = taught; store(); } };
 function hear() {
   for (const e of g.events.splice(0)) {
     sound.play(e); const what = e.it && THINGS[e.it.kind].name.toLowerCase();
     if (e.type === 'take') { teach('take'); const w = THINGS[e.it.kind].wet; if (!taught['w' + e.it.kind]) { teach('w' + e.it.kind); tell(w < -0.5 ? `${THINGS[e.it.kind].name}: it lifts you.` : w > 1 ? `${THINGS[e.it.kind].name}: it drags you down.` : `${THINGS[e.it.kind].name}: food for the crossing.`, 2.6); } }
     if (e.type === 'drop') teach(e.it.kind === 'stone' ? 'stone' : 'drop'); if (e.type === 'full') tell('The cord is full.'); if (e.type === 'glow') tell('Your jar is brighter.', 2);
-    if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your haul lies on the rocks below. You can go back for it.' : !e.lay ? 'You blacked out. Your haul went into the deep.' : 'You blacked out. Some of your haul lies on the rocks. The rest went into the deep.', 6); view.flash = 1; } if (e.type === 'home') { if (!e.n) tell('Nothing this time.'); }
+    if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your haul lies on the rocks below. You can go back for it.' : !e.lay ? 'You blacked out. Your haul went into the deep.' : 'You blacked out. Some of your haul lies on the rocks. The rest went into the deep.', 6, true); view.flash = 1; } if (e.type === 'home') { if (!e.n) tell('Nothing this time.'); }
     if (e.type === 'hunted') tell('Something has seen your light.', 2.2); if (e.type === 'bitten') tell('It took your breath.', 1.8); if (e.type === 'gone') tell(`The ${what} is gone, into the deep.`, 2.4); if (e.type === 'overboard') tell(`The ${what} went overboard.`, 2.4); if (e.type === 'arrive') { const f = e.ate && THINGS[e.ate.kind].name.toLowerCase(); tell(`${f ? `You ate the ${f}.` : 'No food. Your breath is shorter today.'} The sea is deeper here.`, 5); }
   }
 }
@@ -109,7 +109,7 @@ export function frame(now) {
     }
     const d = g.phase === 'dive' ? g.dive : null; sound.tick(dt, d?.y ?? null, d ? view.fear : 0); hear();
   }
-  const h = input.hand; ui.thumb = g.phase === 'dive' || g.phase === 'sail' ? input.stick : null; ui.hold = g.dive && g.phase === 'dive' && h && g.dive.held.length ? clamp(g.dive.wait / 0.34, 0, 1) : 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
+  const h = input.hand; ui.thumb = g.phase === 'dive' || g.phase === 'sail' ? input.stick : null; ui.hold = g.dive && g.phase === 'dive' && h && g.dive.held.length ? clamp(g.dive.wait / 0.32, 0, 1) : 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover();
   if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0);
   view.draw(cx, g, ui, menu ? 0 : dt); hud();

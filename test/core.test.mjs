@@ -25,7 +25,7 @@ test('the breath warning is honest: turn for home when it starts, and you arrive
 });
 test('letting go of weight wins breath back at once', () => { const d = fit(['iron', 'iron'], 12); const heavy = d.slack = d.air - d.need(); d.letGo(); assert.ok(d.air - d.need() > heavy + 5); });
 test('a tap takes and a hold lets go, never the other way round', () => {
-  const d = fit([], 8); d.site.things = [thing('copper', 3.8, 8)]; go(d, 0.1, { ...still, act: true }); go(d, 0.05, still); assert.equal(d.held.length, 1);
+  const d = fit([], 8); d.site.things = [thing('copper', 3.8, 8)]; d.step(1 / 60, { ...still, tap: true }); assert.equal(d.held.length, 1);
   d.site.things.push(thing('iron', 3.6, d.y)); go(d, 0.6, { ...still, act: true }); assert.equal(d.held.length, 0);
 });
 test('out of air, a haul over a ledge can be fetched and one over the deep is gone', () => {
@@ -33,12 +33,14 @@ test('out of air, a haul over a ledge can be fetched and one over the deep is go
   const a = fall(over), b = fall(mid); assert.equal(a.gone, false); assert.ok(Math.abs(a.it.y - l.y) < 0.6); assert.equal(b.gone, true);
 });
 test('blacking out costs the whole haul', () => { const g = makeRun(4); g.startDive(); const d = g.dive; d.held = [thing('iron', 3, 8), thing('barrel', 3, 8)]; d.y = 9; d.air = 0.01; g.step(1 / 60, still); assert.equal(g.phase, 'deck'); assert.equal(g.haul.length, 0); const e = g.events.find(q => q.type === 'blackout'); assert.equal(e.gone + e.lay, 2); });
+test('what is still falling when you black out comes to rest before the next dive, or is gone', () => { for (const [u, lost] of [[-6.2, 1], [3, 0]]) { const g = makeRun(3); g.startDive(); const d = g.dive; d.held = [thing('copper', u * g.site.side, 8)]; d.x = u * g.site.side; d.y = 7; d.air = 0.01; const n = g.site.things.length; g.step(1 / 60, still); assert.equal(g.events.find(q => q.type === 'blackout').gone, lost); assert.equal(g.site.things.length, n + 1 - lost); } });
 test('the raft leans to its load, sinks under it, and a float on that side lifts it', () => {
   const r = makeRaft(), run = () => { for (let i = 0; i < 600; i++) r.step(1 / 60); }; run(); assert.ok(Math.abs(r.tilt) < 0.01); const empty = r.low;
   r.put(thing('iron', 0, 0), 'deck', 1.8); run(); assert.ok(r.tilt > 0.05 && r.low > empty); const before = r.tilt; r.put(thing('float', 0, 0), 'under', 1.8); run(); assert.ok(r.tilt < before);
   const low = r.low; r.put(thing('barrel', 0, 0), 'under', 0); run(); assert.ok(r.low < low); assert.ok(FREE - r.low > 0);
 });
 test('a wider raft is steadier, and only one row fits below it', () => { const lean = w => { const r = makeRaft(w); r.put(thing('iron', 0, 0), 'deck', 1.5); return r.load().rest; }; assert.ok(lean(7) < lean(5) * 0.55); const r = makeRaft(); let n = 0; while (r.put(thing('barrel', 0, 0), 'under', (n % 5) - 2) && n < 20) n++; assert.ok(n >= 3 && n <= 5, String(n)); });
+test('daylight runs out in the water, and then only sailing is left', () => { const g = makeRun(1); g.startDive(); for (let i = 0; i < 60 * 135 && g.phase === 'dive'; i++) { g.dive.air = 20; g.step(1 / 60, { ...still, y: 0.2 }); } assert.equal(g.sun, 1); g.dive.done = 'home'; g.step(1 / 60, still); assert.equal(g.canDive(), false); });
 test('food is eaten on the way, and going without shortens the breath', () => { const g = makeRun(2), sail = () => { g.startSail(); for (let i = 0; i < 60 * 40 && g.phase === 'sail'; i++) g.step(1 / 60, {}); }; const full = g.breath(); g.raft.put(thing('fish', 0, 0), 'deck', 0); sail(); assert.equal(g.hungry, false); assert.equal(g.raft.food(), 0); sail(); assert.equal(g.hungry, true); assert.ok(g.breath() < full); });
 test('stowing well keeps the load, stowing on one side loses it', () => { const a = voyage(3, { crossings: 4 }), b = voyage(3, { crossings: 4, neat: false }); assert.ok(a.lost < b.lost, `${a.lost} ${b.lost}`); });
 test('going slowly and dimly lets you near a fish, speed scares it', () => { const near = speed => { const d = fit([], 8); d.site.fish = [Object.assign(thing('fish', 8, 8), { home: 8, dir: 1, scare: 0 })]; go(d, 6, { ...still, x: speed, y: 0 }); return d.near?.kind; }; assert.equal(near(1), undefined); });

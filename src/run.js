@@ -5,13 +5,13 @@ import { makeSite } from './site.js';
 import { makeDive, sink, BREATH } from './dive.js';
 import { makeRaft } from './raft.js';
 
-export const DAYLIGHT = 3;            // dives before dark
+export const DAYLIGHT = 130;          // seconds in the water before dark
 export function makeRun(seed = 1) {
-  const g = { seed, n: 0, phase: 'deck', dives: 0, jar: 1, hungry: false, haul: [], dive: null, raft: makeRaft(), site: null, sail: null, events: [], last: null, best: 0 };
+  const g = { seed, n: 0, phase: 'deck', dives: 0, sun: 0, jar: 1, hungry: false, haul: [], dive: null, raft: makeRaft(), site: null, sail: null, events: [], last: null, best: 0 };
   const say = (type, more) => g.events.push({ type, ...more });
   g.site = makeSite(seed, 0);
   g.breath = () => BREATH - (g.hungry ? 9 : 0) + Math.min(3, g.raft.pots()) * 6;
-  g.canDive = () => g.phase === 'deck' && g.dives < DAYLIGHT;
+  g.canDive = () => g.phase === 'deck' && g.sun < 0.94;
   g.startDive = (side = 1) => {
     if (!g.canDive()) return; leaveHaul(); g.dives++; g.phase = 'dive';
     g.dive = makeDive(g.site, { breath: g.breath(), jar: g.jar, half: g.raft.width / 2, side });
@@ -20,7 +20,7 @@ export function makeRun(seed = 1) {
   function leaveHaul() { for (const it of g.haul.splice(0)) { it.x = g.raft.width / 2 + 1; it.y = 1; it.vx = it.vy = 0; it.loose = true; g.site.things.push(it); } }
   function climbOut() {
     const d = g.dive, S = g.site; g.jar = d.jar; g.last = { why: d.done, deepest: d.deepest, t: d.t }; g.phase = 'deck';
-    for (let i = 0; i < 60 * 45 && S.things.some(t => t.loose && Math.abs(t.vy) > 0.02 && t.y > 0.2); i++) sink(S, 1 / 60);   // whatever is still falling comes to rest
+    for (let i = 0; i < 60 * 60 && (i < 60 || S.things.some(t => t.loose && t.y > 0.2 && Math.abs(t.y - t.was) > 1e-3)); i++) { for (const t of S.things) t.was = t.y; sink(S, 1 / 60); }   // whatever is still falling comes to rest
     const up = S.things.filter(t => t.loose && t.y < 0.6); S.things = S.things.filter(t => !up.includes(t));
     // From the deck you can hook in what floats close by. Blacked out, you can't, and it drifts off.
     const near = d.done === 'home' ? up.filter(t => Math.abs(t.x) < g.raft.width / 2 + 12) : [];
@@ -32,7 +32,7 @@ export function makeRun(seed = 1) {
     g.sail = { t: 0, long: 11 + 1.6 * (g.raft.width - 5), rough: Math.min(0.06 + g.n * 0.016, 0.17), start: g.raft.deck.length, lean: 0 };
   };
   g.step = (dt, ask = {}) => {
-    if (g.phase === 'dive') { g.dive.step(dt, ask); g.events.push(...g.dive.events.splice(0)); if (g.dive.done) climbOut(); }
+    if (g.phase === 'dive') { g.sun = Math.min(1, g.sun + dt / DAYLIGHT); g.dive.step(dt, ask); g.events.push(...g.dive.events.splice(0)); if (g.dive.done) climbOut(); }
     else if (g.phase === 'sail') {
       const s = g.sail, r = g.raft; s.t += dt; const a = s.rough * ramp(s.t, 0, 2) * ramp(s.long - s.t, 0, 2);
       s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
@@ -45,7 +45,7 @@ export function makeRun(seed = 1) {
     }
   };
   function arrive() {
-    const r = g.raft, i = r.deck.findIndex(a => THINGS[a.kind].food); g.n++; g.best = Math.max(g.best, g.n); g.dives = 0;
+    const r = g.raft, i = r.deck.findIndex(a => THINGS[a.kind].food); g.n++; g.best = Math.max(g.best, g.n); g.dives = 0; g.sun = 0;
     g.hungry = i < 0; const ate = i >= 0 ? r.deck[i] : null; if (ate) r.take(ate);
     g.site = makeSite(g.seed, g.n); g.phase = 'deck'; g.sail = null; say('arrive', { ate });
   }
