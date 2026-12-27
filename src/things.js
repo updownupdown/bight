@@ -25,7 +25,8 @@ export const THINGS = {
   clay:    { name: 'Clay',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, pin: 0.5, bulk: 5 },
   sand:    { name: 'Sand',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, bulk: 5 },
   rock:    { name: 'Rock',    wet: 1.6,  dry: 1.1, w: 0.7, h: 0.45, bulk: 5 },
-  // Built on deck.
+  // Built on deck, or under it.
+  bundle:  { name: 'Bottle bundle', wet: -3, dry: 0.7, w: 0.9, h: 0.7, lift: 5.2 },
   hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5 },
   still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8 },
 };

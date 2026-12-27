@@ -6,6 +6,9 @@ export const CELL = 8, NEAR = 1.1, HOURS = 1 / 6;       // miles between places,
 export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
 export const bearing = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul(h ^ (k + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f49) >>> 0;
+/** How big one mile of this sea is drawn from above, in metres, and how far each kind of place reaches from its middle. */
+export const METRES = 40, SIZE = { island: 32, shoal: 45, wreck: 18, town: 36 }, SHORE = 1;
+const SKY = 26;   // empty clouds come round again after so many miles
 export const PLACES = { island: 'Island', shoal: 'Shallows', wreck: 'Wreck', town: 'Drowned houses' };
 
 export function makeSea(seed) {
@@ -26,11 +29,21 @@ export function makeSea(seed) {
       return out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     },
     /** The day's weather. The wind keeps to one side of the sky, and is never quite the same twice. */
-    day(d) { const r = seeded(mix(seed, d, 5)); return { to: (blows + (d === 1 ? 0 : r.range(-80, 80)) + 360) % 360, force: d === 1 ? 0.95 : r.range(0.6, 1.25), veer: r.range(-22, 22), rain: d > 2 && r.chance(0.24), clouds: Array.from({ length: 4 }, () => [r.range(0, 360), r.range(0.7, 1.3)]) }; },
+    day(d) { const r = seeded(mix(seed, d, 5)); return { to: (blows + (d === 1 ? 0 : r.range(-80, 80)) + 360) % 360, force: d === 1 ? 0.95 : r.range(0.6, 1.25), veer: r.range(-22, 22), rain: d > 2 && r.chance(0.24), wild: Math.min(1, 0.3 + d * 0.14), swirl: [r.range(0, 6), r.range(0, 6), r.range(0, 6), r.range(0, 6)], clouds: Array.from({ length: 6 }, () => [r.range(0, SKY), r.range(0, SKY), r.range(0.7, 1.3)]) }; },
   };
 }
 /** The wind at an hour: it veers a little through the day. */
 export const windAt = (day, hour) => ({ to: (day.to + day.veer * ramp(hour, 8, 16) + 360) % 360, force: day.force });
+/** The wind at one spot: it bends and freshens from place to place, in bands you can see on the water, and wilder on later days. */
+export function windOver(day, hour, x, y) {
+  const w = windAt(day, hour), [a, b, c, d] = day.swirl, k = day.wild, bend = (Math.sin(x * 0.52 + a + Math.sin(y * 0.31 + b)) + Math.sin(y * 0.47 - x * 0.2 + c)) / 2, gust = (Math.sin(y * 0.58 + d + Math.sin(x * 0.37 + a)) + Math.sin(x * 0.44 + y * 0.25 + b)) / 2;
+  return { to: (w.to + bend * 30 * k + 360) % 360, force: w.force * (1 + gust * 0.34 * k) };
+}
+/** Empty clouds, wherever they have got to. They go with the wind. */
+export function cloudsAt(day, x, y, hour, clock = 0) {
+  const w = windAt(day, hour).to * Math.PI / 180, on = hour * 0.9 + clock * 0.1, wrap = q => ((q % SKY) + SKY * 1.5) % SKY - SKY / 2;
+  return day.clouds.map(([cx, cy, v], i) => { const dx = wrap(cx + Math.sin(w) * on * v - x), dy = wrap(cy + Math.cos(w) * on * v - y); return { id: `drift ${i}`, x: x + dx, y: y + dy, far: Math.hypot(dx, dy), heap: i % 3 === 1 }; });
+}
 
 /** Everything on the horizon that means something, or seems to. Reading it is up to the player.
  *  By day: land itself, cloud that stays put over an island, paler water over shallows. Birds leave land at dawn and go back at dusk.
@@ -45,7 +58,7 @@ export function signsAt(sea, x, y, hour, day, sight = 1, clock = 0) {
     } else if (p.kind !== 'island') add('glow', 9); else add('surf', 5);
   }
   // Empty clouds go with the wind, so they slide along the horizon.
-  if (light) day.clouds.forEach(([b, w], i) => { const b0 = b + (hour * 9 + clock * 1.1) * w * Math.sign(turn(wind.to - b) || 1) * 0.6, at = (b0 % 360 + 360) % 360; out.push({ id: `drift ${i}`, kind: 'cloud', bearing: at, near: 0.45, far: 9, true: false }); });
+  if (light) for (const c of cloudsAt(day, x, y, hour, clock)) if (c.far < 11.5 && c.far > 1.2) out.push({ id: c.id, kind: 'cloud', bearing: bearing(c.x - x, c.y - y), near: 0.7 * (1 - c.far / 11.5), far: c.far, true: false, heap: c.heap });
   return out;
 }
 
@@ -55,9 +68,9 @@ export function pull(heading, wind, trim, leeboard = false) {
   return { off, best, set, power, slide: Math.sin(rad(a)) * (leeboard ? 0.12 : 0.42), go: power * set };
 }
 /** Moves the raft for dt seconds. s holds x, y, heading, want and trim. */
-export function sail(s, wind, dt, { leeboard = false, load = 0.2, slow = 1 } = {}) {
-  s.heading = (s.heading + clamp(turn(s.want - s.heading), -26 * dt, 26 * dt) + 360) % 360;
-  const p = pull(s.heading, wind, s.trim, leeboard), v = 2.3 * wind.force * p.go * (1 - 0.45 * clamp(load / 0.62, 0, 1)) * slow, l = 0.75 * wind.force * p.slide * slow;
+export function sail(s, wind, dt, { leeboard = false, load = 0.2, slow = 1, stiff = 1 } = {}) {
+  s.heading = (s.heading + clamp(turn(s.want - s.heading), -26 * stiff * dt, 26 * stiff * dt) + 360) % 360;
+  const p = pull(s.heading, wind, s.trim, leeboard), v = 3 * wind.force * p.go * (1 - 0.45 * clamp(load / 0.62, 0, 1)) * slow, l = 0.75 * wind.force * p.slide * slow;
   s.speed += (v - s.speed) * (1 - Math.exp(-dt * 1.6)); s.pull = p; const k = dt * HOURS;
   const dx = (Math.sin(rad(s.heading)) * s.speed + Math.sin(rad(wind.to)) * l) * k, dy = (Math.cos(rad(s.heading)) * s.speed + Math.cos(rad(wind.to)) * l) * k; s.x += dx; s.y += dy; s.gone = (s.gone || 0) + Math.hypot(dx, dy); return s;
 }

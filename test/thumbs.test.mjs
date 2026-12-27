@@ -48,3 +48,13 @@ for (const [w, h] of [[412, 915], [915, 412]]) test(`a first day by touch at ${w
   mark(p, 'sleep'); p.run(2); assert.equal(g.day, 2); assert.equal(g.phase, 'deck');
 });
 test('at an island, errands bring back water and stone', async () => { const p = await phone(); moor(p, 'island'); const { g } = p.s; g.hour = 9; p.run(0.2); const m = p.s.view.sea.marks(g).find(q => q.kind === 'water'); p.tap(...at(p, m.x, m.y)); assert.equal(g.haul.filter(h => h.kind === 'water').length, 2); const [x, y] = at(p, ...p.s.view.haulAt(0, 2)); const had = g.raft.count('water'); p.tap(x, y); assert.equal(g.raft.count('water'), had + 1, 'a tap stows it'); });
+for (const [w, h] of [[412, 915], [915, 412]]) test(`sailing from above by touch at ${w} by ${h}: point, set the sail, zoom, hook, anchor, and back to the deck`, async () => {
+  const p = await phone(w, h); press(p, 'play'); const { g, chart: v } = p.s, q = g.sea.near(0, 0, 12).find(n => n.kind === 'wreck'); g.look = (g.wind().to + 40) % 360; p.run(0.1); mark(p, 'sail'); press(p, 'over'); assert.ok(v.open && v.live); p.run(0.5);
+  const aim = () => v.at(q.x * 40, q.y * 40), hold = () => { let [x, y] = aim(); const [rx, ry] = v.at(g.x * 40, g.y * 40), far = Math.hypot(x - rx, y - ry), k = Math.min(1, 110 / far); return [rx + (x - rx) * k, ry + (y - ry) * k]; };
+  p.down(1, ...hold()); p.run(1.5); const off = Math.abs(((g.sail.heading - Math.atan2(q.x - g.x, q.y - g.y) * 180 / Math.PI) % 360 + 540) % 360 - 180); assert.ok(off < 12, `points where the thumb is: ${off}`);
+  const y = h - v.strip() / 2; p.down(2, w / 2, y); p.move(2, w / 2 - 60, y); p.run(0.1); p.up(2, w / 2 - 60, y); assert.ok(g.sail.trim < -0.4, 'the other thumb sets the sail'); g.trim = g.sail.trim = g.sail.pull.best;
+  for (let i = 0; i < 400 && g.phase === 'sail' && !g.sail.near; i++) { p.move(1, ...hold()); p.run(0.1); if (g.sail) g.trim = g.sail.trim = g.sail.pull.best; } p.up(1, ...hold()); assert.ok(g.sail?.near, 'it gets there');
+  const s = v.s; p.down(3, w * 0.4, h * 0.3); p.down(4, w * 0.6, h * 0.3); p.move(4, w * 0.8, h * 0.3); p.up(3, w * 0.4, h * 0.3); p.up(4, w * 0.8, h * 0.3); assert.ok(v.s > s, 'two thumbs zoom');
+  p.tap(...v.anchorAt()); assert.equal(g.phase, 'deck'); assert.equal(v.open, false); assert.equal(g.place?.kind, 'wreck');
+});
+test('a big raft fits the screen, and every end of it can be reached', async () => { const p = await phone(412, 915); moor(p); const { g } = p.s; g.raft.width = 15.8; p.run(1.5); for (const x of [-7.9, 7.9]) { const [sx] = at(p, x, 0); assert.ok(sx > 24 && sx < 388, String(sx)); } mark(p, 'dive'); assert.equal(g.phase, 'dive'); });

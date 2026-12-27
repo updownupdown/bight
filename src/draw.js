@@ -4,7 +4,7 @@ import { THINGS } from './things.js';
 import { FREE, HULL } from './raft.js';
 
 const INK = '#04090c', LINE = '#c9d6cf', SKY = ['#b9c4bd', '#a89f8c', '#3f4b55'], FONT = 'system-ui, sans-serif';
-const HUE = { stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
+const HUE = { bundle: '#9fc3cf', stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
 const GLOW = '#b9ffd9';
 
 export function makeView(newCanvas) {
@@ -34,6 +34,7 @@ export function makeView(newCanvas) {
     else if (kind === 'mussels') { for (const [a0, b0] of [[-0.26, 0.05], [0.02, -0.08], [0.27, 0.08]]) { c.beginPath(); c.ellipse(a0 * w, b0 * h, w * 0.2, h * 0.42, a0, 0, 6.3); c.fill(); c.stroke(); } }
     else if (kind === 'fish') { c.beginPath(); c.ellipse(0, 0, w * 0.38, h * 0.5, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(-w * 0.3, 0); c.lineTo(-w * 0.55, -h * 0.5); c.lineTo(-w * 0.55, h * 0.5); c.fill(); }
     else if (kind === 'plastic') { c.fillStyle = '#9fc3cf'; for (const q of [-0.26, 0.24]) { c.beginPath(); c.roundRect((q - 0.18) * w, -h / 2 + h * 0.18, w * 0.36, h * 0.82, 4); c.fill(); c.stroke(); c.fillRect((q - 0.07) * w, -h / 2, w * 0.14, h * 0.2); } }
+    else if (kind === 'bundle') { c.fillStyle = '#9fc3cf'; for (const [a0, b0] of [[-0.32, -0.24], [0, -0.26], [0.32, -0.22], [-0.3, 0.24], [0.02, 0.26], [0.32, 0.22]]) { c.beginPath(); c.roundRect((a0 - 0.15) * w, (b0 - 0.22) * h, w * 0.3, h * 0.44, 4); c.fill(); c.stroke(); } c.strokeStyle = '#a9b56a'; line(-w / 2, -h * 0.3, w / 2, h * 0.3); line(-w / 2, h * 0.3, w / 2, -h * 0.3); }
     else if (kind === 'cord') { c.strokeStyle = '#a9b56a'; c.lineWidth = Math.max(2, s * 0.09); for (const q of [0.1, 0.26, 0.42]) { c.beginPath(); c.ellipse(0, 0, w * q, h * q, 0, 0, 6.3); c.stroke(); } }
     else if (kind === 'cloth') { c.fillStyle = '#c9b9a6'; c.beginPath(); c.moveTo(-w / 2, h * 0.4); c.quadraticCurveTo(-w * 0.3, -h * 0.7, 0, -h * 0.2); c.quadraticCurveTo(w * 0.3, -h * 0.8, w / 2, h * 0.4); c.closePath(); c.fill(); c.stroke(); }
     else if (kind === 'clay' || kind === 'sand') { c.fillStyle = kind === 'clay' ? '#a86a50' : '#d9c58f'; c.beginPath(); c.moveTo(-w / 2, h / 2); c.quadraticCurveTo(-w * 0.35, -h * 0.5, 0, -h * 0.5); c.quadraticCurveTo(w * 0.4, -h * 0.45, w / 2, h / 2); c.closePath(); c.fill(); c.stroke(); }

@@ -51,7 +51,7 @@ export function makeSeaView(v) {
     }
     const sx = q.at(90 + (h - 6) * 14.6, g), up = Math.sin(clamp((h - 5.6) / 13, 0, 1) * Math.PI), sy = y + 8 - up * rng * 0.86; if (h > 5.4 && h < 18.9 && !rain && sx > -60 && sx < W + 60) { c.save(); c.beginPath(); c.rect(0, 0, W, y); c.clip(); c.fillStyle = up < 0.35 ? '#f3b27e' : '#f7efd3'; c.globalAlpha = 0.25; circle(sx, sy, 34); c.globalAlpha = 1; circle(sx, sy, 19); c.restore(); }
     const signs = g.signs(), dim = night > 0.5, white = dim ? '#3a4652' : h > 16.5 ? '#e9c9ac' : '#eef1e6';
-    for (const s of signs) if (s.kind === 'cloud') { const x = q.at(s.bearing, g), size = s.true ? 26 + 34 * s.near : 30 + 8 * Math.sin(s.bearing); if (x > -120 && x < W + 120) { s.sx = x; s.sy = y - (s.true ? 20 + 26 * s.near : 34 + 9 * Math.cos(s.bearing)); c.globalAlpha = rain ? 0.4 : 0.92; cloud(x, s.sy, size, s.true || s.id.endsWith('1'), white); c.globalAlpha = 1; } }
+    for (const s of signs) if (s.kind === 'cloud') { const x = q.at(s.bearing, g), size = s.true ? 26 + 34 * s.near : 24 + 26 * s.near; if (x > -120 && x < W + 120) { s.sx = x; s.sy = y - (s.true ? 20 + 26 * s.near : 30 + 14 * s.near); c.globalAlpha = rain ? 0.4 : 0.92; cloud(x, s.sy, size, s.true || s.heap, white); c.globalAlpha = 1; } }
     // The far sea.
     gr = c.createLinearGradient(0, y, 0, Y(0)); const deep = blend('#39686d', '#0d1a24', night), haze = blend('#7fa09c', '#1b2a35', night); gr.addColorStop(0, h > 17 && night < 0.5 ? blend('#8d8a80', '#1b2a35', night * 2) : haze); gr.addColorStop(1, deep); c.fillStyle = gr; c.fillRect(0, y, W, Y(0) - y + 8);
     if (h > 5.4 && h < 18.9 && !rain && sx > -40 && sx < W + 40) { c.fillStyle = '#fff3d0'; for (let i = 0; i < 9; i++) { c.globalAlpha = 0.28 * (1 - i / 10); const wob = Math.sin(t * 2 + i * 1.7) * 6; c.fillRect(sx - 14 - i * 1.5 + wob, y + 4 + i * (Y(0) - y) / 10, 28 + i * 3, 1.6); } c.globalAlpha = 1; }
@@ -72,9 +72,11 @@ export function makeSeaView(v) {
     return night;
   }
 
+  /** How close to look: the whole raft and a little water at both ends, however long it has grown. Closer while something is carried, if there is room. */
+  const room = (g, ui) => { const all = v.W / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
   q.draw = (ctx, g, ui, dt, t) => {
     c = ctx; k.use(ctx); v.dt = dt; const sail = g.phase === 'sail', W = v.W;
-    q.zoom += ((ui.drag ? 1.5 : sail ? 1 : v.tall ? 1.22 : 1.1) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; k.camera(0, 0, v.tall ? 0.45 : 0.55, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
+    q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; const edge = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0, spare = Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); k.camera(edge * spare, 0, v.tall ? 0.45 : 0.55, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
     const y = q.level(), night = horizon(g, t, y, ui), day = 1 - night * 0.85 - (g.hour > 16 && night < 0.1 ? ramp(g.hour, 16, 19) * 0.3 : 0), marks = q.marks(g);
     if (g.place?.kind === 'island' && !sail) { land(W / 2, y + 16, Math.min(W * 0.36, 230), blend('#64806f', '#152028', night)); c.fillStyle = blend('#d9c58f', '#2a3036', night); c.beginPath(); c.ellipse(W / 2, y + 17, Math.min(W * 0.5, 320), 7, 0, 0, 6.3); c.fill(); }
     // The water in front, cut open to show what hangs below.

@@ -5,7 +5,7 @@ import { THINGS } from '../src/things.js';
 import { STEPS } from '../src/tech.js';
 import { turn, pull, cross } from '../src/sea.js';
 
-const WISH = ['fins', 'spear', 'hearth', 'lashings', 'log', 'boil', 'leeboard', 'rain', 'spyglass'];
+const WISH = ['solar', 'goggles', 'sail2', 'outrigger', 'fins', 'spear', 'hearth', 'lashings', 'log', 'boil', 'leeboard', 'rain', 'spyglass'];
 export function days(seed, { until = 10, reads = 'well', log } = {}) {
   const g = makeRun(seed), a = { x: 0, y: 0 }, t = { places: 0, dives: 0, out: 0, hungry: 0, thirsty: 0, lost: 0, miles: 0, steps: [], secs: 0, empty: 0, kinds: {} }; let q = seed;
   const luck = () => (q = (q * 16807) % 2147483647) / 2147483647, ev = () => { for (const e of g.events.splice(0)) if (e.type === 'overboard') t.lost += e.it.n || 1; };
@@ -19,16 +19,16 @@ export function days(seed, { until = 10, reads = 'well', log } = {}) {
       if (!g.canSail()) break;
       // Look round, and choose.
       const s = g.signs().filter(s => (reads === 'well' ? s.true : true) && !(s.place && visited.has(s.place.key + today)) && s.far > 0.9), lee = g.own('leeboard'), w = g.wind(), can = b => pull(b, w, 0, lee).power;
-      s.forEach(n => g.note(n)); const good = (reads === 'not' ? [] : s).map(n => [n, can(n.bearing) * (1.2 - n.far / 14) * (n.place && [...visited].some(v => v.startsWith(n.place.key)) ? 0.3 : 1) * (n.place?.kind === 'island' && !g.raft.count('water') ? 2 : 1)]).filter(([, v]) => v > 0.12).sort((a, b) => b[1] - a[1])[0]?.[0];
+      s.forEach(n => g.note(n)); const good = (reads === 'not' ? [] : s).map(n => [n, can(n.bearing) * (1.2 - n.far / 14) * (n.place && [...visited].some(v => v.startsWith(n.place.key)) ? 0.08 : 1) * (n.place?.kind === 'island' && !g.raft.count('water') ? 2 : 1)]).filter(([, v]) => v > 0.12).sort((a, b) => b[1] - a[1])[0]?.[0];
       g.look = good ? good.bearing : (w.to + (luck() - 0.5) * 50 + 360) % 360; g.startSail(); let i = 0; const from = [g.x, g.y];
-      while (g.phase === 'sail' && i++ < 60 * 100) { const sl = g.sail, seen = good && g.signs().find(n => n.id === good.id), best = pull(sl.heading, g.wind(), 0, lee).best; g.step(1 / 60, { trim: best, want: seen ? seen.bearing : undefined, lean: -Math.sign(g.raft.tilt) * Math.min(1, Math.abs(g.raft.tilt) * 8) }); t.secs += 1 / 60; if (i % 20 === 0) { if (g.raft.load().low < 0.42) g.hookAt(sl.drift.find(d => Math.abs(d.x) < 4)); if (g.line.bite > 0) g.pullLine(); } const here = g.sea.near(g.x, g.y, 0.75)[0]; if (here && here.key !== sl.from && !visited.has(here.key + today) && g.sail) g.anchor(); }
+      while (g.phase === 'sail' && i++ < 60 * 100) { const sl = g.sail, seen = good && g.signs().find(n => n.id === good.id), best = pull(sl.heading, g.wind(), 0, lee).best; g.step(1 / 60, { trim: best, want: seen ? seen.bearing : undefined, lean: -Math.sign(g.raft.tilt) * Math.min(1, Math.abs(g.raft.tilt) * 8) }); t.secs += 1 / 60; if (i % 20 === 0) { if (g.raft.load().low < 0.6) g.hookAt(sl.drift.find(d => Math.abs(d.x) < g.raft.width / 2 + 3)); if (g.line.bite > 0) g.pullLine(); } const here = g.sea.near(g.x, g.y, 1.06)[0]; if (here && here.key !== sl.from && !visited.has(here.key + today) && g.sail) g.anchor(); }
       ev(); t.miles += Math.hypot(g.x - from[0], g.y - from[1]);
     }
     if (g.phase === 'sail') g.anchor(); if (!stops) t.empty++;
     // The night.
     const h0 = g.hour; g.signs().forEach(n => (reads === 'well' ? n.true : true) && g.note(n)); if (g.own('hearth')) for (let i = 0; i < 2 && g.raft.count('meal') < 1; i++) { const f = g.raft.deck.find(d => ['fish', 'mussels'].includes(d.kind)); if (f) g.cook(f); } if (g.own('boil') && !g.raft.count('water')) g.boil();
     for (let k = 0; k < 3; k++) for (const id of WISH) { const s = g.tech(id); if (s.ok) { if (s.act === 'study') g.study(id); else { g.make(id); t.steps.push(`${id}@${g.day}`); } } }
-    const r = g.raft; log?.(`day ${g.day}: stops ${stops}, hour ${h0.toFixed(1)}→${g.hour.toFixed(1)}, at ${g.x.toFixed(0)},${g.y.toFixed(0)}, low ${r.load().low.toFixed(2)}, deck ${r.deck.map(d => d.kind + (d.n > 1 ? d.n : '')).join(' ')}`); g.sleep(); if (g.hunger > 1) t.hungry++; if (g.thirst) t.thirsty++; ev();
+    const r = g.raft; for (const k of ['mussels', 'fish']) while (r.food() > 5 && r.count(k)) r.use(k); log?.(`day ${g.day}: stops ${stops}, hour ${h0.toFixed(1)}→${g.hour.toFixed(1)}, at ${g.x.toFixed(0)},${g.y.toFixed(0)}, low ${r.load().low.toFixed(2)}, deck ${r.deck.map(d => d.kind + (d.n > 1 ? d.n : '')).join(' ')}`); g.sleep(); if (g.hunger > 1) t.hungry++; if (g.thirst) t.thirsty++; ev();
   }
   return t;
 }

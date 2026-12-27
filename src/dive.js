@@ -13,9 +13,9 @@ export function sink(site, dt, gone = () => {}) {
   }
 }
 export const SWIM = 2.3, REACH = 1.7, CORD = 6, BREATH = 42, HEART = 8;
-const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.32;
+const PULL = 0.29, BODY = 0.3, LINE = 1.1, HOLD = 0.32;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1, fins = false, spear = false } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1, fins = false, spear = false, glass = false } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
     held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear ? 3 : 0, aim: null, lineX: 0,
@@ -131,7 +131,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     if (!h.full && h.mood >= 0.7 && q < 1) { h.full = 9; h.mood = 0; d.air = Math.max(0.5, d.air - 6); d.vx += dx / q * 5; d.vy += dy / q * 5; if (d.held.length && !stoneHeld()) letGo('bite'); say('bitten'); }
   }
   /** How far the jar lights, in metres. */
-  d.light = () => (1.7 + 2.5 * d.stir) * (0.75 + 0.25 * d.jar);
+  d.light = () => (1.7 + 2.5 * d.stir) * (0.75 + 0.25 * d.jar) * (glass ? 1.35 : 1);
   /** 0 when there is breath to spare for the way up, 1 when there is none. */
   d.fear = () => (d.y < 1 ? 0 : clamp(Math.max(1 - (d.slack + 1) / (HEART + 1), 1 - d.air / 5), 0, 1));
   return d;

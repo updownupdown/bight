@@ -1,20 +1,22 @@
 # Bight
 
-A 2D raft and diving game for phones, in planning. What is here now is a **rough test of the core, in plain shapes**. It asks two questions: is one dive fun by itself, and should the phone be held upright or sideways? The look, the story and the sailing come later.
+A 2D raft and diving game for phones, at an early stage. What is here is one whole day that repeats: read the sea, sail, gather, dive, and work through the evening. The numbers, the look and the story are all still open.
 
-**Try it:** https://updownupdown.github.io/bight/ (made for a phone, and it can be installed)
+**Try it:** https://updownupdown.github.io/bight/ (made for a phone, held either way, and it can be installed)
 
 ## How it plays
 
-- **Dive.** Tap the water at either end of the raft. A stone takes you down. One thumb slides anywhere to swim. A tap with the other takes what is ringed, and a hold lets go of the last thing on your cord.
-- **Weight.** Iron drags you down and barrels lift you up. When your heart starts to beat and the dark closes in, you have only just enough breath to get up *with what you carry*. Let something go and the dark draws back.
-- **Out of air.** The haul sinks. If it lands on rock or a ledge you can go back for it. If not, it is gone.
-- **Light and life.** Your jar glows when you move fast. That scares the fish you could eat, and draws the hunter you would rather not meet.
-- **The raft.** Drag things onto the deck or under it. It leans to where the weight is, and the water climbs its side. Floats lift from below, low iron steadies it, copper pots hold air for a longer dive, and timber at an end makes it wider.
-- **Daylight.** The sun sinks while you are in the water. When it is down, it is time to sail.
-- **Sail.** Tap the sail. Slide a thumb to lean against the swell, or things slide off. Each place lies deeper than the last.
+- **Morning: read and choose.** Drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
+- **Sail.** Tap the sail. A raft runs before the wind, and goes well only when the sail is set to it. From the deck you drag the sky to steer and the sail to set it. **From above** you hold a thumb where you want to go and slide along the bottom for the sail. Long, bright streaks on the water are stronger wind. Two fingers zoom.
+- **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
+- **Dive.** A stone takes you down. One thumb swims, a tap with the other takes what is ringed, and a hold lets go of the last thing on your cord. Iron drags you down and barrels lift you. When the dark closes in, you have just enough breath to get up *with what you carry*. Run out and the haul sinks: on a ledge it waits for you, over the deep it is gone.
+- **Islands.** Water, timber, rock, sand and clay, for some of the day.
+- **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
+- **The raft is the store.** All you keep sits on it, and it leans to where the weight is. It starts small and can grow to nearly three times its length.
 
-On a computer: arrow keys swim, space is the other thumb (tap and hold), Enter dives, N sails, T opens the tech tree.
+Going hungry or thirsty costs breath the next day. It never kills you.
+
+On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, L is the line, C the chart, T the tree, Z sleeps.
 
 ## The tech tree
 
@@ -24,18 +26,17 @@ It is plain data in `src/tech.js`, checked by `test/tech.test.mjs`. Set `SHOW_TR
 
 ## How it's made
 
-Plain JavaScript modules and one 2D canvas, with no framework and no images. The game never touches the drawing, so the look can be replaced whole.
+Plain JavaScript modules and a 2D canvas, with no framework and no images. The game never touches the drawing, so the look can be replaced whole.
 
 | File | What it does |
 | --- | --- |
-| `src/things.js` | What can be hauled up, and what it weighs in and out of the water |
-| `src/site.js` | Lays out a place to dive: shelves, a chasm, ledges, wrecks, life |
-| `src/dive.js` | One dive: swimming, breath, weight, light, the hunter |
-| `src/raft.js` | Tilt, waterline, sliding cargo |
-| `src/run.js` | Dives and crossings, one after another |
+| `src/run.js` | The day: hours, places, sailing, errands, food, learning, sleep, saving |
+| `src/sea.js` | Where things lie, wind and weather, signs, how the raft sails |
+| `src/site.js`, `src/dive.js` | A place to dive, and one dive in it |
+| `src/raft.js`, `src/things.js` | Balance and cargo, and what everything weighs |
 | `src/tech.js` | The tech tree, as data |
-| `src/treeview.js` | Shows the tree and moves it with a thumb |
-| `src/draw.js` | Plain shapes. The part to throw away |
+| `src/above.js` | The sea from above as plain data, in metres and true to scale |
+| `src/draw.js`, `seaview.js`, `aboveview.js`, `treeview.js` | Plain drawings of the dive, the deck, the view from above and the tree |
 | `src/input.js`, `sound.js`, `main.js` | Thumbs, a little sound, and the loop |
 | `src/bot.js` | A diver that plays by itself, to test the numbers |
 
@@ -43,7 +44,7 @@ Plain JavaScript modules and one 2D canvas, with no framework and no images. The
 npm start                  # play it locally
 npm test                   # rules, and real touches at both shapes of screen
 node tools/people.mjs      # how careful and reckless divers get on
-node tools/voyage.mjs      # whole voyages, stowed well and badly
+node tools/days.mjs        # ten days each for those who read the sky well, badly or not at all
 ```
 
 Pushing to `main` runs the tests and publishes to GitHub Pages.

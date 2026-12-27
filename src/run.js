@@ -5,13 +5,14 @@ import { THINGS } from './things.js';
 import { step as techStep, STEPS } from './tech.js';
 import { makeSite, thing } from './site.js';
 import { makeDive, sink, BREATH } from './dive.js';
-import { makeRaft, SLIP } from './raft.js';
-import { makeSea, signsAt, windAt, sail as sailOn, adrift, HOURS, NEAR, PLACES } from './sea.js';
+import { makeRaft, SLIP, ONE_HULL, WIDEST } from './raft.js';
+import { makeSea, signsAt, windOver, sail as sailOn, adrift, HOURS, NEAR, SHORE, PLACES } from './sea.js';
 
-export const DAWN = 6, DUSK = 18.6, DIVING = 0.05;      // hours; and hours that pass in a second under water
-export const WORK = { study: 3, make: 2, cook: 0.5, boil: 1, ashore: 1, water: 0.5 }, NIGHT = 29.5;
+export const DAWN = 6, DUSK = 18.6, DIVING = 0.04;      // hours; and hours that pass in a second under water
+export const WORK = { study: 3, make: 2, cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, NIGHT = 29.5;
 export const FOUND = k => (k === 'glass' ? 'float' : k);  // what a step calls it, and what it is on deck
-const REACH = 4.4, LAND = { water: 2, timber: 2, rock: 2, sand: 2, clay: 2 };
+export const hookReach = raft => raft.width / 2 + 4.4;   // metres from the middle of the raft
+const LAND = { water: 2, timber: 2, rock: 2, sand: 2, clay: 2 };
 
 export function makeRun(seed = 1, saved = null) {
   const g = {
@@ -21,11 +22,13 @@ export function makeRun(seed = 1, saved = null) {
     known: new Set(), made: new Set(STEPS.filter(s => s.start).map(s => s.id)), notes: [], track: [[0, 0]], seen: {}, events: [], last: null, count: { studied: 0, made: 0, fish: 0, hooked: 0 },
   };
   let luck = seeded(seed * 31 + 7); const say = (type, more) => g.events.push({ type, ...more }), own = id => g.made.has(id), day = () => g.hour >= DAWN - 0.5 && g.hour < DUSK;
-  g.own = own; g.isDay = day; g.wind = () => windAt(g.sky, Math.min(g.hour, 19)); g.sight = () => (own('spyglass') ? 1.6 : 1);
+  g.own = own; g.isDay = day; g.windOver = (x, y) => windOver(g.sky, Math.min(g.hour, 19), x, y); g.wind = () => g.windOver(g.x, g.y); g.sight = () => (own('spyglass') ? 1.6 : 1);
   g.signs = () => signsAt(g.sea, g.x, g.y, g.hour, g.sky, g.sight(), g.clock);
   /** How low the sun is: 0 in the morning and at noon, 1 when it is down. */
   g.sinking = () => (g.hour > 24 ? 1 : ramp(g.hour, 12.5, DUSK));
   Object.defineProperty(g, 'sun', { get: g.sinking });
+  /** The time of day, 0 to 1 from midnight, and how dark it is. Both hold in every phase. */
+  Object.defineProperty(g, 'time', { get: () => (g.hour % 24) / 24 }); Object.defineProperty(g, 'night', { get: () => clamp(ramp(g.hour, 18.4, 19.8) - ramp(g.hour, 28.4, 29.6), 0, 1) });
   g.breath = () => BREATH + (g.well ? 4 : 0) - [0, 4, 9][g.hunger] - (g.thirst ? 6 : 0) + Math.min(3, g.raft.pots()) * 6;
 
   // ---- places
@@ -39,7 +42,7 @@ export function makeRun(seed = 1, saved = null) {
   g.canDive = () => g.phase === 'deck' && !!g.site && g.hour >= DAWN - 0.1 && g.hour < DUSK - 0.9;
   g.startDive = (side = 1) => {
     if (!g.canDive()) return; leaveHaul(); g.dives++; g.phase = 'dive';
-    g.dive = makeDive(g.site, { breath: g.breath(), jar: g.jar, half: g.raft.width / 2, side, fins: own('fins'), spear: own('spear') });
+    g.dive = makeDive(g.site, { breath: g.breath(), jar: g.jar, half: g.raft.width / 2, side, fins: own('fins'), spear: own('spear'), glass: own('goggles') });
   };
   /** What is not on the raft goes back in the sea, and can be fetched again. */
   function leaveHaul() { for (const it of g.haul.splice(0)) { if (!g.site) continue; for (let i = 0; i < (it.n || 1); i++) g.site.things.push(thing(it.kind, g.raft.width / 2 + 1, 1, { pin: 0, loose: true })); } }
@@ -62,17 +65,19 @@ export function makeRun(seed = 1, saved = null) {
   };
   g.anchor = why => { if (g.phase !== 'sail') return; const s = g.sail; g.x = s.x; g.y = s.y; g.look = s.heading; g.trim = s.trim; g.phase = 'deck'; g.sail = null; g.track.push([g.x, g.y]); const p = here(); say('anchored', { why, place: p }); late(); };
   /** Throws the hook at something adrift. */
-  g.hookAt = it => { const s = g.sail; if (!s || s.hook || !it || Math.abs(it.x) > g.raft.width / 2 + REACH) return false; s.hook = { it, t: 0 }; say('hook'); return true; };
+  g.hookAt = it => { const s = g.sail; if (!s || s.hook || !it || Math.abs(it.x) > hookReach(g.raft)) return false; s.hook = { it, t: 0 }; say('hook'); return true; };
   function underSail(dt, ask) {
     const s = g.sail, r = g.raft, w = g.wind(); s.t += dt; g.hour += dt * HOURS; if (ask.trim != null) s.trim = clamp(ask.trim, -1, 1); if (ask.want != null) s.want = ask.want;
     const p = g.sea.near(s.x, s.y, NEAR + 0.5)[0], fresh = p && p.key !== s.from && Math.hypot(p.x - s.x, p.y - s.y) < NEAR; if (s.from && !g.sea.near(s.x, s.y, NEAR).some(q => q.key === s.from)) s.from = null;
-    sailOn(s, w, dt, { leeboard: own('leeboard'), load: r.load().low, slow: fresh ? 0.42 : 1 }); g.x = s.x; g.y = s.y; g.look = s.heading; if (fresh && s.near !== p.key) { s.near = p.key; say('near', { place: p }); } if (!fresh) s.near = null;
+    sailOn(s, w, dt, { leeboard: own('leeboard'), load: r.load().low, slow: (fresh ? 0.42 : 1) * (own('sail2') ? 1.3 : 1) * (1 - 0.022 * (r.width - 5.8)), stiff: own('outrigger') ? 0.6 : 1 });
+    if (p?.kind === 'island') { const ox = s.x - p.x, oy = s.y - p.y, q = Math.hypot(ox, oy) || 1e-6; if (q < SHORE) { s.x = p.x + ox / q * SHORE; s.y = p.y + oy / q * SHORE; s.speed *= 0.96; } }   // the shore turns you aside
+    g.x = s.x; g.y = s.y; g.look = s.heading; if (fresh && s.near !== p.key) { s.near = p.key; say('near', { place: p }); } if (!fresh) s.near = null;
     // The swell, and leaning against it.
-    const a = (0.022 + 0.034 * w.force + 0.025 * s.pull.slide) * ramp(s.t, 0, 2); s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
+    const a = (0.022 + 0.034 * w.force + 0.025 * s.pull.slide) * (own('sail2') ? 1.2 : 1) * ramp(s.t, 0, 2); s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
     r.step(dt, { swell: a * (Math.sin(s.t * 1.25) + 0.5 * Math.sin(s.t * 2.05 + g.day)), heave: a * 0.7 * Math.sin(s.t * 1.7) }); spill();
     // Things adrift come up on the bow and fall behind. There is more of it down the wind from something broken.
-    const past = (0.55 + s.speed * 0.95) * dt; for (const it of s.drift) it.x -= past; s.drift = s.drift.filter(it => it.x > -15); s.next -= dt * (0.45 + s.speed * 0.35);
-    if (s.next < 0) { const rich = g.sea.near(s.x, s.y, 7).some(q => q.kind === 'wreck' || q.kind === 'town'); s.next = luck.range(2.6, 5) * (rich ? 0.7 : 1); s.drift.push(thing(adrift(luck.next()), 13, 0, { bob: luck.range(0, 6) })); }
+    const past = (0.55 + s.speed * 0.95) * dt; for (const it of s.drift) it.x -= past; s.drift = s.drift.filter(it => it.x > -12 - r.width / 2); s.next -= dt * (0.45 + s.speed * 0.35);
+    if (s.next < 0) { const rich = g.sea.near(s.x, s.y, 7).some(q => q.kind === 'wreck' || q.kind === 'town'); s.next = luck.range(2, 3.8) * (rich ? 0.7 : 1); s.drift.push(thing(adrift(luck.next()), 10 + r.width / 2, 0, { bob: luck.range(0, 6), off: luck.range(-3, 3) })); }
     if (s.hook) { s.hook.t += dt; const it = s.hook.it; if (s.hook.t > 0.75) { s.hook = null; if (s.drift.includes(it)) { s.drift.splice(s.drift.indexOf(it), 1); r.stow({ ...it, x: 0, y: 0 }); g.count.hooked++; say('hooked', { it }); } } }
     fishing(dt, 1); if (g.hour >= DUSK) g.anchor('dusk');
   }
@@ -111,7 +116,7 @@ export function makeRun(seed = 1, saved = null) {
     const t = g.tech(id); if (t.act !== 'make' || !t.ok) return false; for (const [k, n] of Object.entries(techStep(id).build)) g.raft.use(FOUND(k), n);
     g.made.add(id); g.hour += WORK.make; g.count.made++; if (id === 'hearth' || id === 'boil') g.raft.stow(thing(id === 'boil' ? 'still' : 'hearth', 0, 0, { pin: 0 })); fit(); say('made', { id }); late(); return true;
   };
-  const fit = () => { g.raft.slip = own('lashings') ? 0.3 : SLIP; };
+  const fit = () => { g.raft.slip = own('lashings') ? 0.3 : SLIP; g.raft.most = own('outrigger') ? WIDEST : ONE_HULL; g.raft.arm = own('outrigger') ? 26 : 0; g.raft.nets = own('bundles'); };
 
   // ---- what you make of the sky
   /** Marks a sign on the chart: a line from here, the way it was seen. Whether it means anything is for you to say. */
@@ -123,9 +128,9 @@ export function makeRun(seed = 1, saved = null) {
     if (g.phase !== 'deck') return false; leaveHaul(); const r = g.raft, at = k => r.deck.find(a => a.kind === k), did = [];
     while (g.fed < 2) { const it = at('meal') || at('fish') || at('mussels'); if (!it) break; did.push(it.kind); g.eat(it); } if (!g.drunk && at('water')) { g.drink(at('water')); did.push('water'); } g.events = g.events.filter(e => e.type !== 'ate' && e.type !== 'drank');
     g.hunger = g.fed >= 2 ? 0 : g.fed ? 1 : 2; g.thirst = !g.drunk; g.well = !!g.cooked && !g.hunger; let fish = 0; if (g.line.out && luck.chance(0.55)) { r.stow(thing('fish', 0, 0)); fish = 1; g.count.fish++; }
-    g.fed = 0; g.drunk = g.cooked = false; g.day++; g.hour = DAWN; g.dives = 0; g.sky = g.sea.day(g.day); g.line.bite = 0; let rain = 0; if (g.sky.rain && own('rain')) { rain = 2; for (let i = 0; i < 2; i++) r.stow(thing('water', 0, 0)); }
+    g.fed = 0; g.drunk = g.cooked = false; g.day++; g.hour = DAWN; g.dives = 0; g.sky = g.sea.day(g.day); g.line.bite = 0; let still = 0; if (!g.sky.rain && own('solar')) { still = 1; r.stow(thing('water', 0, 0)); } let rain = 0; if (g.sky.rain && own('rain')) { rain = 2; for (let i = 0; i < 2; i++) r.stow(thing('water', 0, 0)); }
     if (g.site) for (const j of g.site.fish.length < 3 ? [0, 1] : []) g.site.fish.push(thing('fish', 6 * (j ? 1 : -1), g.site.deep * 0.5, { home: 6 * (j ? 1 : -1), dir: 1, scare: 0 }));
-    say('dawn', { hunger: g.hunger, thirst: g.thirst, fish, rain, did }); return true;
+    say('dawn', { hunger: g.hunger, thirst: g.thirst, fish, rain, still, did }); return true;
   };
 
   // ---- keeping it

@@ -3,16 +3,16 @@
 import { clamp } from './util.js';
 import { THINGS } from './things.js';
 
-export const HULL = 0.8, FREE = 0.62, BODY = 1.5, SLIP = 0.2;      // height of an empty deck, weight of the sailor, tilt at which things slide
+export const HULL = 0.8, FREE = 0.62, BODY = 1.5, SLIP = 0.2, ONE_HULL = 9.8, WIDEST = 16, NET = 6;      // height of an empty deck, weight of the sailor, tilt at which things slide
 const STIFF = 4.5, SWING = 2.4;
 const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.08;
 
 export function makeRaft(width = 5) {
-  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, lost: [], t: 0, slip: SLIP };
+  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, lost: [], t: 0, slip: SLIP, most: ONE_HULL, arm: 0, nets: false };   // most: how wide it may be built. arm: what an outrigger steadies
   const size = it => { const k = THINGS[it.kind]; it.n ||= 1; it.w = k.w; it.h = k.h * (1 + 0.32 * (it.n - 1)); return it; }, weight = a => THINGS[a.kind].dry * (a.n || 1);
   r.put = (it, how, x) => {
     const k = THINGS[it.kind], lim = Math.max(0, r.width / 2 - k.w * 0.3);
-    if (how === 'widen') { r.width += 0.8; return true; }
+    if (how === 'widen') { if (r.width >= r.most) return false; r.width = Math.min(r.most, r.width + 0.8); return true; }
     // The same kind goes in one bundle.
     if (how === 'deck' && k.bulk) { size(it); const b = r.deck.find(a => a.kind === it.kind && a.n + it.n <= k.bulk && Math.abs(a.x - x) < (k.w + a.w) / 2); if (b) { b.n += it.n; size(b); stack(); return true; } }
     if (how === 'under') { x = r.room(it.kind, x); if (x == null) return false; }
@@ -28,7 +28,7 @@ export function makeRaft(width = 5) {
   r.stow = it => {
     const k = THINGS[it.kind]; size(it); const b = k.bulk && r.deck.find(a => a.kind === it.kind && a.n + it.n <= k.bulk); if (b) { b.n += it.n; size(b); stack(); return b; }
     const L = r.load(), lim = r.width / 2 - k.w / 2; let best = 0, bs = 1e9;
-    for (let x = -lim; x <= lim + 1e-6; x += 0.25) { let y = 0; for (const a of r.deck) if (Math.abs(a.x - x) < (a.w + k.w) / 2 - 0.08) y = Math.max(y, a.y + a.h); const score = y * 0.9 + Math.abs(L.turn - BODY * r.body + weight(it) * x) / L.stiff * 9; if (score < bs) { bs = score; best = x; } }
+    for (let x = -lim; x <= lim + 1e-6; x += 0.25) { let y = 0; for (const a of r.deck) if (Math.abs(a.x - x) < (a.w + k.w) / 2 - 0.08) y = Math.max(y, a.y + a.h); const score = y * 1.5 + Math.abs(L.turn - BODY * r.body + weight(it) * x) / L.stiff * 9; if (score < bs) { bs = score; best = x; } }
     r.put(it, 'deck', best); return it;
   };
   r.count = kind => r.deck.reduce((n, a) => n + (a.kind === kind ? a.n || 1 : 0), 0);
@@ -37,9 +37,10 @@ export function makeRaft(width = 5) {
   r.one = it => { if ((it.n || 1) < 2) return null; it.n--; size(it); stack(); return { ...it, n: 1 }; };
   r.take = it => { for (const l of [r.deck, r.under]) { const i = l.indexOf(it); if (i >= 0) l.splice(i, 1); } stack(); };
   /** Where a thing would go if it were let go at x, y (y up from the deck). */
-  r.spot = (kind, x, y) => {
+  r.spot = (kind, x, y, n = 1) => {
+    if (kind === 'plastic' && r.nets && n >= NET && y <= -0.5) { const s = r.spot('bundle', x, y); return s && { ...s, kind: 'bundle' }; }   // enough bottles make a float
     const k = THINGS[kind], e = r.width / 2;
-    if (kind === 'timber' && Math.abs(x) > e - 0.1 && Math.abs(x) < e + 2.4 && Math.abs(y) < 1.6 && r.width < 9.8) return { how: 'widen', side: Math.sign(x) };
+    if (kind === 'timber' && Math.abs(x) > e - 0.1 && Math.abs(x) < e + 2.4 && Math.abs(y) < 1.6 && r.width < r.most) return { how: 'widen', side: Math.sign(x) };
     if (Math.abs(x) > e + 0.4) return null;
     if (y > -0.5) return { how: 'deck' };
     if (y > -3.4 && (k.lift || k.keel)) { const at = r.room(kind, clamp(x, -e, e)); return at == null ? null : { how: 'under', x: at }; }
@@ -49,7 +50,7 @@ export function makeRaft(width = 5) {
   function stack() { for (const l of [r.deck, r.under]) l.forEach((a, i) => { a.y = 0; for (let j = 0; j < i; j++) if (overlaps(a, l[j])) a.y = Math.max(a.y, l[j].y + l[j].h); }); }
   /** Weight, turning force and steadiness, with a thing still in the hand counted too. */
   r.load = hover => {
-    let m = BODY, turn = BODY * r.body, stiff = STIFF * r.width ** 3 / 12;
+    let m = BODY, turn = BODY * r.body, stiff = STIFF * r.width * Math.min(r.width, 11) ** 2 / 12 + r.arm;   // past one hull's worth, more width only adds room
     for (const a of r.deck) { const w = weight(a); m += w; turn += w * a.x; stiff -= w * (a.y + a.h / 2) * 2.2; }
     for (const a of r.under) { const k = THINGS[a.kind], w = k.lift ? -k.lift : k.dry * 0.8; m += w; turn += w * a.x; stiff += k.keel || 0; }
     if (hover) { const k = THINGS[hover.kind], w = hover.how === 'under' ? (k.lift ? -k.lift : k.dry) : k.dry * (hover.n || 1); m += w; turn += w * clamp(hover.x, -r.width / 2, r.width / 2); }
