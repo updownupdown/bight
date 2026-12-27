@@ -16,6 +16,7 @@ export function makeSound() {
     const metal = { iron: 1, copper: 1 }[e.it?.kind];
     if (e.type === 'take') { tone(metal ? 520 : 190, metal ? 380 : 120, metal ? 0.5 : 0.16, 0.25, metal ? 'triangle' : 'sine'); buzz(18); }
     if (e.type === 'drop') tone(150, 60, 0.3, 0.3); if (e.type === 'pry') tone(90, 70, 0.2, 0.25, 'triangle'); if (e.type === 'glow') { tone(660, 990, 0.5, 0.12); tone(990, 1320, 0.6, 0.08, 'sine', 0.12); }
+    if (e.type === 'locked') { tone(200, 170, 0.09, 0.3, 'triangle'); buzz([12, 40, 12]); } if (e.type === 'opened') { tone(120, 300, 0.4, 0.3, 'triangle'); buzz(50); } if (e.type === 'killed') { tone(200, 40, 0.9, 0.4, 'sawtooth'); buzz([40, 30, 120]); } if (e.type === 'squall') { tone(70, 45, 1.4, 0.35, 'sawtooth'); buzz([30, 50, 60]); }
     if (e.type === 'sting') { tone(1400, 200, 0.25, 0.2, 'sawtooth'); buzz([30, 30, 30]); } if (e.type === 'hunted') { tone(95, 55, 1.1, 0.35, 'sawtooth'); buzz([20, 60, 40]); } if (e.type === 'bitten') { tone(260, 50, 0.4, 0.5, 'sawtooth'); buzz([60, 30, 90]); }
     if (e.type === 'breathe' || e.type === 'home') gasp(); if (e.type === 'blackout') { tone(70, 30, 1.6, 0.6); buzz(300); }
     if (e.type === 'place') { tone(140, 90, 0.14, 0.35); buzz(12); } if (e.type === 'overboard') { tone(240, 60, 0.35, 0.35, 'triangle'); buzz(40); } if (e.type === 'arrive') { tone(330, 330, 0.7, 0.1); tone(440, 440, 0.9, 0.1, 'sine', 0.2); }

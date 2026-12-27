@@ -1,21 +1,23 @@
 // The sea seen from above: where things lie, how the wind blows, what gives a place away, and how the raft sails.
 // No drawing here. x is miles east, y is miles north, bearings are degrees clockwise from north.
 import { clamp, lerp, ramp, seeded } from './util.js';
+import { traitFor } from './places.js';
 
 export const CELL = 7, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
 export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
 export const bearing = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul(h ^ (k + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f49) >>> 0;
 /** How big one mile of this sea is drawn from above, in metres, and how far each kind of place reaches from its middle. */
+export const RING = 14;   // every so many miles from the start the sea is a step deeper, richer and rougher
 export const METRES = 40, SIZE = { island: 32, shoal: 45, wreck: 18, town: 36 }, SHORE = 1;
 const SKY = 26;   // empty clouds come round again after so many miles
 export const PLACES = { island: 'Island', shoal: 'Shallows', wreck: 'Wreck', town: 'Drowned houses' };
 
 export function makeSea(seed) {
   const cells = new Map(), r0 = seeded(mix(seed, 77)), blows = r0.range(0, 360), first = blows + r0.range(-18, 18), isle = blows + r0.pick([-1, 1]) * r0.range(48, 62), at = (b, d) => [Math.sin(rad(b)) * d, Math.cos(rad(b)) * d];
-  const make = (key, kind, x, y) => ({ key, kind, x, y, n: Math.min(8, Math.floor(Math.hypot(x, y) / 10)), seed: mix(seed, Math.round(x * 100), Math.round(y * 100)) % 1e6 });
+  const make = (key, kind, x, y, trait) => { const n = Math.min(8, Math.floor(Math.hypot(x, y) / RING)), s = mix(seed, Math.round(x * 100), Math.round(y * 100)) % 1e6; return { key, kind, trait: trait || traitFor(kind, n, (s % 997) / 997), x, y, n, seed: s }; };
   // Two places are always there to begin with: a wreck before the wind, and an island off to one side.
-  const start = [make('first', 'wreck', ...at(first, 3.9)), make('isle', 'island', ...at(isle, 8.6))];
+  const start = [make('first', 'wreck', ...at(first, 3.9), 'coaster'), make('isle', 'island', ...at(isle, 8.6), 'green')];
   const cell = (i, j) => {
     const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next();
     const p = r.chance(0.92) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? make(k, q < 0.32 ? 'island' : q < 0.6 ? 'shoal' : q < 0.82 ? 'wreck' : 'town', x, y) : null; cells.set(k, p); return p;
@@ -29,7 +31,7 @@ export function makeSea(seed) {
       return out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     },
     /** The day's weather. The wind keeps to one side of the sky, and is never quite the same twice. */
-    day(d) { const r = seeded(mix(seed, d, 5)); return { to: (blows + (d === 1 ? 0 : r.range(-80, 80)) + 360) % 360, force: d === 1 ? 0.95 : r.range(0.6, 1.25), veer: r.range(-22, 22), rain: d > 2 && r.chance(0.24), wild: Math.min(1, 0.3 + d * 0.14), swirl: [r.range(0, 6), r.range(0, 6), r.range(0, 6), r.range(0, 6)], clouds: Array.from({ length: 6 }, () => [r.range(0, SKY), r.range(0, SKY), r.range(0.7, 1.3)]) }; },
+    day(d) { const r = seeded(mix(seed, d, 5)); return { to: (blows + (d === 1 ? 0 : r.range(-80, 80)) + 360) % 360, force: d === 1 ? 0.95 : r.range(0.6, 1.25), veer: r.range(-22, 22), rain: d > 2 && r.chance(0.24), wild: Math.min(1, 0.3 + d * 0.14), swirl: [r.range(0, 6), r.range(0, 6), r.range(0, 6), r.range(0, 6)], clouds: Array.from({ length: 6 }, () => [r.range(0, SKY), r.range(0, SKY), r.range(0.7, 1.3)]), squalls: d < 3 ? [] : [0, 1].map(() => [r.range(0, SKY), r.range(0, SKY), r.next()]) }; },
   };
 }
 /** The wind at an hour: it veers a little through the day. */
@@ -42,8 +44,14 @@ export function windOver(day, hour, x, y) {
 /** Empty clouds, wherever they have got to. They go with the wind. */
 export function cloudsAt(day, x, y, hour, clock = 0) {
   const w = windAt(day, hour).to * Math.PI / 180, on = hour * 0.9 + clock * 0.1, wrap = q => ((q % SKY) + SKY * 1.5) % SKY - SKY / 2;
-  return day.clouds.map(([cx, cy, v], i) => { const dx = wrap(cx + Math.sin(w) * on * v - x), dy = wrap(cy + Math.cos(w) * on * v - y); return { id: `drift ${i}`, x: x + dx, y: y + dy, far: Math.hypot(dx, dy), heap: i % 3 === 1 }; });
+  const all = day.clouds.map(([cx, cy, v], i) => { const dx = wrap(cx + Math.sin(w) * on * v - x), dy = wrap(cy + Math.cos(w) * on * v - y); return { id: `drift ${i}`, x: x + dx, y: y + dy, far: Math.hypot(dx, dy), heap: i % 3 === 1 }; });
+  // Squalls run faster than the rest, and there are more of them the further out you are.
+  const out = Math.min(8, Math.hypot(x, y) / RING); (day.squalls || []).forEach(([cx, cy, q], i) => { if (q > 0.1 + out * 0.09) return; const dx = wrap(cx + Math.sin(w) * on * 1.7 - x), dy = wrap(cy + Math.cos(w) * on * 1.7 - y); all.push({ id: `squall ${i}`, x: x + dx, y: y + dy, far: Math.hypot(dx, dy), squall: true }); });
+  return all;
 }
+/** How far into a squall a spot lies: 0 outside, 1 in the middle of it. */
+export const SQUALL = 1.5;
+export const squallAt = (day, x, y, hour, clock) => Math.max(0, ...cloudsAt(day, x, y, hour, clock).filter(c => c.squall).map(c => 1 - c.far / SQUALL));
 
 /** Everything on the horizon that means something, or seems to. Reading it is up to the player.
  *  By day: land itself, cloud that stays put over an island, paler water over shallows. Birds leave land at dawn and go back at dusk.
@@ -58,7 +66,7 @@ export function signsAt(sea, x, y, hour, day, sight = 1, clock = 0) {
     } else if (p.kind !== 'island') add('glow', 9); else add('surf', 5);
   }
   // Empty clouds go with the wind, so they slide along the horizon.
-  if (light) for (const c of cloudsAt(day, x, y, hour, clock)) if (c.far < 11.5 && c.far > 1.2) out.push({ id: c.id, kind: 'cloud', bearing: bearing(c.x - x, c.y - y), near: 0.7 * (1 - c.far / 11.5), far: c.far, true: false, heap: c.heap });
+  if (light) for (const c of cloudsAt(day, x, y, hour, clock)) if (c.far < 11.5 * see && c.far > 1.2) out.push({ id: c.id, kind: c.squall ? 'squall' : 'cloud', bearing: bearing(c.x - x, c.y - y), near: 0.7 * (1 - c.far / 11.5), far: c.far, true: false, heap: c.heap });
   return out;
 }
 

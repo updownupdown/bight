@@ -4,7 +4,7 @@ import { THINGS } from './things.js';
 import { FREE, HULL } from './raft.js';
 
 const INK = '#04090c', LINE = '#c9d6cf', SKY = ['#b9c4bd', '#a89f8c', '#3f4b55'], FONT = 'system-ui, sans-serif';
-const HUE = { bundle: '#9fc3cf', stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
+const HUE = { pewter: '#b9bec4', bone: '#e6dfcb', skin: '#5f6d7a', chest: '#7a5636', kiln: '#a4624a', bundle: '#9fc3cf', stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
 const GLOW = '#b9ffd9';
 
 export function makeView(newCanvas) {
@@ -35,6 +35,10 @@ export function makeView(newCanvas) {
     else if (kind === 'fish') { c.beginPath(); c.ellipse(0, 0, w * 0.38, h * 0.5, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(-w * 0.3, 0); c.lineTo(-w * 0.55, -h * 0.5); c.lineTo(-w * 0.55, h * 0.5); c.fill(); }
     else if (kind === 'plastic') { c.fillStyle = '#9fc3cf'; for (const q of [-0.26, 0.24]) { c.beginPath(); c.roundRect((q - 0.18) * w, -h / 2 + h * 0.18, w * 0.36, h * 0.82, 4); c.fill(); c.stroke(); c.fillRect((q - 0.07) * w, -h / 2, w * 0.14, h * 0.2); } }
     else if (kind === 'bundle') { c.fillStyle = '#9fc3cf'; for (const [a0, b0] of [[-0.32, -0.24], [0, -0.26], [0.32, -0.22], [-0.3, 0.24], [0.02, 0.26], [0.32, 0.22]]) { c.beginPath(); c.roundRect((a0 - 0.15) * w, (b0 - 0.22) * h, w * 0.3, h * 0.44, 4); c.fill(); c.stroke(); } c.strokeStyle = '#a9b56a'; line(-w / 2, -h * 0.3, w / 2, h * 0.3); line(-w / 2, h * 0.3, w / 2, -h * 0.3); }
+    else if (kind === 'bone') { c.beginPath(); c.roundRect(-w * 0.4, -h * 0.18, w * 0.8, h * 0.36, 3); c.fill(); for (const q of [-1, 1]) for (const e of [-1, 1]) circle(q * w * 0.4, e * h * 0.22, h * 0.26); }
+    else if (kind === 'skin') { c.beginPath(); c.moveTo(-w / 2, 0); c.quadraticCurveTo(-w * 0.2, -h, w * 0.2, -h * 0.3); c.lineTo(w / 2, -h * 0.5); c.lineTo(w * 0.4, h * 0.4); c.quadraticCurveTo(0, h * 0.7, -w / 2, 0); c.fill(); c.stroke(); }
+    else if (kind === 'chest') { c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, [h * 0.3, h * 0.3, 2, 2]); c.fill(); c.stroke(); line(-w / 2, -h * 0.08, w / 2, -h * 0.08); c.fillStyle = '#d8b45c'; c.fillRect(-w * 0.09, -h * 0.2, w * 0.18, h * 0.3); }
+    else if (kind === 'kiln') { c.beginPath(); c.moveTo(-w / 2, h / 2); c.lineTo(-w * 0.42, -h * 0.1); c.quadraticCurveTo(0, -h * 0.85, w * 0.42, -h * 0.1); c.lineTo(w / 2, h / 2); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f0a04b'; c.beginPath(); c.arc(0, h * 0.5, w * 0.2, Math.PI, 0); c.fill(); }
     else if (kind === 'cord') { c.strokeStyle = '#a9b56a'; c.lineWidth = Math.max(2, s * 0.09); for (const q of [0.1, 0.26, 0.42]) { c.beginPath(); c.ellipse(0, 0, w * q, h * q, 0, 0, 6.3); c.stroke(); } }
     else if (kind === 'cloth') { c.fillStyle = '#c9b9a6'; c.beginPath(); c.moveTo(-w / 2, h * 0.4); c.quadraticCurveTo(-w * 0.3, -h * 0.7, 0, -h * 0.2); c.quadraticCurveTo(w * 0.3, -h * 0.8, w / 2, h * 0.4); c.closePath(); c.fill(); c.stroke(); }
     else if (kind === 'clay' || kind === 'sand') { c.fillStyle = kind === 'clay' ? '#a86a50' : '#d9c58f'; c.beginPath(); c.moveTo(-w / 2, h / 2); c.quadraticCurveTo(-w * 0.35, -h * 0.5, 0, -h * 0.5); c.quadraticCurveTo(w * 0.4, -h * 0.45, w / 2, h / 2); c.closePath(); c.fill(); c.stroke(); }
@@ -135,6 +139,7 @@ export function makeView(newCanvas) {
     const seen = (x, y) => x > x0 - 2 && x < x1 + 2 && y > y0 - 2 && y < y1 + 2;
     for (const it of site.things) if (seen(it.x, it.y)) item(it.kind, X(it.x), Y(it.y), s, it.loose ? Math.sin(t * 1.3 + it.id) * 0.2 : 0);
     for (const it of site.fish) if (seen(it.x, it.y)) { c.save(); c.translate(X(it.x), Y(it.y)); c.scale(it.vx < 0 ? -1 : 1, 1); item('fish', 0, 0, s); c.restore(); }
+    if (d.bell && seen(d.bell.x, d.bell.y)) { const b = d.bell, bx = X(b.x), by = Y(b.y), full = b.air === Infinity ? 1 : b.air / b.full; c.fillStyle = '#7d4f30'; c.strokeStyle = '#2c1d12'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx - s * 0.62, by + s * 0.5); c.lineTo(bx - s * 0.55, by - s * 0.6); c.quadraticCurveTo(bx, by - s * 0.85, bx + s * 0.55, by - s * 0.6); c.lineTo(bx + s * 0.62, by + s * 0.5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#bdeef2'; c.globalAlpha = 0.8; c.fillRect(bx - s * 0.45, by - s * 0.5, s * 0.9, s * 0.9 * full); c.globalAlpha = 1; }
     // Yourself, the cord and what hangs on it.
     const px = X(d.x), py = Y(d.y); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; for (const h of d.held) { c.beginPath(); c.moveTo(px, py + s * 0.2); c.quadraticCurveTo((px + X(h.x)) / 2 + 4, (py + Y(h.y)) / 2, X(h.x), Y(h.y)); c.stroke(); } for (const h of d.held) item(h.kind, X(h.x), Y(h.y), s);
     v.kick += dt * (2 + speed * 5); const going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0; let turn = want - (v.lie || 0); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); v.lie = (v.lie || 0) + turn * Math.min(1, dt * 8); person(px, py, s * 0.72, v.lie, v.kick, d.air / d.breath, going);
@@ -144,7 +149,7 @@ export function makeView(newCanvas) {
     if (d.y < 5) { raft(g, t, 0); surface(t, 0.1); }
     v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5);
     const beat = v.fear > 0.05 ? 1 + 0.05 * v.fear * Math.sin(t * lerp(6, 14, v.fear)) : 1;
-    const lights = [[d.x, d.y, d.light() * 1.25 * beat, 0.97]]; for (const g2 of site.glows) if (!g2.taken) lights.push([g2.x, g2.y, 1.5, 0.75]); for (const j of site.jellies) lights.push([j.x, j.y, 1.3, 0.6]);
+    const lights = [[d.x, d.y, d.light() * 1.25 * beat, 0.97]]; for (const g2 of site.glows) if (!g2.taken) lights.push([g2.x, g2.y, 1.5, 0.75]); for (const j of site.jellies) lights.push([j.x, j.y, 1.3, 0.6]); if (d.bell?.air > 0) lights.push([d.bell.x, d.bell.y, 1.8, 0.8]);
     darkness(g, lights, day, v.fear * beat);
     for (const h of site.hunters) if (seen(h.x, h.y)) { const hot = clamp(h.mood / 0.7, 0, 1), a = Math.atan2(h.vy, h.vx), f = Math.cos(a) < 0 ? -1 : 1; c.fillStyle = hot > 0.95 ? '#ff7a5c' : '#e8d9a0'; c.globalAlpha = 0.25 + 0.75 * hot; circle(X(h.x + Math.cos(a) * 0.62 - Math.sin(a) * -0.12 * f), Y(h.y + Math.sin(a) * 0.62 - 0.12), 2.5 + 2 * hot); c.globalAlpha = 1; }
     // Things that make their own light are drawn over the dark.

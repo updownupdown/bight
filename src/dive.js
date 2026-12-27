@@ -15,10 +15,10 @@ export function sink(site, dt, gone = () => {}) {
 export const SWIM = 2.3, REACH = 1.7, CORD = 6, BREATH = 42, HEART = 8;
 const PULL = 0.29, BODY = 0.3, LINE = 1.1, HOLD = 0.32;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1, fins = false, spear = false, glass = false } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1, fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0 } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear ? 3 : 0, aim: null, lineX: 0,
+    held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear ? (barbs ? 5 : 3) : 0, harpoon, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, aim: null, lineX: 0,
   };
   if (stone) d.held.push(thing('stone', d.x, 1.4, { pin: 0, loose: true }));
   const say = (type, more) => d.events.push({ type, ...more });
@@ -33,7 +33,11 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
   /** Breath needed to get up from here, going straight up with what you hold. The stone doesn't count: it can always go. */
   d.need = () => { const s = stoneHeld() ? THINGS.stone.wet : 0, up = swim(d.bulk() - s) * (d.onLine ? 1.25 : 1) - drift(d.pull() - s); return d.y <= 0.7 ? 0 : d.y / Math.max(0.12, up) * rate(1); };
 
+  /** The way to the air in the barrel, or endless when there is none worth having. */
+  const toBell = () => (d.bell && d.bell.air > 6 ? Math.max(0, Math.hypot(d.bell.x - d.x, d.bell.y - d.y) - 1) / Math.max(0.6, swim() - Math.abs(d.pull()) * 0.12) : Infinity);
+  function unlock(it) { site.things.splice(site.things.indexOf(it), 1); d.work = null; (it.holds || []).forEach((k, i) => site.things.push(thing(k, it.x + (i - 1) * 0.5, it.y - 0.3, { pin: 0, loose: true, fresh: 0.3 }))); say('opened', { it }); }
   function take(it) {
+    if (it.kind === 'chest') return unlock(it);
     const from = [site.things, site.fish].find(l => l.includes(it)); from.splice(from.indexOf(it), 1);
     it.loose = true; it.pin = 0; d.held.push(it); d.work = null; say('take', { it });
   }
@@ -61,14 +65,16 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     d.near = nearest(); d.aim = target(); const toil = !!d.work;
     if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 3); }
     else { if (d.y > 2) d.wet = true; d.air -= dt * (toil ? 1.15 : rate(eff)); }
-    d.slack = d.air - d.need();
+    const b = d.bell; d.inBell = !!b && b.air > 0 && Math.hypot(b.x - d.x, b.y - d.y) < 1.4 && d.y > 1;
+    if (d.inBell && d.air < d.breath) { const q = Math.min(dt * d.breath / 2.5, b.air, d.breath - d.air); d.air += q; if (b.air !== Infinity) b.air -= q; if (!d.drew) { d.drew = true; say('barrel'); } } else if (!d.inBell) d.drew = false;
+    d.slack = d.air - Math.min(d.need(), toBell());
     // ---- the other thumb: a tap takes, a hold lets go. Never both, so a panicked thumb can't grab more.
     if (ask.act) { d.wait += dt; if (d.wait > HOLD && d.held.length) { d.work = null; if (stoneHeld()) dropStone(); else letGo(); d.wait = HOLD - 0.4; } }
     else d.wait = 0;
     if (ask.tap) tap(); else if (d.eager > 0) { d.eager -= dt; if (d.near && !d.work) { d.eager = 0; tap(); } }
     if (d.work) {                      // prying something free goes on by itself while you stay close
       if (Math.hypot(d.work.x - d.x, d.work.y - d.y) > REACH + 0.3) d.work = null;
-      else { d.work.pin -= dt; if (d.work.pin <= 0) take(d.work); }
+      else { d.work.pin -= dt * (bronze ? 2 : 1); if (d.work.pin <= 0) take(d.work); }
     }
     if (hit === 2 && stoneHeld()) dropStone();
     // ---- everything else in the sea
@@ -80,13 +86,16 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
   };
   /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */
   function target() {
-    if (!d.strikes || stoneHeld()) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    const h = near(site.hunters, 3.4, q => q.mood >= 0.5 && !q.full); if (h) return h; return d.near ? null : near(site.fish, 3.6, () => true) || null;
+    if (!(d.strikes || d.harpoon) || stoneHeld()) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, () => true) || null;
   }
-  function strike(q) { d.strikes--; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
+  function strike(q) {
+    if (site.hunters.includes(q) && d.harpoon) { d.harpoon = false; site.hunters.splice(site.hunters.indexOf(q), 1); ['skin', 'skin', 'bone'].forEach((k, i) => site.things.push(thing(k, q.x + (i - 1) * 0.6, q.y, { pin: 0, loose: true, fresh: 0.3 }))); return say('killed'); }
+    d.strikes--; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
   function tap() {
     if (d.aim) return strike(d.aim);
-    if (d.near && d.near !== d.work) { if (d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone(); else d.eager = 0.35;   // a touch too early still counts
+    if (d.near?.kind === 'chest' && !bar) { d.site.locked = true; return say('locked'); }
+    if (d.near && d.near !== d.work) { if (d.near.kind !== 'chest' && d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone(); else d.eager = 0.35;   // a touch too early still counts
   }
   const stoneHeld = () => d.held.some(h => h.kind === 'stone');
   function dropStone() { const i = d.held.findIndex(h => h.kind === 'stone'); const [s] = d.held.splice(i, 1); say('drop', { it: s }); }

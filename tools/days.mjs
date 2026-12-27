@@ -5,17 +5,19 @@ import { THINGS } from '../src/things.js';
 import { STEPS } from '../src/tech.js';
 import { turn, pull, cross } from '../src/sea.js';
 
-const WISH = ['solar', 'goggles', 'sail2', 'outrigger', 'fins', 'spear', 'hearth', 'lashings', 'log', 'boil', 'leeboard', 'rain', 'spyglass'];
+const WISH = ['bar', 'fins', 'spear', 'lashings', 'bell', 'hearth', 'rain', 'pots', 'kiln', 'barbs', 'bronze', 'harpoon', 'hose', 'leeboard', 'goggles', 'boil', 'log', 'bundles', 'spyglass', 'sail2', 'solar', 'outrigger'];
+/** What a player with a plan is after: the lacks of the next few steps within reach. */
+const plan = g => { const need = {}; let n = 0; for (const id of WISH) { const s = g.tech(id); if (!s.lacks || n >= 4) continue; n++; for (const [k, q] of s.lacks) need[FOUND(k)] = Math.max(need[FOUND(k)] || 0, q); } return need; };
 export function days(seed, { until = 10, reads = 'well', log } = {}) {
-  const g = makeRun(seed), a = { x: 0, y: 0 }, t = { places: 0, dives: 0, out: 0, hungry: 0, thirsty: 0, lost: 0, miles: 0, steps: [], secs: 0, empty: 0, kinds: {} }; let q = seed;
+  const g = makeRun(seed), a = { x: 0, y: 0 }, t = { places: 0, dives: 0, out: 0, hungry: 0, thirsty: 0, lost: 0, miles: 0, steps: [], secs: 0, empty: 0, kinds: {}, news: {}, out10: 0 }; const met = new Set(), fresh = k => { if (!met.has(k)) { met.add(k); (t.news[g.day] ||= []).push(k); } }; let q = seed;
   const luck = () => (q = (q * 16807) % 2147483647) / 2147483647, ev = () => { for (const e of g.events.splice(0)) if (e.type === 'overboard') t.lost += e.it.n || 1; };
-  const stow = () => { for (const it of g.haul.splice(0)) { const k = THINGS[it.kind], L = g.raft.load(); if (it.kind === 'timber' && g.raft.width < 6.5 && g.raft.count('timber') > 2) g.raft.put(it, 'widen', 0); else if (k.lift && it.kind === 'barrel' && L.low > 0.25 && g.raft.put(it, 'under', -Math.sign(L.turn))) continue; else if (it.kind === 'iron' && !g.raft.under.some(u => u.kind === 'iron') && g.raft.count('iron') > 1 && g.raft.put(it, 'under', 0)) continue; else if (L.low < 0.5 || k.food || it.kind === 'water') g.raft.stow(it); } };
-  const dive = () => { const need = g.raft.food() < 2; g.startDive(g.dives % 2 ? -g.site.side : g.site.side); const b = makeBot(g.dive, { nerve: 6, greed: 3.5, want: need ? 'food' : null }); let i = 0; while (g.phase === 'dive') { if (i++ > 6000) { g.dive.held.length = 0; g.dive.done = 'home'; } g.step(1 / 60, b(a)); t.secs += 1 / 60; } t.dives++; if (g.last.why === 'blackout') t.out++; ev(); stow(); };
+  const stow = () => { for (const it of g.haul.splice(0)) { fresh(`find ${it.kind}`); const k = THINGS[it.kind], L = g.raft.load(); if (it.kind === 'timber' && g.raft.width < 9.8 && g.raft.count('timber') > 2) g.raft.put(it, 'widen', 0); else if (k.lift && it.kind === 'barrel' && L.low > 0.25 && !(plan(g).barrel > g.raft.count('barrel')) && g.raft.put(it, 'under', -Math.sign(L.turn))) continue; else if (it.kind === 'iron' && !plan(g).iron && !g.raft.under.some(u => u.kind === 'iron') && g.raft.count('iron') > 1 && g.raft.put(it, 'under', 0)) continue; else if (L.low < 0.5 || plan(g)[it.kind] || k.food || it.kind === 'water') g.raft.stow(it); } };
+  const dive = () => { const need = g.raft.food() < 2, lacks = plan(g); g.startDive(g.dives % 2 ? -g.site.side : g.site.side); const b = makeBot(g.dive, { nerve: 6, greed: 3.5, want: need ? 'food' : null, wish: k => (lacks[k] ? 3 : 1) }); let i = 0; while (g.phase === 'dive') { if (i++ > 6000) { g.dive.held.length = 0; g.dive.done = 'home'; } g.step(1 / 60, b(a)); t.secs += 1 / 60; } t.dives++; if (g.last.why === 'blackout') t.out++; ev(); stow(); };
   const visited = new Set(); g.line.out = true;
   let days0 = 0; while (g.day <= until && days0++ < until) {
     const today = g.day; let stops = 0, guard = 0;
     while (g.isDay() && g.day === today && guard++ < 12) {
-      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) if (g.raft.count(k) < 2) g.fetch(k); stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
+      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; fresh(`place ${g.place.trait}`); t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) { const want = plan(g)[k] || 0; for (let z = 0; z < 2 && (g.raft.count(k) + g.haul.filter(h => h.kind === k).length < Math.max(k === 'timber' ? 3 : 1, want + g.raft.count(k))) && g.isDay(); z++) g.fetch(k); } stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
       if (!g.canSail()) break;
       // Look round, and choose.
       const s = g.signs().filter(s => (reads === 'well' ? s.true : true) && !(s.place && visited.has(s.place.key + today)) && s.far > 0.9), lee = g.own('leeboard'), w = g.wind(), can = b => pull(b, w, 0, lee).power;
@@ -27,12 +29,17 @@ export function days(seed, { until = 10, reads = 'well', log } = {}) {
     if (g.phase === 'sail') g.anchor(); if (!stops) t.empty++;
     // The night.
     const h0 = g.hour; g.signs().forEach(n => (reads === 'well' ? n.true : true) && g.note(n)); if (g.own('hearth')) for (let i = 0; i < 2 && g.raft.count('meal') < 1; i++) { const f = g.raft.deck.find(d => ['fish', 'mussels'].includes(d.kind)); if (f) g.cook(f); } if (g.own('boil') && !g.raft.count('water')) g.boil();
-    for (let k = 0; k < 3; k++) for (const id of WISH) { const s = g.tech(id); if (s.ok) { if (s.act === 'study') g.study(id); else { g.make(id); t.steps.push(`${id}@${g.day}`); } } }
-    const r = g.raft; for (const k of ['mussels', 'fish']) while (r.food() > 5 && r.count(k)) r.use(k); log?.(`day ${g.day}: stops ${stops}, hour ${h0.toFixed(1)}→${g.hour.toFixed(1)}, at ${g.x.toFixed(0)},${g.y.toFixed(0)}, low ${r.load().low.toFixed(2)}, deck ${r.deck.map(d => d.kind + (d.n > 1 ? d.n : '')).join(' ')}`); g.sleep(); if (g.hunger > 1) t.hungry++; if (g.thirst) t.thirsty++; ev();
+    for (let k = 0; k < 3; k++) for (const id of WISH) { const s = g.tech(id); if (s.ok) { fresh(`${s.act} ${id}`); if (s.act === 'study') g.study(id); else { g.make(id); t.steps.push(`${id}@${g.day}`); } } }
+    const r = g.raft; t.out10 = Math.max(t.out10, g.out()); { const need = plan(g); for (const [k, keep] of [['plastic', 6], ['iron', 2], ['float', 2], ['cloth', 3], ['clay', 2], ['rock', 2], ['sand', 2], ['cord', 5], ['timber', 6]]) while (r.load().low > 0.45 && r.count(k) > keep && !need[k]) r.use(k); } for (const k of ['mussels', 'fish']) while (r.food() > 5 && r.count(k)) r.use(k); log?.(`day ${g.day}: stops ${stops}, hour ${h0.toFixed(1)}→${g.hour.toFixed(1)}, at ${g.x.toFixed(0)},${g.y.toFixed(0)}, low ${r.load().low.toFixed(2)}, deck ${r.deck.map(d => d.kind + (d.n > 1 ? d.n : '')).join(' ')}`); g.sleep(); if (g.hunger > 1) t.hungry++; if (g.thirst) t.thirsty++; ev();
   }
   return t;
 }
 if (process.argv[1]?.endsWith('days.mjs')) {
   const D = +process.argv[2] || 10, N = +process.argv[3] || 8;
-  if (process.argv[4]) days(+process.argv[4], { until: D, log: console.log }); else for (const reads of ['well', 'badly', 'not']) { const s = Array.from({ length: N }, (_, i) => days(i + 1, { until: D, reads })), avg = k => (s.reduce((n, q) => n + (Array.isArray(q[k]) ? q[k].length : q[k]), 0) / N).toFixed(1); console.log(`reads ${reads.padEnd(5)} over ${D} days: places ${avg('places')}, days with none ${avg('empty')}, dives ${avg('dives')} (blackouts ${avg('out')}), hungry ${avg('hungry')}, thirsty ${avg('thirsty')}, steps ${avg('steps')}, lost overboard ${avg('lost')}, miles ${avg('miles')}, seconds a day ${(avg('secs') / D).toFixed(0)}`); if (reads === 'well') s.slice(0, 5).forEach(q => console.log('   ', q.steps.join(' '), JSON.stringify(q.kinds))); }
+  if (process.argv[4]) { const t = days(+process.argv[4], { until: D, log: console.log }); for (const [d, n] of Object.entries(t.news)) console.log(`day ${d}: ${n.join(', ')}`); }
+  else for (const reads of ['well', 'badly', 'not']) {
+    const s = Array.from({ length: N }, (_, i) => days(i + 1, { until: D, reads })), avg = f => (s.reduce((n, q) => n + f(q), 0) / N).toFixed(1), late = q => Object.entries(q.news).filter(([d]) => +d > D - 5).length;
+    console.log(`reads ${reads.padEnd(5)} over ${D} days: places ${avg(q => q.places)}, days with none ${avg(q => q.empty)}, dives ${avg(q => q.dives)} (blackouts ${avg(q => q.out)}), hungry ${avg(q => q.hungry)}, thirsty ${avg(q => q.thirsty)}, steps ${avg(q => q.steps.length)}, lost overboard ${avg(q => q.lost)}, furthest ${avg(q => q.out10 * 14)}, seconds a day ${avg(q => q.secs / D)}, of the last five days ${avg(late)} brought something new`);
+    if (reads === 'well') for (const q of s.slice(0, 6)) console.log('   ', q.steps.join(' '), JSON.stringify(q.kinds));
+  }
 }

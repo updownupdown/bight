@@ -1,0 +1,29 @@
+// What makes one place unlike the next: what it gives, and what it risks. Plain data.
+//
+// from:  how far out it begins to turn up (in steps of RING miles from where you set out).   odds: how common it is there.
+// give:  on an island, how many errands each thing is good for.   lay: what lies about below.   stock: what the rooms of what stands there hold.
+// chest: locked chests.   deep: how much deeper than its neighbours.   hunt, sting: more hunters, more jellies.
+// bad:   the anchor holds poorly, so a night there is a rough one when it blows.
+const n = (o) => Object.entries(o).flatMap(([k, v]) => Array(v).fill(k));
+export const TRAITS = {
+  green:    { kind: 'island', name: 'Green island', from: 0, odds: 3, give: { water: 9, timber: 2, rock: 2, clay: 2, sand: 1 }, lay: n({ rock: 2, sand: 1, mussels: 1, clay: 1 }), says: 'Trees, and so water.' },
+  rocky:    { kind: 'island', name: 'Bare rock', from: 0, odds: 2, give: { rock: 4, sand: 0 }, lay: n({ rock: 3, mussels: 4, bone: 1 }), bad: true, says: 'Bare rock. No water, and the anchor drags.' },
+  clay:     { kind: 'island', name: 'Clay banks', from: 0, odds: 2, give: { water: 9, clay: 4, sand: 1 }, lay: n({ clay: 4, mussels: 1 }), says: 'Red banks of clay.' },
+  sandy:    { kind: 'island', name: 'Sand island', from: 0, odds: 2, give: { sand: 4, timber: 1, float: 1 }, lay: n({ sand: 3, float: 2, plastic: 2 }), says: 'Sand, and what the sea throws up on it. No water.' },
+  mussel:   { kind: 'shoal', name: 'Mussel beds', from: 0, odds: 2, lay: n({ mussels: 6, rock: 1, sand: 1 }), says: 'Dark beds of mussels.' },
+  flats:    { kind: 'shoal', name: 'Clay flats', from: 0, odds: 2, lay: n({ clay: 3, sand: 3, mussels: 1, bone: 1 }), says: 'Pale flats, easy to work.' },
+  reef:     { kind: 'shoal', name: 'Reef', from: 1, odds: 2, lay: n({ bone: 3, float: 2, mussels: 2 }), sting: 6, says: 'A reef, thick with stinging things.' },
+  coaster:  { kind: 'wreck', name: 'Coaster', from: 0, odds: 3, lay: n({ cloth: 2, cord: 2, rock: 1 }), stock: ['barrel', 'iron', 'copper', 'iron'], chest: 1, says: 'A small coaster, on its keel.' },
+  fishing:  { kind: 'wreck', name: 'Fishing boat', from: 0, odds: 2, deep: 0.85, lay: n({ cord: 5, float: 3, cloth: 2 }), stock: ['float', 'barrel', 'cord', 'iron'], says: 'A fishing boat, wrapped in its own nets.' },
+  steamer:  { kind: 'wreck', name: 'Steamer', from: 2, odds: 3, deep: 1.18, hunt: 1, lay: n({ iron: 3, cloth: 1 }), stock: ['copper', 'iron', 'copper', 'pewter'], chest: 2, says: 'A steamer, deep, and something lives in it.' },
+  houses:   { kind: 'town', name: 'Drowned houses', from: 0, odds: 3, lay: n({ cloth: 3, float: 3, clay: 1 }), stock: ['float', 'copper', 'barrel', 'cloth'], says: 'Roofs, under the water.' },
+  workshop: { kind: 'town', name: 'Workshop', from: 1, odds: 2, lay: n({ iron: 2, timber: 2, cord: 1 }), stock: ['iron', 'copper', 'iron', 'copper'], chest: 1, says: 'A long roof, and a chimney.' },
+  chapel:   { kind: 'town', name: 'Chapel', from: 2, odds: 3, deep: 1.1, hunt: 1, lay: n({ cloth: 2, bone: 2 }), stock: ['pewter', 'copper', 'pewter', 'float'], chest: 1, says: 'A bell tower, far down. Something circles it.' },
+};
+/** Picks what a place is, by how far out it lies and a number from 0 to 1. */
+export function traitFor(kind, out, q) {
+  const list = Object.entries(TRAITS).filter(([, t]) => t.kind === kind && t.from <= out), sum = list.reduce((s, [, t]) => s + t.odds, 0); q *= sum;
+  for (const [id, t] of list) { if (q < t.odds) return id; q -= t.odds; } return list.at(-1)[0];
+}
+/** What a locked chest holds. Better further out. */
+export const chestOf = (out, r) => (out < 2 ? r.pick([['copper', 'float', 'cloth'], ['float', 'float', 'cord'], ['pewter', 'cloth', 'float']]) : r.pick([['pewter', 'copper', 'float'], ['pewter', 'pewter', 'cloth'], ['copper', 'copper', 'pewter']]));

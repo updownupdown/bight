@@ -25,8 +25,14 @@ export const THINGS = {
   clay:    { name: 'Clay',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, pin: 0.5, bulk: 5 },
   sand:    { name: 'Sand',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, bulk: 5 },
   rock:    { name: 'Rock',    wet: 1.6,  dry: 1.1, w: 0.7, h: 0.45, bulk: 5 },
+  // From further out.
+  pewter:  { name: 'Pewter',  wet: 1.5,  dry: 1.2, w: 0.6, h: 0.45, pin: 0.4, bulk: 4 },
+  bone:    { name: 'Bone',    wet: 0.4,  dry: 0.4, w: 0.8, h: 0.3, pin: 0.3, bulk: 5 },
+  skin:    { name: 'Hunter skin', wet: 0.4, dry: 0.6, w: 0.9, h: 0.3, bulk: 4 },
+  chest:   { name: 'Locked chest', wet: 9, dry: 4, w: 1, h: 0.7, pin: 2.6 },
   // Built on deck, or under it.
   bundle:  { name: 'Bottle bundle', wet: -3, dry: 0.7, w: 0.9, h: 0.7, lift: 5.2 },
   hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5 },
+  kiln:    { name: 'Kiln', wet: 7, dry: 4.4, w: 1.2, h: 1 },
   still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8 },
 };

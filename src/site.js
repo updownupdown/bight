@@ -2,6 +2,7 @@
 // x is metres from the raft, y is metres below the surface.
 import { clamp, lerp, seeded } from './util.js';
 import { THINGS } from './things.js';
+import { TRAITS, chestOf } from './places.js';
 
 export const HALF = 34, WALL = 0.35;
 let nextId = 1;
@@ -28,8 +29,8 @@ function house(cx, cy, flip) {
  *  The raft is anchored over a shelf that steps down on one side. On the other side is a
  *  chasm, with another shelf beyond it. What falls on a shelf or a ledge can be fetched.
  *  What falls past them is gone. */
-export function makeSite(seed, n = 0, kind = null) {
-  const r = seeded(seed * 7919 + n * 104729 + 13), deep = kind === 'shoal' || kind === 'island' ? Math.min(11 + n * 1.5, 24) : Math.min(15 + n * 4, 56), side = r.chance(0.5) || !n ? 1 : -1, abyss = deep + 60;
+export function makeSite(seed, n = 0, kind = null, trait = null) {
+  const T = TRAITS[trait] || {}, r = seeded(seed * 7919 + n * 104729 + 13), deep = kind === 'shoal' || kind === 'island' ? Math.min(11 + n * 1.5, 24) : Math.min(15 + n * 4, 42) * (T.deep || 1), side = r.chance(0.5) || !n ? 1 : -1, abyss = deep + 60;
   const waves = [0, 1, 2].map(i => [r.range(0.25, 0.4) * (i + 1), r.range(0, 6.28), 0.5 / (i + 1)]), rough = x => waves.reduce((s, [f, p, a]) => s + a * Math.sin(x * f + p), 0);
   const gap = r.range(6, 8), shelf = deep * 0.8, far = deep * 0.9, low = deep * 1.28;
   // Corners of the sea bed, along u: metres from the raft towards the stepped side.
@@ -56,7 +57,7 @@ export function makeSite(seed, n = 0, kind = null) {
   // Rooms hold the good things. Floating things have come to rest against the ceiling.
   const stock = [['barrel', 'iron', 'copper', 'iron'], ['float', 'copper', 'barrel', 'iron'], ['barrel', 'copper', 'iron', 'float']];
   built.forEach((b, i) => b.rooms.forEach(([x, y], j) => {
-    const kind = stock[(i + n) % 3][j], over = slabs.filter(s => x > s.x && x < s.x + s.w && s.y < y).map(s => s.y + s.h);
+    const kind = (T.stock || stock[(i + n) % 3])[i && T.stock ? (j + 1) % 4 : j], over = slabs.filter(s => x > s.x && x < s.x + s.w && s.y < y).map(s => s.y + s.h);
     things.push(thing(kind, x, THINGS[kind].wet < 0 && over.length ? Math.max(...over) + 0.5 : settle(x, y, ground, slabs) - 0.3));
   }));
   // In the open: easy food and timber near the raft, better things on the ledges and far shelves.
@@ -64,14 +65,17 @@ export function makeSite(seed, n = 0, kind = null) {
   lay('timber', open(2)); lay('mussels', open(2)); lay('float', open(2)); lay('iron', open(3)); lay('copper', open(3));
   lay('copper', mid(ledges[2]), ledges[2].y); if (n) lay('float', mid(ledges[0]), ledges[0].y);
   // What the place is known for.
-  if (kind === 'shoal') for (const k of ['clay', 'clay', 'sand', 'sand', 'mussels', 'mussels', 'rock']) lay(k, open(Math.floor(r.range(0, 3))));
-  if (kind === 'island') for (const k of ['rock', 'rock', 'sand', 'mussels', 'clay']) lay(k, open(Math.floor(r.range(0, 3))));
-  if (kind === 'wreck') { for (const k of ['cloth', 'cord', 'rock']) lay(k, open(1)); if (built[0]) { lay('cloth', built[0].x + 1); lay('cord', built[0].x - 1.4); } }
-  if (kind === 'town') { for (const k of ['float', 'clay', 'cloth']) lay(k, open(2)); for (const b of built) { lay('cloth', b.x + 0.6); lay('float', b.x - 0.7); } }
+  if (T.lay) for (const k of T.lay) lay(k, built.length && r.chance(0.4) ? r.pick(built).x + r.range(-2, 2) : open(r.pick(bare0 ? [0, 1, 2] : [1, 2, 3])));
+  // Locked chests: one where you can't miss it, any other in the dark.
+  for (let i = 0; i < (T.chest || 0); i++) { const x = built[i]?.x ?? open(3); things.push(thing('chest', x, settle(x, (built[i]?.y ?? ground(x)) - 0.6, ground, slabs) - 0.4, { holds: chestOf(n, r) })); }
+  if (T.lay) ; else if (kind === 'shoal') for (const k of ['clay', 'clay', 'sand', 'sand', 'mussels', 'mussels', 'rock']) lay(k, open(Math.floor(r.range(0, 3))));
+  if (!T.lay && kind === 'island') for (const k of ['rock', 'rock', 'sand', 'mussels', 'clay']) lay(k, open(Math.floor(r.range(0, 3))));
+  if (!T.lay && kind === 'wreck') { for (const k of ['cloth', 'cord', 'rock']) lay(k, open(1)); if (built[0]) { lay('cloth', built[0].x + 1); lay('cord', built[0].x - 1.4); } }
+  if (!T.lay && kind === 'town') { for (const k of ['float', 'clay', 'cloth']) lay(k, open(2)); for (const b of built) { lay('cloth', b.x + 0.6); lay('float', b.x - 0.7); } }
   // Food that swims, drifters that sting, and a hunter that comes to a bright light.
   const fish = []; for (let i = 0; i < 5; i++) { const x = r.range(-22, 22); fish.push(thing('fish', x, r.range(0.4, 0.85) * Math.min(ground(x), deep), { home: x, dir: r.chance(0.5) ? 1 : -1, scare: 0 })); }
-  const jellies = []; for (let i = 0; i < 2 + Math.min(n * 2, 8); i++) { const x = r.range(-24, 24); jellies.push({ x: Math.abs(x) < 5 ? x + 8 : x, y: r.range(0.3, 0.8) * Math.min(ground(x), deep), beat: r.range(0, 6), sting: 0 }); }
-  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0)); i++) { const x = i ? 24 * side : (-3 - gap / 2) * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
+  const jellies = []; for (let i = 0; i < 2 + Math.min(n * 2, 8) + (T.sting || 0); i++) { const x = r.range(-24, 24); jellies.push({ x: Math.abs(x) < 5 ? x + 8 : x, y: r.range(0.3, 0.8) * Math.min(ground(x), deep), beat: r.range(0, 6), sting: 0 }); }
+  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0) + (T.hunt || 0)); i++) { const x = i > 1 ? (built[0]?.x ?? 12 * side) : i ? 24 * side : (-3 - gap / 2) * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
   // Glowing things: some drift, some grow on rock.
   const glows = [], glow = (x, y, grows) => glows.push({ x, y, grows, beat: r.range(0, 6), taken: false });
   for (const l of ledges.slice(0, 2)) glow(mid(l) + 0.6, l.y - 0.3, true); glow(open(3), 0, true); glow(open(2), 0, true); for (const g of glows) if (!g.y) g.y = ground(g.x) - 0.3;
@@ -80,7 +84,7 @@ export function makeSite(seed, n = 0, kind = null) {
   const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < low + 4) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
   const fry = [0, 1].map(i => ({ x: r.range(-18, 18), y: deep * (0.3 + 0.25 * i), way: r.chance(0.5) ? 1 : -1, all: Array.from({ length: 16 }, () => [r.range(-1.8, 1.8), r.range(-0.8, 0.8), 0, 0]) }));
   const flow = n >= 1 ? { top: deep * 0.35, bottom: deep * 0.6, speed: r.pick([-1, 1]) * (0.5 + Math.min(n, 5) * 0.09) } : null;
-  return { seed, n, kind, deep, side, abyss, gone: deep * 1.5 + 14, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow };
+  return { seed, n, kind, trait, deep, side, abyss, gone: deep * 1.5 + 14, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow };
 }
 
 /** The first solid thing below a point. */

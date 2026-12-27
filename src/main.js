@@ -3,7 +3,7 @@ import { clamp } from './util.js';
 import { THINGS } from './things.js';
 import { HULL, NET } from './raft.js';
 import { thing } from './site.js';
-import { makeRun, PLACES, WORK } from './run.js';
+import { makeRun, PLACES, TRAITS, WORK } from './run.js';
 import { makeView } from './draw.js';
 import { makeSeaView } from './seaview.js';
 import { makeInput } from './input.js';
@@ -91,7 +91,7 @@ function above(id, x, y) {
   if (y < level + (sail ? 60 : 44)) { look = { id, x, y, x0: x, y0: y, far: 0 }; return; } if (sail && y > py(0) + 20) lean = { id, x, x0: x };
 }
 /** You point at something in the sky or on the horizon. */
-function sighted(x, y) { const s = (view.sea.signs || []).filter(s => Math.abs(s.sx - x) < 46 && Math.abs(s.sy - y) < 60).sort((a, b) => Math.hypot(a.sx - x, a.sy - y) - Math.hypot(b.sx - x, b.sy - y))[0]; if (!s) return; if (g.note(s)) { tell({ cloud: 'Cloud. Marked.', land: 'Land. Marked.', birds: 'Birds. Marked.', pale: 'Pale water. Marked.', glow: 'A glow on the water. Marked.', surf: 'Surf, somewhere there. Marked.' }[s.kind], 1.8); if (!taught.note) tell('Marked. Look from above to see your marks.', 2.6); teach('note'); } else tell('Already marked from here.', 1.2); }
+function sighted(x, y) { const s = (view.sea.signs || []).filter(s => Math.abs(s.sx - x) < 46 && Math.abs(s.sy - y) < 60).sort((a, b) => Math.hypot(a.sx - x, a.sy - y) - Math.hypot(b.sx - x, b.sy - y))[0]; if (!s) return; if (g.note(s)) { tell({ cloud: 'Cloud. Marked.', land: 'Land. Marked.', birds: 'Birds. Marked.', pale: 'Pale water. Marked.', glow: 'A glow on the water. Marked.', surf: 'Surf, somewhere there. Marked.', squall: 'A squall. Marked.' }[s.kind], 1.8); if (!taught.note) tell('Marked. Look from above to see your marks.', 2.6); teach('note'); } else tell('Already marked from here.', 1.2); }
 
 // ---- carrying things about on the raft
 const dragAt = () => [drag.x, drag.y - Math.min(62, 16 + Math.hypot(drag.x - drag.x0, drag.y - drag.y0) * 0.6)];   // it floats above the thumb, so you can see where it goes
@@ -133,11 +133,12 @@ function hear() {
     if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your haul lies on the rocks below. You can go back for it.' : !e.lay ? 'You blacked out. Your haul went into the deep.' : 'You blacked out. Some of your haul lies on the rocks. The rest went into the deep.', 6, true); view.flash = 1; } if (e.type === 'home' && !e.n) tell('Nothing this time.');
     if (e.type === 'hunted') tell('Something has seen your light.', 2.2); if (e.type === 'bitten') tell('It took your breath.', 1.8); if (e.type === 'driven') tell('You drove it off.', 2); if (e.type === 'gone') tell(`The ${what} is gone, into the deep.`, 2.4); if (e.type === 'overboard') tell(`Overboard: ${many}.`, 2.4);
     if (e.type === 'hooked') tell(`Hooked: ${what}.`, 1.4); if (e.type === 'cast') tell('The line is out. Watch it for a bite.', 2.4); if (e.type === 'landed') tell('A fish.', 1.6); if (e.type === 'slipped') tell('It got away.', 1.6);
-    if (e.type === 'near') tell({ island: 'An island. Drop anchor?', shoal: 'The water is pale and shallow. Drop anchor?', wreck: 'Something broken lies below. Drop anchor?', town: 'Roofs, under the water. Drop anchor?' }[e.place.kind], 4, true);
-    if (e.type === 'anchored' && e.why !== 'dusk') tell(e.place ? `${PLACES[e.place.kind]}.` : 'Too deep here to reach the bottom.', 2.6, true); if (e.type === 'dusk') tell(e.type && g.place ? 'The light is gone. Time to work, eat and sleep.' : 'The light is gone, and you lie still for the night.', 4, true);
-    if (e.type === 'fetched') tell(e.kind === 'water' ? 'Two jugs from the spring.' : `Two loads of ${e.kind}.`, 2); if (e.type === 'nowood') tell('No timber left to burn.', 2); if (e.type === 'cooked') tell('Cooked. One of these feeds you for a day.', 2.6); if (e.type === 'boiled') tell('A jug of fresh water.', 2);
+    if (e.type === 'near') tell(`${TRAITS[e.place.trait].says} Drop anchor?`, 4, true);
+    if (e.type === 'squall') tell('A squall! It throws the raft about.', 3, true); if (e.type === 'caught') tell('Two jugs of rain in the cloth.', 2); if (e.type === 'locked') tell(taught.locked ? 'Locked.' : 'Locked. An iron bar would open it.', 2.4), teach('locked'); if (e.type === 'opened') tell(`Open: ${(e.it.holds || []).map(k => THINGS[k].name.toLowerCase()).join(', ')}.`, 3); if (e.type === 'killed') tell('It is dead. Skin and bone drift where it was.', 3); if (e.type === 'barrel') tell('Air, in the barrel.', 1.6);
+    if (e.type === 'anchored' && e.why !== 'dusk') tell(e.place ? `${TRAITS[e.place.trait].name}.${e.place.kind === 'island' && !TRAITS[e.place.trait].give.water ? ' No water here.' : ''}` : 'Too deep here to reach the bottom.', 2.6, true); if (e.type === 'dusk') tell(e.type && g.place ? 'The light is gone. Time to work, eat and sleep.' : 'The light is gone. Nothing holds the anchor here, so you will drift tonight.', 4, true);
+    if (e.type === 'fetched') tell(e.kind === 'water' ? `${g.own('pots') ? 'Three' : 'Two'} jugs from the spring.` : `Two loads of ${e.kind}.`, 2); if (e.type === 'nowood') tell('No timber left to burn.', 2); if (e.type === 'cooked') tell('Cooked. One of these feeds you for a day.', 2.6); if (e.type === 'boiled') tell('A jug of fresh water.', 2);
     if (e.type === 'ate') tell(g.fed >= 2 ? 'You have eaten enough for today.' : 'Half a day\'s food. One more, or one cooked.', 2.4); if (e.type === 'drank') tell('You have drunk enough for today.', 2);
-    if (e.type === 'dawn') { const bits = [`Day ${g.day}.`]; if (g.sky.rain) bits.push(e.rain ? 'Rain, and two jugs in the cloth.' : 'Rain. You won\'t see far.'); if (e.still) bits.push('A jug in the sun still.'); if (e.hunger > 1) bits.push('You went hungry: short breath today.'); else if (e.hunger) bits.push('Half fed: a little less breath today.'); if (e.thirst) bits.push('No water: less breath today.'); if (g.well) bits.push('Well fed: longer breath today.'); if (e.fish) bits.push('A fish on the night line.'); tell(bits.join(' '), 5.5, true); }
+    if (e.type === 'dawn') { const bits = [`Day ${g.day}.`]; if (g.sky.rain) bits.push(e.rain ? 'Rain, and two jugs in the cloth.' : 'Rain. You won\'t see far.'); if (e.still) bits.push('A jug in the sun still.'); if (e.rough) bits.push('A rough night adrift: less breath today.'); if (e.hunger > 1) bits.push('You went hungry: short breath today.'); else if (e.hunger) bits.push('Half fed: a little less breath today.'); if (e.thirst) bits.push('No water: less breath today.'); if (g.well) bits.push('Well fed: longer breath today.'); if (e.fish) bits.push('A fish on the night line.'); tell(bits.join(' '), 5.5, true); }
     if (['fetched', 'home', 'blackout', 'anchored', 'cooked', 'boiled', 'ate', 'drank'].includes(e.type)) save();
   }
 }

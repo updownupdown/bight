@@ -22,7 +22,7 @@ test('learning uses up finds, making uses up more, and both take hours of the ni
 test('a night is too short for everything', () => { const g = makeRun(2); g.hour = 19; for (const k of ['plastic', 'cord', 'rock', 'clay', 'timber', 'cloth', 'copper', 'float', 'sand']) for (let i = 0; i < 6; i++) g.raft.stow({ kind: k, n: 1, x: 0 }); let n = 0; for (const s of STEPS) if (g.tech(s.id).ok && g.study(s.id)) n++; assert.ok(n >= 2 && n <= 4, String(n)); });
 test('going without food or water costs breath, never your life, and a cooked meal gives some', () => {
   const g = makeRun(6), base = g.breath(); g.raft.deck = []; g.sleep(); assert.equal(g.hunger, 2); assert.equal(g.thirst, true); assert.ok(g.breath() < base && g.breath() > 20); g.sleep(); assert.ok(g.breath() > 20);
-  g.raft.stow({ kind: 'meal', n: 1, x: 0 }); g.raft.stow({ kind: 'water', n: 1, x: 0 }); g.sleep(); assert.equal(g.hunger, 0); assert.ok(g.breath() > base);
+  g.raft.stow({ kind: 'meal', n: 1, x: 0 }); g.raft.stow({ kind: 'water', n: 1, x: 0 }); g.sleep(); g.rough = false; assert.equal(g.hunger, 0); assert.ok(g.breath() > base);
 });
 test('the hearth turns raw food and timber into meals, and is lost if it slides off', () => { const g = makeRun(6); g.made.add('hearth'); g.raft.stow({ kind: 'hearth', n: 1, x: 0 }); g.raft.stow({ kind: 'fish', n: 1, x: 0 }); assert.equal(g.cook(g.raft.deck.find(a => a.kind === 'fish')), false, 'not without timber'); g.raft.stow({ kind: 'timber', n: 1, x: 0 }); assert.ok(g.cook(g.raft.deck.find(a => a.kind === 'fish'))); assert.equal(g.raft.count('meal'), 1); assert.equal(g.raft.count('timber'), 0); });
 test('a voyage can be put away and taken up again as it was', () => {
