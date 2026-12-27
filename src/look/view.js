@@ -21,7 +21,8 @@ export function makeView(newCanvas) {
   try {
     glass = newCanvas(4, 4); S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) });
     glass.addEventListener?.('webglcontextlost', e => { e.preventDefault(); lost = true; }); glass.addEventListener?.('webglcontextrestored', () => { S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) }); ground = E && makeGround(newCanvas, c => E.tex(c), t => E.free(t)); lost = !E; });
-  } catch (e) { E = null; if (globalThis.console && globalThis.WebGLRenderingContext) console.warn('The full look could not start:', e); }
+    if (!E) v.why = 'no WebGL here';
+  } catch (e) { E = null; v.why = String(e?.message || e).slice(0, 300); if (globalThis.console && globalThis.WebGLRenderingContext) console.warn('The full look could not start:', e); }
   if (!E) return v;
   ground = makeGround(newCanvas, c => E.tex(c), t => E.free(t)); v.look = E; v.sheet = S;
 

@@ -192,7 +192,7 @@ export function frame(now) {
   toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.draw(cx, menu ? 0 : dt); } else view.draw(cx, g, ui, menu ? 0 : dt); hud(); count(t0);
 }
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
-function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); } }
+function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fresh(opts.has('sea') ? null : read('bight-run')); sound.set(!keep.quiet); resize(); if (!opts.has('still')) requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
