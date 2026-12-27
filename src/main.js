@@ -17,7 +17,7 @@ const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover:
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
 view.sea = makeSeaView(view);
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: play on */ } };
-const keep = read('bight-core') || {}, store = () => write('bight-core', keep), taught = keep.lessons || {}, tree = makeTree(), chart = makeAboveView();
+const keep = read('bight-core') || {}, store = () => write('bight-core', keep), taught = keep.lessons || {}, tree = makeTree(), chart = makeAboveView(); if (view.above) chart.paint = view.above;
 let g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, menu = true, begun = false, buttons = [], pressed = null, frames = 0, spent = 0, stat = '', shade = 0;
 let drag = null, mark = null, look = null, trim = null, lean = null;   // one thumb each: a thing carried, a place touched, the sky, the sail, your weight
 const ui = { thumb: null, hold: 0, hover: null, drag: null, feed: null };

@@ -44,14 +44,15 @@ export function makeSheet(newCanvas) {
   place('soft', -20, -20, 40, 40, 1.6, k => { const g = k.createRadialGradient(0, 0, 0, 0, 0, 20); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.36)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(-20, -20, 40, 40); });
   place('dot', -8, -8, 16, 16, 2, k => { k.fillStyle = '#fff'; k.beginPath(); k.arc(0, 0, 6, 0, 7); k.fill(); }); place('white', 0, 0, 4, 4, 2, k => { k.fillStyle = '#fff'; k.fillRect(-9, -9, 30, 30); });
   // Clouds, soft all through: heaped ones stand still over land, flat ones wander.
-  const puff = (name, w, h, list) => {
+  const puff = (name, w, h, list, over = 0) => {
     const W = Math.ceil(w * 1.1), Hh = Math.ceil(h * 1.1), c = newCanvas(W, Hh), k = c.getContext('2d'), im = k.createImageData(W, Hh), D = new Float32Array(W * Hh), n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, r = (p, q) => { const s = Math.sin(p * 127.1 + q * 311.7 + w) * 43758.5453; return s - Math.floor(s); }, u = a * a * (3 - 2 * a), z = b * b * (3 - 2 * b); return (r(i, j) * (1 - u) + r(i + 1, j) * u) * (1 - z) + (r(i, j + 1) * (1 - u) + r(i + 1, j + 1) * u) * z; };
-    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const x = i / 1.1 - w / 2, y = j / 1.1 - h * 0.86, wob = (n2(x * 0.045, y * 0.055) - 0.5) * 26 + (n2(x * 0.1, y * 0.11) - 0.5) * 6; let d = 0; for (const [X, Y, r] of list) d += Math.max(0, 1 - Math.hypot((x - X) * 0.9, y - Y) / r / 1.25) ** 2; d = Math.sqrt(d) - 0.24 + wob / 70; D[j * W + i] = d - Math.max(0, y + 6) / 22; }
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const x = i / 1.1 - w / 2, y = j / 1.1 - h * 0.86, wob = (n2(x * 0.045, y * 0.055) - 0.5) * 26 + (n2(x * 0.1, y * 0.11) - 0.5) * 6; let d = 0; for (const [X, Y, r] of list) d += Math.max(0, 1 - Math.hypot((x - X) * 0.9, y - Y) / r / 1.25) ** 2; d = Math.sqrt(d) - 0.24 + wob / 70; D[j * W + i] = d - (over ? 0 : Math.max(0, y + 6) / 22); }
     const S = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const o = j * W + i, d = D[o], q = D[Math.max(0, j - 12) * W + Math.max(0, i - 8)], l = S(-0.10, 0.34, d - q) * 0.72 + 0.30 * S(0.95, 0.1, j / Hh), al = S(0.0, 0.5, d) * 0.96; for (let e = 0; e < 3; e++) im.data[o * 4 + e] = [118, 118, 146][e] + ([255, 248, 234][e] - [118, 118, 146][e]) * l; im.data[o * 4 + 3] = al * 255; }
-    k.putImageData(im, 0, 0); place(name, -w / 2, -h * 0.86, w, h, 1.1, x2 => x2.drawImage(c, -w / 2, -h * 0.86, w, h));
+    k.putImageData(im, 0, 0); place(name, -w / 2, -h * (over ? 0.5 : 0.86), w, h, 1.1, x2 => x2.drawImage(c, -w / 2, -h * (over ? 0.5 : 0.86), w, h));
   };
   puff('heap', 260, 150, [[-70, -20, 44], [68, -18, 42], [-34, -34, 52], [36, -34, 50], [0, -46, 56], [-12, -76, 42], [16, -84, 38]]); puff('flat', 300, 80, [[-96, -14, 30], [-58, -20, 36], [-16, -24, 38], [28, -22, 40], [70, -18, 34], [104, -12, 26]]);
+  puff('bankA', 200, 190, [[-50, -70, 50], [44, -90, 54], [-6, -110, 58], [10, -48, 52], [-34, -104, 42], [56, -56, 36]], 1); puff('bankB', 220, 120, [[-70, -50, 36], [-22, -62, 42], [30, -52, 40], [76, -66, 30], [4, -36, 30]], 1);
   /** Anything the game knows and this look doesn't yet: drawn plainly, once. */
   const add = (name, w, h, paint) => place(name, -w / 2 / UNIT, -h / 2 / UNIT, w / UNIT, h / UNIT, DENSE, k => { k.scale(1 / UNIT, 1 / UNIT); paint(k); });
   return { canvas: sheet, at, add };
