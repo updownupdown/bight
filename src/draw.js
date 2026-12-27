@@ -137,7 +137,7 @@ export function makeView(newCanvas) {
     for (const it of site.fish) if (seen(it.x, it.y)) { c.save(); c.translate(X(it.x), Y(it.y)); c.scale(it.vx < 0 ? -1 : 1, 1); item('fish', 0, 0, s); c.restore(); }
     // Yourself, the cord and what hangs on it.
     const px = X(d.x), py = Y(d.y); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; for (const h of d.held) { c.beginPath(); c.moveTo(px, py + s * 0.2); c.quadraticCurveTo((px + X(h.x)) / 2 + 4, (py + Y(h.y)) / 2, X(h.x), Y(h.y)); c.stroke(); } for (const h of d.held) item(h.kind, X(h.x), Y(h.y), s);
-    v.kick += dt * (2 + speed * 5); const going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0; let turn = want - (v.lie || 0); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); v.lie = (v.lie || 0) + turn * Math.min(1, dt * 8); person(px, py, s, v.lie, v.kick, d.air / d.breath, going);
+    v.kick += dt * (2 + speed * 5); const going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0; let turn = want - (v.lie || 0); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); v.lie = (v.lie || 0) + turn * Math.min(1, dt * 8); person(px, py, s * 0.72, v.lie, v.kick, d.air / d.breath, going);
     // Bubbles come fast with work, and falter when there is little left.
     v.puff -= dt * (0.6 + speed * 0.4); if (v.puff < 0 && d.y > 1) { v.puff = lerp(1.5, 0.35, d.air / d.breath); v.bubbles.push([d.x, d.y - 0.5, 0.05 + 0.09 * d.air / d.breath]); } v.bubbles = v.bubbles.filter(b => (b[1] -= dt * 2.6) > 0.1 && b[1] > y0 - 1); c.fillStyle = '#d9f3f0aa'; for (const b of v.bubbles) circle(X(b[0] + Math.sin(b[1] * 3) * 0.12), Y(b[1]), b[2] * s);
     for (const h of site.hunters) if (seen(h.x, h.y)) hunter(h, t, s);

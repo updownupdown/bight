@@ -16,10 +16,11 @@ export function makeAboveView() {
   /** Under sail the bottom of the screen is for the sail, and all the rest for steering. */
   v.strip = () => (v.H > v.W ? 132 : 104); const low = y => v.live && y > v.H - v.strip();
   v.anchorAt = () => (v.H > v.W ? [v.W - 58, v.H - v.strip() - 44] : [v.W - 70, v.H - v.strip() - 34]);
-  v.down = (id, x, y) => { touch.set(id, { x, y, x0: x, y0: y, far: 0, low: low(y) }); if (v.live && low(y) && !set) set = { id, x, from: g.trim || 0 }; const open = [...touch].filter(([, t]) => !t.low); if (open.length === 2) { const [a, b] = open.map(q => q[1]); pinch = Math.hypot(a.x - b.x, a.y - b.y); steer = null; for (const [, t] of open) t.far = 99; } else if (v.live && open.length === 1 && !low(y)) steer = id; };
+  v.down = (id, x, y) => { touch.set(id, { x, y, x0: x, y0: y, far: 0, low: low(y) }); if (v.live && low(y) && !set) set = { id, x, from: g.trim || 0 }; const open = [...touch].filter(([, t]) => !t.low); if (open.length === 2) pinch = 0; else if (v.live && open.length === 1 && !low(y)) steer = id; };
   v.move = (id, x, y) => {
     const t = touch.get(id); if (!t) return; const dx = x - t.x, dy = y - t.y; t.x = x; t.y = y; t.far = Math.max(t.far, Math.hypot(x - t.x0, y - t.y0)); const open = [...touch.values()].filter(q => !q.low);
-    if (open.length === 2) { const q = Math.hypot(open[0].x - open[1].x, open[0].y - open[1].y); if (pinch > 20) zoom(q / pinch); pinch = q; return; }
+    // Two thumbs zoom, but only once the second one slides: a tap while you steer is still a tap.
+    if (open.length === 2) { const q = Math.hypot(open[0].x - open[1].x, open[0].y - open[1].y); if (pinch) zoom(q / pinch); if (pinch || (steer == null ? open.some(o => o.far > 9) : [...touch].some(([i, o]) => i !== steer && !o.low && o.far > 9))) { pinch = Math.max(20, q); if (steer != null) { touch.get(steer).far = 99; steer = null; } } return; }
     if (!v.live && t.far > 9) { v.x -= dx / v.s; v.y += dy / v.s; }
   };
   const zoom = k => { v.s = clamp(v.s * k, v.live ? 0.8 : 0.18, 7); if (v.live) own = v.s; }; v.zoom = zoom;

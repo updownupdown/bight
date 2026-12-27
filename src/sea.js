@@ -2,7 +2,7 @@
 // No drawing here. x is miles east, y is miles north, bearings are degrees clockwise from north.
 import { clamp, lerp, ramp, seeded } from './util.js';
 
-export const CELL = 8, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
+export const CELL = 7, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
 export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
 export const bearing = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul(h ^ (k + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f49) >>> 0;
@@ -18,7 +18,7 @@ export function makeSea(seed) {
   const start = [make('first', 'wreck', ...at(first, 3.9)), make('isle', 'island', ...at(isle, 8.6))];
   const cell = (i, j) => {
     const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next();
-    const p = r.chance(0.86) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? make(k, q < 0.32 ? 'island' : q < 0.6 ? 'shoal' : q < 0.82 ? 'wreck' : 'town', x, y) : null; cells.set(k, p); return p;
+    const p = r.chance(0.92) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? make(k, q < 0.32 ? 'island' : q < 0.6 ? 'shoal' : q < 0.82 ? 'wreck' : 'town', x, y) : null; cells.set(k, p); return p;
   };
   return {
     seed, blows,

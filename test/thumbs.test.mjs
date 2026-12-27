@@ -54,7 +54,7 @@ for (const [w, h] of [[412, 915], [915, 412]]) test(`sailing from above by touch
   p.down(1, ...hold()); p.run(1.5); const off = Math.abs(((g.sail.heading - Math.atan2(q.x - g.x, q.y - g.y) * 180 / Math.PI) % 360 + 540) % 360 - 180); assert.ok(off < 12, `points where the thumb is: ${off}`);
   const y = h - v.strip() / 2; p.down(2, w / 2, y); p.move(2, w / 2 - 60, y); p.run(0.1); p.up(2, w / 2 - 60, y); assert.ok(g.sail.trim < -0.4, 'the other thumb sets the sail'); g.trim = g.sail.trim = g.sail.pull.best;
   for (let i = 0; i < 400 && g.phase === 'sail' && !g.sail.near; i++) { p.move(1, ...hold()); p.run(0.1); if (g.sail) g.trim = g.sail.trim = g.sail.pull.best; } p.up(1, ...hold()); assert.ok(g.sail?.near, 'it gets there');
-  const s = v.s; p.down(3, w * 0.4, h * 0.3); p.down(4, w * 0.6, h * 0.3); p.move(4, w * 0.8, h * 0.3); p.up(3, w * 0.4, h * 0.3); p.up(4, w * 0.8, h * 0.3); assert.ok(v.s > s, 'two thumbs zoom');
+  const s = v.s; p.down(3, w * 0.4, h * 0.3); p.down(4, w * 0.6, h * 0.3); for (let i = 1; i <= 5; i++) p.move(4, w * (0.6 + i * 0.04), h * 0.3); p.up(3, w * 0.4, h * 0.3); p.up(4, w * 0.8, h * 0.3); assert.ok(v.s > s, 'two thumbs zoom'); p.run(0.2);
   p.tap(...v.anchorAt()); assert.equal(g.phase, 'deck'); assert.equal(v.open, false); assert.equal(g.place?.kind, 'wreck');
 });
 test('a big raft fits the screen, and every end of it can be reached', async () => { const p = await phone(412, 915); moor(p); const { g } = p.s; g.raft.width = 15.8; p.run(1.5); for (const x of [-7.9, 7.9]) { const [sx] = at(p, x, 0); assert.ok(sx > 24 && sx < 388, String(sx)); } mark(p, 'dive'); assert.equal(g.phase, 'dive'); });
