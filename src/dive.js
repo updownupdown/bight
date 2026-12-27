@@ -18,7 +18,7 @@ const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.32;
 export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1 } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], stir: 0.4, near: null, work: null, wait: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
+    held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
   };
   if (stone) d.held.push(thing('stone', d.x, 1.4, { pin: 0, loose: true }));
   const say = (type, more) => d.events.push({ type, ...more });
@@ -65,7 +65,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     // ---- the other thumb: a tap takes, a hold lets go. Never both, so a panicked thumb can't grab more.
     if (ask.act) { d.wait += dt; if (d.wait > HOLD && d.held.length) { d.work = null; if (stoneHeld()) dropStone(); else letGo(); d.wait = HOLD - 0.4; } }
     else d.wait = 0;
-    if (ask.tap) tap();
+    if (ask.tap) tap(); else if (d.eager > 0) { d.eager -= dt; if (d.near && !d.work) { d.eager = 0; tap(); } }
     if (d.work) {                      // prying something free goes on by itself while you stay close
       if (Math.hypot(d.work.x - d.x, d.work.y - d.y) > REACH + 0.3) d.work = null;
       else { d.work.pin -= dt; if (d.work.pin <= 0) take(d.work); }
@@ -79,7 +79,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
   };
   function tap() {
-    if (d.near && d.near !== d.work) { if (d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone();
+    if (d.near && d.near !== d.work) { if (d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone(); else d.eager = 0.35;   // a touch too early still counts
   }
   const stoneHeld = () => d.held.some(h => h.kind === 'stone');
   function dropStone() { const i = d.held.findIndex(h => h.kind === 'stone'); const [s] = d.held.splice(i, 1); say('drop', { it: s }); }

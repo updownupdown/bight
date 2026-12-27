@@ -28,6 +28,7 @@ test('a tap takes and a hold lets go, never the other way round', () => {
   const d = fit([], 8); d.site.things = [thing('copper', 3.8, 8)]; d.step(1 / 60, { ...still, tap: true }); assert.equal(d.held.length, 1);
   d.site.things.push(thing('iron', 3.6, d.y)); go(d, 0.6, { ...still, act: true }); assert.equal(d.held.length, 0);
 });
+test('a tap just before something comes within reach still takes it', () => { const d = fit([], 8); d.site.things = [thing('copper', 5.2, 8)]; d.vx = 2.2; d.step(1 / 60, { ...still, x: 1, tap: true }); assert.equal(d.held.length, 0); go(d, 0.5, { ...still, x: 1 }); assert.equal(d.held.length, 1); });
 test('out of air, a haul over a ledge can be fetched and one over the deep is gone', () => {
   const site = makeSite(3, 0), l = site.ledges[0], over = l.x + l.w / 2, mid = -6.2 * site.side; const fall = x => { const it = thing('copper', x, 5, { loose: true }); site.things.push(it); let gone = false; for (let i = 0; i < 60 * 45; i++) sink(site, 1 / 60, () => { gone = true; }); return { it, gone }; };
   const a = fall(over), b = fall(mid); assert.equal(a.gone, false); assert.ok(Math.abs(a.it.y - l.y) < 0.6); assert.equal(b.gone, true);
