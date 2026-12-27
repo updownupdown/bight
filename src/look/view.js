@@ -1,0 +1,191 @@
+// Bight's look: the same picture for lying still, sailing and diving, so one runs into the next.
+// It reads the game and never changes it. Where a phone can't do this, the plain drawing takes over.
+import { clamp, lerp, ramp, seeded } from '../util.js';
+import { THINGS } from '../things.js';
+import { FREE, HULL } from '../raft.js';
+import { turn } from '../sea.js';
+import { makeView as makePlain } from '../draw.js';
+import { hour, INK } from './hours.js';
+import { makeSheet, makeNoise, makeFar } from './paint.js';
+import { makeGround, SIDE } from './ground.js';
+import { makeGL } from './gl.js';
+
+const WHITE = [255, 255, 255, 255], ROPE = [222, 192, 156, 255], DARK = [70, 52, 56, 255], GLOW = [0.62, 0.95, 0.60], FIRE = [1.0, 0.56, 0.22], byte = v => Math.max(0, Math.min(255, v * 255)) | 0;
+/** Where in the colours of the day an hour of the clock falls. */
+const DAY = [[5, 1.3], [6, 1.45], [6.001, 0], [12, 0.35], [15.5, 0.5], [17.2, 0.7], [18.5, 0.9], [19.6, 1.05], [28.2, 1.05], [29.5, 1.3], [30, 1.45]];
+export const tone = h => { let i = 0; while (i < DAY.length - 2 && h > DAY[i + 1][0]) i++; const [a, x] = DAY[i], [b, y] = DAY[i + 1]; return lerp(x, y, ramp(h, a, b)); };
+const HUES = { shoal: [0.62, 1.22, 1.06], island: [0.50, 1.04, 1.24], wreck: [1.22, 1.00, 0.66], town: [1.06, 0.80, 1.50] }, OPEN = [0.62, 0.98, 1.22];
+
+export function makeView(newCanvas) {
+  const v = makePlain(newCanvas), plain = { draw: v.draw, resize: v.resize }; let E = null, S = null, ground = null, lost = false, glass = null, slow = 0, res = 1;
+  try {
+    glass = newCanvas(4, 4); S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) });
+    glass.addEventListener?.('webglcontextlost', e => { e.preventDefault(); lost = true; }); glass.addEventListener?.('webglcontextrestored', () => { S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) }); ground = E && makeGround(newCanvas, c => E.tex(c), t => E.free(t)); lost = !E; });
+    if (!E) v.why = 'no WebGL here';
+  } catch (e) { E = null; v.why = String(e?.message || e).slice(0, 300); if (globalThis.console && globalThis.WebGLRenderingContext) console.warn('The full look could not start:', e); }
+  if (!E) return v;
+  ground = makeGround(newCanvas, c => E.tex(c), t => E.free(t)); v.look = E; v.sheet = S;
+
+  // ---------------------------------------------------------------- laying shapes down
+  const X = x => (x - v.cam.x) * v.px + v.W / 2, Y = y => (y - v.cam.y) * v.px + v.H * v.anchor, m = [0, 0, 0, 0], P = new Float32Array(8);
+  /** One painted shape about a point. o: a turn, sx sy stretch, haze, shine, far (on the horizon), al, col. */
+  function put(name, x, y, o = {}) {
+    const q = S.at[name]; if (!q) return; const a = o.a || 0, c = Math.cos(a), s = Math.sin(a), sx = o.sx ?? 1, sy = o.sy ?? 1, x0 = q.x * sx, x1 = (q.x + q.w) * sx, y0 = q.y * sy, y1 = (q.y + q.h) * sy; m[0] = byte(o.haze || 0); m[1] = byte(o.shine || 0); m[2] = byte((o.far || 0) / 2); const C = o.col || WHITE; let K = C; if (o.al !== undefined) K = [C[0], C[1], C[2], (C[3] ?? 255) * o.al];
+    P[0] = x + x0 * c - y0 * s; P[1] = y + x0 * s + y0 * c; P[2] = x + x1 * c - y0 * s; P[3] = y + x1 * s + y0 * c; P[4] = x + x0 * c - y1 * s; P[5] = y + x0 * s + y1 * c; P[6] = x + x1 * c - y1 * s; P[7] = y + x1 * s + y1 * c;
+    E.use('spr', E.T.sheet); E.quad(P, q.u0, q.v0, q.u1, q.v1, m, K);
+    if (S.at[name + '*'] && !o.dull) { const h = S.at[name + '*']; m[1] = 255; E.quad(P, h.u0, h.v0, h.u1, h.v1, m, [255, 255, 255, 255 * (o.al ?? 1) * (o.hot ?? 0.92)]); }
+  }
+  /** A shape cut into a net and bent: at(u, v) says where each knot goes. */
+  function bend(name, nu, nv, at, o = {}) { const q = S.at[name]; m[0] = byte(o.haze || 0); m[1] = 0; m[2] = 0; E.use('spr', E.T.sheet); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u0 = i / nu, u1 = (i + 1) / nu, v0 = j / nv, v1 = (j + 1) / nv; P.set([...at(u0, v0), ...at(u1, v0), ...at(u0, v1), ...at(u1, v1)]); const k = o.shade ? o.shade((u0 + u1) / 2, (v0 + v1) / 2) : 1; E.quad(P, lerp(q.u0, q.u1, u0), lerp(q.v0, q.v1, v0), lerp(q.u0, q.u1, u1), lerp(q.v0, q.v1, v1), m, [255 * k, 255 * k, 255 * k, 255 * (o.al ?? 1)]); } }
+  const W0 = S.at.white, wu = (W0.u0 + W0.u1) / 2, wv = (W0.v0 + W0.v1) / 2;
+  /** A line through points, w metres thick, thinning towards `tip`. */
+  function rope(pts, w, col = ROPE, o = {}) { m[0] = byte(o.haze || 0); m[1] = byte(o.shine || 0); m[2] = byte((o.far || 0) / 2); E.use('spr', E.T.sheet); let L = null; const n = pts.length; for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = lerp(w, w * (o.tip ?? 1), i / (n - 1)) / 2, x = -(b[1] - a[1]) / l * k, y = (b[0] - a[0]) / l * k, Q = [pts[i][0] + x, pts[i][1] + y, pts[i][0] - x, pts[i][1] - y]; if (L) { P.set([L[0], L[1], L[2], L[3], Q[0], Q[1], Q[2], Q[3]]); E.quad(P, wu, wv, wu, wv, m, col); } L = Q; } }
+  const curve = (a, b, c, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = 1 - t; return [q * q * a[0] + 2 * q * t * b[0] + t * t * c[0], q * q * a[1] + 2 * q * t * b[1] + t * t * c[1]]; });
+  const block = (x, y, w, h, col, o = {}) => { m[0] = byte(o.haze || 0); m[1] = byte(o.shine ?? 1); m[2] = 0; E.use('spr', E.T.sheet); P.set([x, y, x + w, y, x, y + h, x + w, y + h]); E.quad(P, wu, wv, wu, wv, m, col); };
+  /** Light, laid into the small picture of light. r is how far it reaches. */
+  const lamps = []; const shine = (x, y, r, c, k = 1) => lamps.push([x, y, r, c, k]);
+  function layLamps() { E.use('lite'); m[0] = m[1] = m[2] = 0; for (const [x, y, r, c, k] of lamps) { P.set([x - r, y - r, x + r, y - r, x - r, y + r, x + r, y + r]); E.quad(P, -1, -1, 1, 1, m, [byte(c[0] * k / 2), byte(c[1] * k / 2), byte(c[2] * k / 2), 255]); } lamps.length = 0; }
+  const bloom = (x, y, r, col, al) => put('soft', x, y, { sx: r / 0.4, sy: r / 0.4, col, al, shine: 1 });
+
+  /** One thing from the game, about its middle. Kinds this look has no shape for are drawn plainly, once. */
+  function item(kind, x, y, a = 0, s = 1, o = {}) {
+    const k = THINGS[kind]; if (!S.at[kind]) { if (!S.add('plain ' + kind, k.w * 1.2, k.h * 1.5, c => { v.kit.use(c); v.kit.item(kind, 0, 0, 1); })) return; E.gl.activeTexture(E.gl.TEXTURE0); E.gl.deleteTexture(E.T.sheet); E.T.sheet = E.tex(S.canvas, E.gl.CLAMP_TO_EDGE, true); S.at[kind] = S.at['plain ' + kind]; }
+    put(kind, x, y, { a, sx: s, sy: Math.abs(s), ...o });
+    if (kind === 'hearth') { const f = 0.9 + 0.14 * Math.sin(v.clock * 11) + 0.06 * Math.sin(v.clock * 17); put('fire', x - Math.sin(a) * -0.16, y - 0.16 * Math.cos(a), { a, sx: 0.95, sy: f }); shine(x, y - 0.5, 4.6 * f, FIRE, 0.85); }
+  }
+  const wave = v.kit.wave; let t = 0, night = 0, H = null, swell = 0.08, run = 0;
+
+  // ---------------------------------------------------------------- the raft, whatever its size
+  function raft(g, low, tilt) {
+    const r = g.raft, w = r.width, c = Math.cos(tilt), s = Math.sin(tilt), oy = -FREE + low, at = (x, y) => [x * c - y * s, oy + x * s + y * c], T = (n, x, y, o = {}) => { const [a, b] = at(x, y); put(n, a, b, { ...o, a: tilt + (o.a || 0) }); }, dive = g.phase === 'dive', sail = g.phase === 'sail', logs = Math.max(4, Math.round(w / 0.8)), step = w / logs;
+    if (w > 7.2) T('shelter', w / 2 - 1.75, -0.02, { sx: 1.05, sy: 1.05 });
+    for (const a of r.under) { const [x, y] = at(a.x, HULL + 0.02 + a.y + a.h / 2); item(a.kind, x, y, tilt); }
+    // Mast, then the sail in front of it, then the deck in front of both.
+    const under = sail && g.sail.pull, full = under ? g.sail.pull.set * Math.min(1, g.sail.pull.power * 1.6) : 0.12, trim = (sail ? g.sail.trim : g.trim || 0) * 1.15, cx = Math.cos(trim), flap = sail ? (1 - full) * 0.1 : 0.015, side = Math.sin(trim) * full * 0.5;
+    const rig = (mx, z) => { const dy = Math.sin(trim) * 0.34, half = 1.5, top = -3.42, foot = sail ? -1.18 : lerp(-2.95, -2.3, dive ? 0 : 1); T('mast', mx, 0, { sx: 0.92 * z, sy: 0.92 * z });
+      bend('sheet', 6, 4, (u, q) => { const e = u * 2 - 1, x = e * half * cx * (1 - 0.05 * q) + side * Math.sin(q * 3.1) * (1 - e * e * 0.4) + flap * Math.sin(t * 13 + q * 4 + e * 2 + mx) * q, y = lerp(top, foot, q) + dy * e + full * 0.22 * q * q * (1 - e * e); return at(mx + x * z, y * z); }, { shade: (u, q) => 0.80 + 0.24 * full * Math.sin(q * 3.14) + 0.12 * Math.cos((u - 0.42) * 3) - (sail ? 0 : 0.10) });
+      T('yard', mx, top * z, { a: Math.atan2(dy, half * cx), sx: cx * z, sy: z }); };
+    if (g.own('sail2')) rig(-w * 0.3, 0.74); rig(0, 1);
+    // The streamer: which way the wind goes, seen from where you look.
+    { const wd = g.wind(), rel = turn(wd.to - g.look) * Math.PI / 180, sx = Math.sin(rel), sy = -Math.cos(rel) * 0.5, pts = []; for (let i = 0; i <= 10; i++) { const q = i / 10 * 1.45, wob = Math.sin(t * 8 - i * 0.75) * 0.055 * i / 4; pts.push(at(0.06 + sx * q + wob * sy, -3.66 + sy * q + wob * (Math.abs(sx) + 0.3))); } rope(pts, 0.15, [226, 66, 58, 255], { tip: 0.35, shine: 0.25 }); }
+    for (let i = 0; i < logs; i++) T('log' + (i * 7 + 1) % 3, -w / 2 + (i + 0.5) * step, 0.02, { sx: step / 0.8, a: 0 });
+    for (let i = 0; i < logs; i++) T('board' + (i * 5) % 3, -w / 2 + (i + 0.5) * step, 0, { sx: step / 0.8 }); for (let i = 1; i < logs; i += 2) T('strap', -w / 2 + i * step, 0.02); T('deckEnd', w / 2 - 0.03, 0.01); T('deckEnd', -w / 2 + 0.03, 0.01, { sx: -1 });
+    if (g.own('outrigger')) { rope([at(-w * 0.34, 0.5), at(0, 0.56), at(w * 0.34, 0.5)], 0.34, [128, 92, 78, 255], { tip: 0.8 }); rope([at(-w * 0.34, 0.42), at(0, 0.48), at(w * 0.34, 0.42)], 0.09, [196, 150, 116, 255]); for (const q of [-0.22, 0.22]) rope([at(w * q, 0), at(w * q, 0.6)], 0.13, [150, 108, 86, 255]); }
+    // A lamp at the bow. It is lit when the day goes.
+    T('pole', w / 2 - 0.35, 0, { sx: -0.62, sy: 0.62 }); { const [x, y] = at(w / 2 + 0.41, -0.74), sw = Math.sin(t * 1.3) * 0.09, lit = clamp(night * 1.6 + ramp(g.hour, 17, 18.6), 0, 1); put('lamp', x, y, { a: sw, sx: 0.8, sy: 0.8, dull: lit < 0.05, hot: lit }); if (lit > 0.05) { const f = 0.94 + 0.06 * Math.sin(t * 7); bloom(x, y + 0.3, 1.1, [255, 170, 80, 255], 0.30 * lit); shine(x, y + 0.3, 4.4 * f, FIRE, 0.95 * lit); } }
+    for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) { const [x, y] = at(a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0), -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0))); item(a.kind, x, y, tilt); } }
+    if (!dive) { const [x, y] = at(r.body, 0.03); put('person', x, y, { a: tilt * 0.3 + Math.sin(t * 0.9) * 0.012, sx: (r.body < -0.2 || !sail ? 1 : -1) * 0.86, sy: 0.86 + Math.sin(t * 1.7) * 0.008 }); }
+    return at;
+  }
+
+  // ---------------------------------------------------------------- the horizon, and what can be read on it
+  const rs = seeded(11), stars = Array.from({ length: 170 }, () => [rs.range(0, 360), Math.pow(rs.next(), 0.8), rs.range(0.5, 1.5)]), DIPPER = [[-34, 0.46], [-27, 0.52], [-21, 0.5], [-15, 0.45], [-13, 0.34], [-4, 0.31], [-3, 0.42]];
+  function horizon(g, sun, moon) {
+    const q = v.sea, W = v.W, y = q.level(), h = g.hour, mt = 1 / v.px, rng = v.H * (v.tall ? 0.26 : 0.32), M = (x, yy) => [(x - W / 2) * mt + v.cam.x, (yy - v.H * v.anchor) * mt + v.cam.y], ppd = q.perDegree(), rain = g.sky.rain && h < 20, signs = g.signs();
+    if (night > 0.05 && !rain) {
+      const star = (x, yy, r, al, c = [226, 240, 232, 255]) => { const [a, b] = M(x, yy); put('dot', a, b, { sx: r * mt / 0.12, sy: r * mt / 0.12, col: c, al, shine: 1, far: 1 }); };
+      for (const [b, a, z] of stars) { const x = q.at(b, g); if (x > -5 && x < W + 5) star(x, y - 14 - a * (y - 10), z, night * (0.35 + 0.3 * z) * (0.8 + 0.2 * Math.sin(t * 2 + b))); }
+      for (const [b, a] of DIPPER) { const x = q.at(b, g); if (Math.abs(x - W / 2) < W) star(x, y - a * rng * 1.9, 2.1, night * 0.95); }
+      const nx = q.at(0, g), ny = y - rng * 0.62; if (nx > -20 && nx < W + 20) { const [a, b] = M(nx, ny); bloom(a, b, 15 * mt, [190, 226, 210, 255], 0.5 * night); star(nx, ny, 3, night, [255, 255, 240, 255]); const k = 10 * mt; rope([[a - k, b], [a, b], [a + k, b]], 1.2 * mt, [236, 246, 232, 200 * night], { shine: 1 }); rope([[a, b - k], [a, b], [a, b + k]], 1.2 * mt, [236, 246, 232, 200 * night], { shine: 1 }); }
+    }
+    if (moon) { const [a, b] = M(moon.x, moon.y); put('dot', a, b, { sx: 11 * mt / 0.12, sy: 11 * mt / 0.12, col: [236, 238, 222, 255], shine: 1, far: 1, al: 0.96 }); put('dot', a + 5 * mt, b - 3 * mt, { sx: 9.6 * mt / 0.12, sy: 9.6 * mt / 0.12, col: [...H.top.map(k => Math.min(255, k * 255 * 1.25)), 255], shine: 1, far: 1 }); }
+    if (sun) { const [a, b] = M(sun.x, sun.y); put('dot', a, b, { sx: 19 * mt / 0.12, sy: 19 * mt / 0.12, col: [...H.sun.map(k => Math.min(255, k * 268)), 255], shine: 1, far: 1 }); }
+    for (const s of signs) if (s.kind === 'cloud') { const x = q.at(s.bearing, g), size = s.true ? 30 + 40 * s.near : 28 + 32 * s.near; if (x < -160 || x > W + 160) continue; s.sx = x; s.sy = y - (s.true ? 20 + 26 * s.near : 30 + 14 * s.near); const [a, b] = M(x, s.sy + size * 0.25), k = size * mt / 1.5; put(s.true || s.heap ? 'heap' : 'flat', a, b, { sx: k * (s.bearing % 2 > 1 ? 1 : -1), sy: k, haze: 0.30, far: 2, al: rain ? 0.4 : lerp(0.95, 0.6, night) }); }
+    // The sea hides the feet of everything beyond it.
+    const signsOn = []; for (const s of signs) {
+      const x = q.at(s.bearing, g); if (s.kind === 'cloud' || x < -240 || x > W + 240) continue; s.sx = x; s.sy = y; const [a, b] = M(x, y);
+      if (s.kind === 'pale' || s.kind === 'glow') { const gl = s.kind === 'glow', w = (gl ? 11 : 14) * ppd * (0.35 + s.near) * mt, hh = (6 + 20 * s.near) * mt, al = gl ? (0.42 + 0.5 * s.near) * (0.8 + 0.2 * Math.sin(t * 1.7 + s.bearing)) : 0.4 + 0.5 * s.near, k = S.at.soft; m[0] = 0; m[1] = 255; m[2] = 128; E.use('spr', E.T.sheet); P.set([a - w, b, a + w, b, a - w, b + hh, a + w, b + hh]); E.quad(P, k.u0, (k.v0 + k.v1) / 2, k.u1, k.v1, m, gl ? [140, 255, 190, 255 * al] : [176, 240, 214, 255 * al]); if (gl) { P.set([a - w * 0.8, b - hh * 0.9, a + w * 0.8, b - hh * 0.9, a - w * 0.8, b, a + w * 0.8, b]); E.quad(P, k.u0, k.v0, k.u1, (k.v0 + k.v1) / 2, m, [140, 255, 190, 110 * al]); } s.sy = y + 6; }
+      if (s.kind === 'land') { const size = clamp(74 / Math.max(0.55, s.far), 16, v.tall ? 120 : 110); island(s.place, a, b + 2 * mt, size * mt / 1.95, 0.72 - 0.42 * s.near); s.sy = y - size * 0.3; }
+      if (s.kind === 'surf') { const w = 26 * (0.5 + s.near) * mt; put('crest', a, b + 2 * mt, { sx: w / 0.48, sy: 1.2 * mt / 0.02 / 2, al: 0.3 + 0.45 * Math.max(0, Math.sin(t * 1.3)), far: 1, shine: 0.5 }); }
+      if (s.kind === 'birds') { const way = s.place.seed % 2 ? 1 : -1, p = (t * 0.085 + s.place.seed * 0.37) % 1, u = s.way === 'from' ? p : 1 - p, bx = q.at(s.bearing + way * u * 58, g), by = y - 12 - u * rng * 0.5, z = 2.4 + 6 * u, al = Math.min(1, u * 9, (1 - u) * 9); for (let i = 0; i < 5; i++) { const [px, py] = M(bx + (i - 2) * z * 2.6, by + Math.abs(i - 2) * z * 0.8); put('bird', px, py, { sx: z * mt / 0.3, sy: z * mt / 0.3 * (0.7 + 0.6 * Math.sin(t * 9 + i)), al, far: 1, haze: 0.1, col: h > 16.5 || h < 8 ? [96, 78, 92, 255] : [104, 112, 116, 255] }); } s.sx = bx; s.sy = by; }
+    }
+    if (g.place?.kind === 'island' && g.phase !== 'sail') { const z = Math.min(W * 0.3, 190) * mt / 1.95, [a, b] = M(W / 2, y + 15); put('soft', a, b + 1 * mt, { sx: z * 9.5, sy: 0.26 * z, col: [232, 206, 156, 255], al: 0.8, far: 1, haze: 0.3 }); island(g.place, a, b, z, 0.34); }
+    if (rain) for (let i = 0; i < 46; i++) { const a = (i * 97.3 + t * 640) % (Y(0) + 40), b = (i * 61.7 + a * 0.16) % W, p = M(b, a - 16), r = M(b - 2.6, a); rope([p, r], 1 * mt, [206, 222, 222, 80], { shine: 1 }); }
+    v.sea.signs = signs.filter(s => s.sx > -10 && s.sx < W + 10);
+  }
+  const island = (p, x, y, k, haze) => { const flip = p.seed % 4 < 2 ? 1 : -1; put(p.seed % 3 ? 'island' : 'isle', x, y, { sx: k * flip, sy: k, haze, far: 1 }); };
+
+  // ---------------------------------------------------------------- under water
+  const seen = (x, y, q = 2) => x > v.x0 - q && x < v.x1 + q && y > v.y0 - q && y < v.y1 + q;
+  function below(g, dt) {
+    const d = g.dive, site = g.site, px = 1 / v.px;
+    for (const h of site.hunters) if (h.y < v.y1 + 3 && h.mood < 0.05 && seen(h.x, h.y)) hunter(h, 0.35);
+    for (const b of site.built) if (seen(b.x, b.y - 3, 9)) { const f = b.flip; if (b.kind === 'ship') { put('shipBack', b.x, b.y, { sx: f, haze: 0.42 }); put('shipMast', b.x - 2.5 * f, b.y - 4.3, { sx: f, haze: 0.26 }); } else { put('houseBack', b.x, b.y, { sx: f, haze: 0.42 }); put('houseRoof', b.x, b.y - 5.5, { sx: f, haze: 0.14 }); } }
+    for (const f of site.fry) for (const q of f.all) { const x = f.x + q[0] + q[2], y = f.y + q[1] + q[3]; if (seen(x, y)) put('fry', x, y + Math.sin(t * 5 + q[0] * 9) * 0.02, { sx: f.way * 0.8, sy: 0.8, haze: 0.22 }); }
+    const foot = site.ground(0), knot = d.onLine ? 1.25 : 1; if (v.x0 < 0.5 && v.x1 > -0.5) { rope([[0, 0.2], [0, foot * 0.5], [0, foot + 0.1]], 0.055 * knot, d.onLine ? [255, 232, 188, 255] : ROPE, { shine: d.onLine ? 0.42 : 0.16 }); for (let k = 5; k < foot; k += 5) for (const o of k % 10 ? [0] : [-0.14, 0.14]) put('dot', 0, k + o, { sx: 1.05 * knot, sy: 0.9 * knot, col: k % 10 ? ROPE : [226, 74, 62, 255], shine: 0.3 }); }
+    if (ground.site !== site) ground.start(site);
+    for (const w of site.weed) if (seen(w.x, w.y, 4)) { const k = w.tall / 1.96, i = (w.lean * 7 | 0) % 3, q = S.at['weed' + i], sway = Math.sin(t * 0.8 + w.lean) * 0.34 + (site.flow && w.y - w.tall < site.flow.bottom && w.y > site.flow.top ? site.flow.speed * 0.8 : 0); bend('weed' + i, 1, 4, (u, r) => { const up = 1 - r; return [w.x + (q.x + u * q.w) * Math.min(1.1, 0.5 + k * 0.5) + sway * up * up + Math.sin(t * 1.5 + w.lean + up * 4) * 0.06 * up, w.y + 0.08 + (q.y + r * q.h) * k]; }, { haze: 0.10 }); }
+    const made = ground.pieces(v.x0, v.y0, v.x1, v.y1 + 0.1, v.fresh ? 40 : 2); for (const [x, y, p] of made) if (p.black) block(x, y, SIDE, SIDE, [10, 12, 19, 255], { shine: 0 }); else { m[0] = m[1] = m[2] = 0; E.use('spr', p.tex); P.set([x, y, x + SIDE, y, x, y + SIDE, x + SIDE, y + SIDE]); E.quad(P, 0, 0, 1, 1, m, WHITE); } if (made.length) v.fresh = false;
+    ground.pieces(v.x0, v.y1 + 0.2, v.x1, v.y1 + 5, 1);
+    for (const it of site.things) if (seen(it.x, it.y)) item(it.kind, it.x, it.y, it.loose ? Math.sin(t * 1.3 + it.id) * 0.2 : 0);
+    for (const it of site.fish) if (seen(it.x, it.y)) put('fish', it.x, it.y, { sx: it.vx < 0 ? -1 : 1, a: clamp((it.vy || 0) * 0.3, -0.5, 0.5) + Math.sin(t * 6 + it.id) * 0.05, hot: 0.7 });
+    for (const q of site.glows) if (!q.taken && seen(q.x, q.y)) { const p = 0.86 + 0.14 * Math.sin(t * 1.9 + q.beat); if (q.grows) put('growth', q.x, q.y, { a: Math.sin(t * 0.7 + q.beat) * 0.05 }); else put('colony', q.x + Math.sin(t * 0.5 + q.beat) * 0.12, q.y + Math.sin(t * 0.8 + q.beat) * 0.1, { a: Math.sin(t * 0.4 + q.beat) * 0.5, sx: 1.15, sy: 1 + 0.35 * Math.sin(t * 1.3 + q.beat) }); bloom(q.x, q.y - 0.1, 1.25 * p, [150, 245, 160, 255], 0.26); shine(q.x, q.y, 2.3 * p, GLOW, 0.95); }
+    for (const j of site.jellies) if (seen(j.x, j.y)) { const p = Math.sin(j.beat * 1.6); bend('sting', 1, 4, (u, r) => { const q = S.at.sting; return [j.x + (q.x + u * q.w) * (1 - r * 0.25) + Math.sin(t * 1.6 + r * 5 + j.beat) * 0.12 * r, j.y - 0.05 + (q.y + r * q.h) * (0.95 - p * 0.12)]; }, { al: 0.8 }); put('jelly', j.x, j.y, { sx: 1 + p * 0.10, sy: 1 - p * 0.13, col: j.sting ? [255, 235, 240, 255] : WHITE, shine: j.sting ? 0.6 : 0.22, al: 0.94 }); bloom(j.x, j.y - 0.2, 1.1, [240, 130, 160, 255], 0.16); shine(j.x, j.y, 2.0, [0.85, 0.36, 0.52], j.sting ? 1.4 : 0.62); }
+    for (const h of site.hunters) if (h.mood >= 0.05 && seen(h.x, h.y)) hunter(h, 0.06);
+    diver(g, dt);
+  }
+  function hunter(h, haze) {
+    const a = Math.atan2(h.vy, h.vx), f = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), k = 1.02, at = (x, y) => [h.x + (x * c - y * f * s) * k, h.y + (x * s + y * f * c) * k], w = Math.sin(t * (4 + 4 * h.mood)) * 0.16, hot = clamp(h.mood / 0.7, 0, 1), [bx, by] = at(-0.95, 0);
+    put('tail', bx, by, { a: a + w * f, sx: k * 0.9, sy: f * k * 0.9, haze }); put('hunter', h.x, h.y, { a, sx: k, sy: f * k, haze }); const [ex, ey] = at(1.18, -0.22), e = 0.7 + 0.5 * hot; put('eye', ex, ey, { a, sx: e, sy: f * e, col: hot > 0.95 ? [255, 120, 90, 255] : WHITE, dull: hot > 0.95, shine: 1, al: 0.45 + 0.55 * hot }); if (hot > 0.3) bloom(ex, ey, 0.5, hot > 0.95 ? [255, 90, 60, 255] : [255, 220, 130, 255], 0.35 * hot);
+  }
+  /** You under water: smaller than on deck, with your breath glowing in your chest. */
+  function diver(g, dt) {
+    const d = g.dive, speed = Math.hypot(d.vx, d.vy), going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0, K = 0.72; let tn = want - (v.lie || 0); tn = Math.atan2(Math.sin(tn), Math.cos(tn)); v.lie = (v.lie || 0) + tn * Math.min(1, dt * 8); v.kick += dt * (2 + speed * 5);
+    const a = v.lie + Math.PI / 2, right = Math.abs(Math.sin(v.lie)) > 0.2 ? Math.sin(v.lie) > 0 : d.face > 0, sy = right ? -K : K, c = Math.cos(a), s = Math.sin(a), at = (x, y) => [d.x + x * c * K - y * s * sy, d.y + x * s * K + y * c * sy], k = Math.sin(v.kick) * 0.30 * (0.35 + going), [lx, ly] = at(0.62, 0.0), [cx, cy] = at(-0.04, 0), [jx, jy] = at(0.5, 0.2), air = d.air / d.breath;
+    for (const h of d.held) rope(curve([d.x, d.y + 0.05], [(d.x + h.x) / 2 + 0.1, (d.y + h.y) / 2], [h.x, h.y - THINGS[h.kind].h * 0.4], 6), 0.045, ROPE, { shine: 0.15 }); for (const h of d.held) item(h.kind, h.x, h.y, Math.sin(t * 1.1 + h.id) * 0.12);
+    put('leg', lx, ly, { a: a + k, sx: K, sy }); put('diver', d.x, d.y, { a, sx: K, sy }); put('leg', lx, ly, { a: a - k + 0.08, sx: K, sy });
+    const jr = 0.55 + 0.25 * d.stir + 0.04 * Math.min(6, d.jar); put('jar', jx, jy + 0.34, { a: Math.sin(t * 1.4) * 0.14 - d.vx * 0.1, sx: jr, sy: jr }); bloom(jx, jy + 0.55, 0.5 + 0.9 * d.stir, [244, 250, 170, 255], 0.10 + 0.18 * d.stir);
+    const bc = air > 0.35 ? [168, 236, 240, 255] : air > 0.18 ? [255, 206, 120, 255] : [255, 92, 70, 255], pulse = air < 0.35 ? 0.75 + 0.25 * Math.sin(t * lerp(14, 6, air / 0.35)) : 1; bloom(cx, cy, 0.12 + 0.20 * Math.sqrt(air), bc, 0.8 * pulse); put('dot', cx, cy, { sx: 0.18 + 0.42 * Math.sqrt(air), sy: 0.18 + 0.42 * Math.sqrt(air), col: bc, shine: 1, al: 0.9 });
+    v.puff -= dt * (0.6 + speed * 0.4); if (v.puff < 0 && d.y > 1) { v.puff = lerp(1.5, 0.35, air); const [bx, by] = at(-0.95, -0.1); v.bubbles.push([bx, by, 0.05 + 0.08 * air]); } v.bubbles = v.bubbles.filter(b => (b[1] -= dt * 2.6) > 0.1 && b[1] > v.y0 - 1); for (const b of v.bubbles) put('dot', b[0] + Math.sin(b[1] * 3) * 0.12, b[1], { sx: b[2] / 0.12, sy: b[2] / 0.12, col: [205, 240, 236, 255], al: 0.55, shine: 0.35 });
+    const beat = v.fear > 0.05 ? 1 + 0.05 * v.fear * Math.sin(t * lerp(6, 14, v.fear)) : 1; shine(d.x, d.y, d.light() * 1.42 * beat, [1.0, 0.93, 0.70], 0.92);
+  }
+  function flecks(g, dt, dive) {
+    const w = v.x1 - v.x0, h = v.y1 - v.y0, fl = dive && g.site.flow; for (const f of v.flecks) { const wy = (f[1] * 31 + t * 0.08) % 31, y = v.y0 + ((wy - v.y0) % h + h) % h; if (y < 0.4) continue; const push = fl && y > fl.top && y < fl.bottom ? fl.speed * Math.sin(Math.PI * (y - fl.top) / (fl.bottom - fl.top)) : 0; f[0] += push * dt / 41; const x = v.x0 + ((f[0] * 41 - v.x0) % w + w) % w, r = 0.012 + 0.022 * f[2]; put('dot', x, y, { sx: r / 0.12 + Math.abs(push) * 1.6, sy: r / 0.12, col: [226, 236, 204, 255], al: 0.75 * f[2], shine: 0.10 }); }
+  }
+
+  // ---------------------------------------------------------------- one picture
+  let zoom = 1;
+  v.resize = (W, Hh) => { plain.resize(W, Hh); v.fresh = true; };
+  v.draw = (cx, g, ui, dt) => {
+    if (lost || !E || !['deck', 'dive', 'sail'].includes(g.phase)) return plain.draw(cx, g, ui, dt);
+    v.clock += dt; t = v.clock; v.dt = dt; const dive = g.phase === 'dive', sail = g.phase === 'sail', d = g.dive, r = g.raft, h = g.hour, was = v.cam.ready;
+    // How near we stand: the whole raft fits, however wide it gets, and a dive steps back from you.
+    const near = dive ? (v.tall ? 0.90 : 0.86) : v.sea.room(g, ui); zoom += (near - zoom) * (was ? 1 - Math.exp(-dt * (ui.drag ? 9 : 4)) : 1); if (Math.abs(zoom - near) < 0.002) zoom = near; v.sea.zoom = v.zoom = zoom; v.px = v.base * zoom;
+    if (dive) v.kit.camera(d.x + d.vx * 0.5, d.y, v.tall ? clamp(0.42 - d.vy * 0.045, 0.3, 0.52) : clamp(0.48 - d.vy * 0.08, 0.3, 0.68), dt, 7); else { v.kit.camera(v.sea.edge(g, ui), 0, v.tall ? 0.45 : 0.55, dt, 5); for (const k of ['x', 'y']) if (Math.abs(v.cam[k]) < 0.02) v.cam[k] = 0; }
+    [v.x0, v.y0] = v.toWorld(0, 0); [v.x1, v.y1] = v.toWorld(v.W, v.H); if (dive && !v.under) v.fresh = true; v.under = dive;
+    // The hour, the sun and the moon.
+    H = hour(tone(h)); night = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1); const rain = g.sky.rain && h < 20 ? 1 : 0, q = v.sea, y = q.level(), rng = v.H * (v.tall ? 0.26 : 0.32), up = Math.sin(clamp((h - 5.6) / 13, 0, 1) * Math.PI), sun = h > 5.4 && h < 18.9 && !rain ? { x: q.at(90 + (h - 6) * 14.6, g), y: y + 8 - up * rng * 0.86 } : null, moon = h > 18.8 && h < 29.8 && !rain ? { x: q.at(80 + (h - 18.6) * 15, g), y: y - Math.sin(clamp((h - 18.4) / 11.8, 0, 1) * Math.PI) * rng * 0.8 } : null;
+    swell += ((sail ? 0.13 + 0.1 * g.wind().force : 0.075) - swell) * Math.min(1, dt * 2 || 1); if (sail) run += g.sail.speed * dt * 0.95; const wd = g.wind(), place = g.place && !sail ? g.place.kind : null, light = lerp(1, 0.42, night) * (rain ? 0.8 : 1), left = 1 - g.sun * 0.72, a = g.look * Math.PI / 180;
+    { const to = dive ? lerp(5.5, 12, left) : 4.2; v.reach = was && v.reach ? v.reach + (to - v.reach) * Math.min(1, dt * 0.9) : to; }
+    v.travel = v.travel || [0, 0]; if (sail) { v.travel[0] += Math.sin(a) * g.sail.speed * dt * 0.5; v.travel[1] += Math.cos(a) * g.sail.speed * dt * 0.5; } hue(place);
+    const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * res, pw = Math.round(v.W * pr), ph = Math.round(v.H * pr); if (glass.width !== pw || glass.height !== ph) { glass.width = pw; glass.height = ph; }
+    E.begin({ soft: v.soft || 0.5, cam: [v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0], u: {
+      uT: t, uPx: [v.W, v.H], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uSw: [swell, run, Y(0) / v.H, 0], uD: [left * lerp(1, 0.35, night), v.reach, g.site && !sail ? g.site.deep : 40, light], uSky: [y / v.H, night, rain, g.look / 360],
+      uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, v.town, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, 0], uSea: [v.travel[0] % 256, v.travel[1] % 256, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0],
+    } });
+    const above = Y(0) > -20; if (above) horizon(g, sun, moon);
+    if (!dive && g.site) rope([[0, 0.3], [0, 6], [0, v.y1 + 1]], 0.05, ROPE, { shine: 0.12 });
+    if (dive) below(g, dt);
+    let at = null; if (!dive || d.y < 7) { at = raft(g, r.low, r.tilt); if (!dive) line(g, at, sail); }
+    if (sail) afloat(g); if (!dive) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); item(it.kind, x, yy + Math.sin(t * 1.4 + i) * 0.07, Math.sin(t * 0.9 + i * 2) * 0.05, 1.12, { shine: 0.42 }); });
+    flecks(g, dt, dive); layLamps();
+    if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
+    E.end(pw, ph); cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
+    v.kit.use(cx); if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
+  };
+  /** The water takes the colour of the place, slowly. */
+  function hue(kind) { const to = HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }
+  /** If this phone can't keep up, the picture is worked out a little smaller. It never gets less than three fifths. */
+  function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = 0.1; } } }
+  function line(g, at, sail) {
+    const e = g.raft.width / 2, L = g.line, bite = L.bite > 0, pull = bite ? 0.35 + 0.15 * Math.sin(t * 22) : 0, a = at(-e + 0.1, 0), b = [a[0] - 1.15, a[1] - 1.35 + pull]; rope(curve(a, [a[0] - 0.5, a[1] - 1.3], b), 0.085, [150, 108, 86, 255], { tip: 0.4 });
+    if (L.out) { const f = [b[0] - (sail ? 0.9 : 0.1), 1.6]; rope(curve(b, [(b[0] + f[0]) / 2 - 0.08, 0], f), 0.03, [236, 232, 214, 210], { shine: 0.2 }); }
+  }
+  function afloat(g) {
+    const s = g.sail, e = g.raft.width / 2, f = s.speed; for (const it of s.drift) if (it.x > v.x0 - 1 && it.x < v.x1 + 1) item(it.kind, it.x, wave(it.x + run, t, swell) + 0.09, Math.sin(t * 1.6 + it.bob) * 0.2, 1.1);
+    if (s.hook) { const hk = s.hook, far = hk.t < 0.35 ? hk.t / 0.35 : 1, x = hk.it.x * far, y = lerp(-1.2, 0, far) - Math.sin(far * Math.PI) * 0.8 * (hk.t < 0.35 ? 1 : 0); rope(curve([0, -1.2], [x * 0.5, y * 0.5 - 0.35], [x, y]), 0.045); put('hook', x, y, { sx: Math.sign(x) || 1, a: Math.atan2(y + 1.2, x) * 0.5 }); }
+    // The sea parts at the bow, and closes behind.
+    for (let i = 0; i < 4; i++) put('crest', e + 0.35 + i * 0.22 * f, wave(e + run, t, swell) - 0.02 - 0.05 * Math.sin(t * 5 + i * 2) * f, { sx: 0.9 + 0.35 * i, sy: 0.8 + f * 0.8, a: -0.18 + i * 0.09, al: clamp(f * 0.4, 0, 0.75) }); for (let i = 0; i < 3; i++) put('crest', -e - 0.7 - i * 0.9, wave(-e - i + run, t, swell) + 0.03, { sx: 1.2 + i * 0.5, sy: 0.9, al: clamp(f * 0.3, 0, 0.5) / (1 + i * 0.6) });
+  }
+  return v;
+}

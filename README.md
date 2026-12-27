@@ -11,6 +11,8 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
 - **Dive.** A stone takes you down. One thumb swims, a tap with the other takes what is ringed, and a hold lets go of the last thing on your cord. Iron drags you down and barrels lift you. When the dark closes in, you have just enough breath to get up *with what you carry*. Run out and the haul sinks: on a ledge it waits for you, over the deep it is gone.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
+- **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
+- **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
 - **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
 - **The raft is the store.** All you keep sits on it, and it leans to where the weight is. It starts small and can grow to nearly three times its length.
 
@@ -32,6 +34,7 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | --- | --- |
 | `src/run.js` | The day: hours, places, sailing, errands, food, learning, sleep, saving |
 | `src/sea.js` | Where things lie, wind and weather, signs, how the raft sails |
+| `src/places.js` | What each kind of place gives and risks, as data |
 | `src/site.js`, `src/dive.js` | A place to dive, and one dive in it |
 | `src/raft.js`, `src/things.js` | Balance and cargo, and what everything weighs |
 | `src/tech.js` | The tech tree, as data |

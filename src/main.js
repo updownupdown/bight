@@ -4,7 +4,7 @@ import { THINGS } from './things.js';
 import { HULL, NET } from './raft.js';
 import { thing } from './site.js';
 import { makeRun, PLACES, TRAITS, WORK } from './run.js';
-import { makeView } from './draw.js';
+import { makeView } from './look/view.js';
 import { makeSeaView } from './seaview.js';
 import { makeInput } from './input.js';
 import { makeSound } from './sound.js';
@@ -120,7 +120,7 @@ function press(id, m = {}) {
   if (id === 'shape') { const to = view.tall ? 'side' : 'up'; keep.shape = (to === 'side') === (innerWidth > innerHeight) ? null : to; store(); resize(); }
   if (id === 'sound') { keep.quiet = !keep.quiet; sound.set(!keep.quiet); store(); }
   if (id === 'again') { localStorage.removeItem?.('bight-run'); fresh(); menu = false; }
-  if (id === 'dive') { held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
+  if (id === 'dive') { note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
   if (id === 'sail') { if (g.startSail()) { input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); teach('over'); } if (id === 'anchor') g.anchor(); if (id === 'line') { g.toggleLine(); teach('line'); } if (id === 'fetch') g.fetch(m.kind);
   if (id === 'sleep') { shade = 1.6; g.sleep(); save(); }
 }
@@ -157,7 +157,7 @@ function hud() {
   if (shade > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, shade)})`; cx.fillRect(0, 0, W, H); if (shade > 0.3) view.words(`Day ${g.day}`, W / 2, H * 0.4, 34, '#e6efe9', 'center', 600); }
   if (menu) {
     cx.fillStyle = '#04090ccc'; cx.fillRect(0, 0, W, H); const mid = W / 2, w = Math.min(300, W - 60), wide = !view.tall, y0 = wide ? H * 0.15 : H * 0.18;
-    view.words('Bight', mid, y0, 40, '#e6efe9', 'center', 600); view.words('A rough test, in plain shapes', mid, y0 + 36, 15, '#c9d6cf');
+    view.words('Bight', mid, y0, 40, '#e6efe9', 'center', 600); view.words('An early test', mid, y0 + 36, 15, '#c9d6cf');
     const old = g.day > 1 || g.hour > 6.2, lines = old ? [`Day ${g.day}`] : ['Read the sky, sail, dive, and work through the night.', 'What you keep tilts the raft.'], from = y0 + 72; lines.forEach((l, i) => view.words(l, mid, from + i * 23, W < 440 ? 14 : 16, '#a9bab3'));
     const list = [['play', old ? 'Go on' : 'Play', 1], ['shape', view.tall ? 'Turn it sideways' : 'Turn it upright'], ['sound', keep.quiet ? 'Sound is off' : 'Sound is on']]; if (SHOW_TREE && g.phase === 'deck') list.push(['tree', 'Tech tree']); if (old) list.push(['again', 'Start a new sea']);
     if (wide) { const gap = 10, cw = Math.min(170, (W - 40) / list.length - gap), tot = list.length * cw + (list.length - 1) * gap; list.forEach(([id, t, b], i) => button(id, t, mid - tot / 2 + i * (cw + gap), H * 0.62, cw, 52, b)); } else list.forEach(([id, t, b], i) => button(id, t, mid - w / 2, Math.min(H * 0.48, H - 52 - list.length * 70) + i * 70, w, 56, b));
@@ -193,7 +193,7 @@ export function frame(now) {
   toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.draw(cx, menu ? 0 : dt); } else view.draw(cx, g, ui, menu ? 0 : dt); hud(); count(t0);
 }
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
-function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); } }
+function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fresh(opts.has('sea') ? null : read('bight-run')); sound.set(!keep.quiet); resize(); if (!opts.has('still')) requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
