@@ -161,8 +161,10 @@ function hud() {
     const old = g.day > 1 || g.hour > 6.2, lines = old ? [`Day ${g.day}`] : ['Read the sky, sail, dive, and work through the night.', 'What you keep tilts the raft.'], from = y0 + 72; lines.forEach((l, i) => view.words(l, mid, from + i * 23, W < 440 ? 14 : 16, '#a9bab3'));
     const list = [['play', old ? 'Go on' : 'Play', 1], ['shape', view.tall ? 'Turn it sideways' : 'Turn it upright'], ['sound', keep.quiet ? 'Sound is off' : 'Sound is on']]; if (SHOW_TREE && g.phase === 'deck') list.push(['tree', 'Tech tree']); if (old) list.push(['again', 'Start a new sea']);
     if (wide) { const gap = 10, cw = Math.min(170, (W - 40) / list.length - gap), tot = list.length * cw + (list.length - 1) * gap; list.forEach(([id, t, b], i) => button(id, t, mid - tot / 2 + i * (cw + gap), H * 0.62, cw, 52, b)); } else list.forEach(([id, t, b], i) => button(id, t, mid - w / 2, Math.min(H * 0.48, H - 52 - list.length * 70) + i * 70, w, 56, b));
+    if (view.why) view.words('Plain version: this browser can\'t draw the full look.', mid, H - 46, 13, '#f0c674');
     view.words(keep.shape ? 'The shape stays as you set it.' : 'Turning the phone turns the picture too.', mid, H - 26, 13, '#8fa39b'); return;
   }
+  if (view.why) view.words('Plain version', 10, H - 12, 11.5, '#f0c674', 'left');
   // On the glass during play: a small way out, and by the raft the chart and the tree.
   buttons.push({ id: 'menu', x: W - 58, y: 6, w: 52, h: 52 }); const ink = g.phase === 'deck' && g.hour < 17.5 && !g.sky.rain ? '#10252b' : '#e6efe9'; cx.fillStyle = `${ink}99`; for (const i of [0, 1, 2]) { cx.beginPath(); cx.arc(W - 38 + i * 8, 32, 2.3, 0, 6.3); cx.fill(); }
   if ((g.phase === 'deck' || g.phase === 'sail') && !drag && shade < 0.4) {

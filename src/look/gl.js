@@ -61,7 +61,7 @@ const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCa
  if(uFear.w>.01){float r=length(vW-uFear.xy)/uFear.z,q=sm(.42,1.25,r)*(.5+.48*uFear.w)*min(1.,uFear.w*3.);o=vec4(o.rgb*(1.-q)+vec3(.050,.008,.016)*q,o.a+(1.-o.a)*q);}gl_FragColor=o;}`;
 
 // ---------------------------------------------------------------- from above. y runs down the screen, so it is minus north.
-// uP: each place's middle, size and kind (0 island, 1 shallows, 2 wreck, 3 town, 9 none). uWm: the wind over the picture, as a small map.
+// uP: each place's middle, size and kind (0 island, and a tenth more for each soil, 1 shallows, 2 wreck, 3 town, 9 none). uWm: the wind over the picture, as a small map.
 const TOP = `uniform vec4 uP[8];uniform vec4 uQ;uniform sampler2D uWm;
 float place(vec2 p,vec4 P,float n,float n2){vec2 q=(p-P.xy)/P.z;return 1.-length(q)+(n-.5)*1.5+(n2-.5)*.5;}
 `;
@@ -70,14 +70,14 @@ const TOPBG = TOP + `void main(){vec2 p=vW,s=vS;float N=uSky.y;vec4 w=texture2D(
  vec3 deep=mix(cDeep*vec3(.62,.86,1.05),INK,.34+.30*N),mid=mix(cWater,cDeep,.42)*mix(1.,.72,N);vec3 c=mix(deep,mid,sm(.36,.66,big)*.62);
  // Where it blows hard the water goes dark and rough. Where it is calm it is smooth and pale.
  float cat=texture2D(uNz,p*.0095-uT*.011*wd).x,rough=sm(.82,1.35,f+(cat-.5)*.75);c=mix(c,mix(INK,deep,.32),rough*.62);c+=mix(cLow,cFar,.5)*.10*(1.-sm(.45,.82,f+(cat-.5)*.3))*uD.w;
- float gl=texture2D(uNz,mat2(.8,.6,-.6,.8)*p*vec2(.036,.060)+vec2(uT*.014,-uT*.009)).z*(.45+1.1*texture2D(uNz,mat2(.6,-.8,.8,.6)*p*.0061+uT*.002).x);c+=mix(cSun,cLight,.5)*sm(.60,.84,gl)*(.05+.26*rough)*uD.w*(1.-N*.5);
+ float gl=texture2D(uNz,mat2(.8,.6,-.6,.8)*p*vec2(.036,.060)+vec2(uT*.014,-uT*.009)).z*(.45+1.1*texture2D(uNz,mat2(.6,-.8,.8,.6)*p*.0061+uT*.002).x);c+=mix(cSun,cLight,.5)*sm(.60,.84,gl)*(.04+.17*rough)*uD.w*(1.-N*.5);
  vec3 L=texture2D(uLm,vec2(s.x,1.-s.y)).rgb*2.;c+=L*(mid*.7+.02);
  for(int i=0;i<8;i++){vec4 P=uP[i];if(P.w>8.||P.z<=0.)continue;vec2 q=(p-P.xy)/P.z;float r=length(q);if(r>2.3)continue;float h=place(p,P,n,n2);
   if(P.w<1.5){float isl=P.w<.5?1.:0.;h=mix(h-.42,h,isl);
-   float sh=sm(-1.05,-.02,h);vec3 pale=mix(cWater*1.35,cLight*vec3(.50,.86,.74),.34*sh)*uD.w;c=mix(c,pale,sh*sh*mix(.95,.72,isl)*(1.-.35*rough));if(isl<.5)c+=vec3(.20,.62,.40)*sh*sh*N*(.55+.20*sin(uT*1.6+P.x));
+   float sh=sm(-1.05,-.02,h);vec3 pale=mix(cWater*1.35,cLight*vec3(.50,.86,.74),.34*sh)*uD.w;c=mix(c,pale,sh*sh*mix(.95,.72,isl)*(1.-.35*rough));if(isl<.5)c+=vec3(.10,.37,.27)*sh*sh*N*(.42+.16*sin(uT*1.6+P.x))*(.35+1.3*sm(.35,.7,n2));
    float lap=texture2D(uNz,p*.045+uT*.01).x;c=mix(c,mix(cLow,cLight,.7)*uD.w,sm(.10,.0,abs(h+.05+.025*sin(uT*.8+p.x*.09)))*(.25+.75*sm(.4,.6,lap))*.8*isl);
    if(isl>.5&&h>-.012){float e=P.z*.055;vec2 o=vec2(-e,-e);float hh=place(p+o,P,texture2D(uNz,(p+o)*.0043).y,texture2D(uNz,(p+o)*.017+.3).y);float l0=h-hh;float l=sm(-.075,-.055,l0)*.34+sm(-.005,.012,l0)*.33+sm(.06,.08,l0)*.33;
-    vec3 sand=vec3(.80,.68,.50),rock=vec3(.40,.38,.44),turf=vec3(.30,.38,.34);vec3 k=mix(sand,turf,sm(.10,.125,h+(n2-.5)*.16));k=mix(k,rock,sm(.52,.55,h+(n2-.5)*.4));k*=mix(cShade*.72,cLight*1.06,l)*uD.w;k+=k*L*1.4;c=mix(c,k,sm(-.012,.03,h));}}
+    vec3 sand=vec3(.80,.68,.50),rock=vec3(.40,.38,.44),turf=vec3(.30,.38,.34);if(P.w>.05&&P.w<.15){sand=vec3(.36,.36,.42);turf=vec3(.44,.44,.51);rock=vec3(.56,.55,.60);}else if(P.w>.15&&P.w<.25){sand=vec3(.66,.42,.34);turf=vec3(.62,.35,.29);rock=vec3(.34,.38,.32);}else if(P.w>.25){turf=vec3(.86,.75,.56);rock=vec3(.70,.62,.46);}vec3 k=mix(sand,turf,sm(.10,.125,h+(n2-.5)*.16));k=mix(k,rock,sm(.52,.55,h+(n2-.5)*.4));k*=mix(cShade*.72,cLight*1.06,l)*uD.w;k+=k*L*1.4;c=mix(c,k,sm(-.012,.03,h));}}
   else{float b=sm(1.25,.2,r+(n-.5)*.6);c=mix(c,mix(cWater*1.1,cLow,.10)*uD.w,b*.46);c+=vec3(.20,.62,.40)*b*N*.16;}
  }
  gl_FragColor=vec4(c,1.);}`;
@@ -86,7 +86,7 @@ const TSPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){
 // uQ: the raft, how far you make things out, and how far there is anything to see.
 const TOPOVER = TOP + `void main(){vec2 p=vW;float n=texture2D(uNz,p*.0036+vec2(uT*.003,0.)).x,n2=texture2D(uNz,p*.011-uT*.002).y;float d=length(p-uQ.xy)+(n-.5)*uQ.z*.75+(n2-.5)*uQ.z*.22;float v=sm(uQ.z*.52,uQ.w*.80,d);
  vec3 fog=mix(INK,mix(cDeep,cFar,.38),.42*(1.-.55*uSky.y)+.2*uSky.z);fog+=mix(cFar,cLow,.3)*(sm(.40,.75,n)*.14+sm(.5,.8,n2)*.05)*(1.-.7*uSky.y)*sm(1.,.55,v)*2.;
- float a=v*.985;vec2 e=(vS-.5)*vec2(1.12,1.);float g=sm(.40,.85,length(e))*.45;vec4 o=vec4(fog*a,a);o=vec4(o.rgb*(1.-g)+INK*.6*g,o.a+(1.-o.a)*g);gl_FragColor=o;}`;
+ float big=texture2D(uNz,p*.00085+vec2(0.,uT*.0006)).x;fog=mix(fog*.42+INK*.3,fog*1.05,sm(.34,.68,big));float a=v*.985;vec2 e=(vS-.5)*vec2(1.12,1.);float g=sm(.40,.85,length(e))*.45;vec4 o=vec4(fog*a,a);o=vec4(o.rgb*(1.-g)+INK*.6*g,o.a+(1.-o.a)*g);gl_FragColor=o;}`;
 
 export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false }); if (!gl) return null;
