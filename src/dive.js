@@ -1,0 +1,131 @@
+// One dive. No drawing in here: step() takes what the thumbs ask for and moves
+// the sea on, and `events` says what happened, for sound and for messages.
+import { clamp, ramp } from './util.js';
+import { THINGS } from './things.js';
+import { push, thing } from './site.js';
+
+/** Moves everything loose: it sinks, rises, comes to rest on a ledge, or is gone for good. */
+export function sink(site, dt, gone = () => {}) {
+  for (const it of [...site.things]) {
+    if (!it.loose) continue; if (it.fresh > 0) it.fresh -= dt; const w = THINGS[it.kind].wet, k = 1 - Math.exp(-dt * 3);
+    it.vy += (clamp(w * 0.8, -1.9, 1.9) - it.vy) * k; it.vx += -it.vx * k; if (it.y <= 0.16 && w < 0) { it.y = 0.15; it.vy = 0; continue; }
+    it.x += it.vx * dt; it.y += it.vy * dt; push(it, 0.28, site); if (it.y > site.gone) { site.things.splice(site.things.indexOf(it), 1); gone({ it }); }
+  }
+}
+export const SWIM = 2.3, REACH = 1.7, CORD = 6, BREATH = 42, HEART = 8;
+const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.34;
+
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1 } = {}) {
+  const d = {
+    site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
+    held: [], stir: 0.4, near: null, work: null, wait: 0, long: false, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
+  };
+  if (stone) d.held.push(thing('stone', d.x, 1.4, { pin: 0, loose: true }));
+  const say = (type, more) => d.events.push({ type, ...more });
+
+  d.pull = () => d.held.reduce((s, h) => s + THINGS[h.kind].wet, 0);
+  d.bulk = () => d.held.reduce((s, h) => s + Math.abs(THINGS[h.kind].wet), 0);
+  const swim = (bulk = d.bulk()) => SWIM / (1 + 0.035 * bulk);
+  // Full lungs float you near the surface. Deep down they are squeezed, and you sink a little.
+  const lungs = y => -0.28 + 0.42 * ramp(y, 0, 26);
+  const drift = (pull = d.pull()) => pull * PULL * (d.onLine && pull > 0 ? 0.55 : 1) + lungs(d.y);
+  const rate = effort => 0.6 + 0.4 * effort;
+  /** Breath needed to get up from here, going straight up with what you hold. The stone doesn't count: it can always go. */
+  d.need = () => { const s = stoneHeld() ? THINGS.stone.wet : 0, up = swim(d.bulk() - s) * (d.onLine ? 1.25 : 1) - drift(d.pull() - s); return d.y <= 0.7 ? 0 : d.y / Math.max(0.12, up) * rate(1); };
+
+  function take(it) {
+    const from = [site.things, site.fish].find(l => l.includes(it)); from.splice(from.indexOf(it), 1);
+    it.loose = true; it.pin = 0; d.held.push(it); d.work = null; say('take', { it });
+  }
+  function letGo(why = 'drop') {
+    const it = d.held.pop(); if (!it) return; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
+    if (it.kind !== 'stone') site.things.push(it); say(why, { it });
+  }
+  d.letGo = letGo;
+
+  d.step = (dt, ask) => {
+    d.t += dt; const len = Math.hypot(ask.x, ask.y), eff = Math.min(1, len), ux = len ? ask.x / len : 0, uy = len ? ask.y / len : 0;
+    // ---- swimming
+    d.onLine = Math.abs(d.x - d.lineX) < LINE && d.y > 1;
+    const hauling = d.onLine && uy < -0.3 ? 1.25 : 1, sp = swim() * eff * hauling;
+    let tx = ux * sp, ty = uy * sp + drift(); const f = site.flow;
+    if (f && d.y > f.top && d.y < f.bottom && !d.onLine) tx += f.speed * Math.sin(Math.PI * (d.y - f.top) / (f.bottom - f.top));
+    const lag = 0.26 + 0.035 * d.bulk(), k = 1 - Math.exp(-dt / lag), ox = d.vx, oy = d.vy;
+    d.vx += (tx - d.vx) * k; d.vy += (ty - d.vy) * k; d.x += d.vx * dt; d.y += d.vy * dt;
+    if (Math.abs(ux * eff) > 0.15) d.face = Math.sign(ux);
+    const hit = push(d, BODY, site); if (d.y < 0.35) { d.y = 0.35; if (d.vy < 0) d.vy = 0; }
+    d.deepest = Math.max(d.deepest, d.y);
+    // ---- light: the jar glows when it is shaken, by speed or by turning sharply
+    const shake = Math.hypot(d.vx - ox, d.vy - oy) * 0.32 + Math.hypot(d.vx, d.vy) * 0.2 * dt; d.stir = clamp(d.stir + shake - d.stir * 0.36 * dt, 0.12, 1);
+    // ---- breath
+    d.near = nearest(); const toil = !!d.work;
+    if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 1.6); }
+    else { if (d.y > 2) d.wet = true; d.air -= dt * (toil ? 1.15 : rate(eff)); }
+    d.slack = d.air - d.need();
+    // ---- the other thumb: a tap takes, a hold lets go. Never both, so a panicked thumb can't grab more.
+    if (ask.act) { d.wait += dt; if (d.wait > HOLD && d.held.length) { d.work = null; if (stoneHeld()) dropStone(); else letGo(); d.wait = HOLD - 0.4; d.long = true; } }
+    else { if (d.wait > 0 && !d.long && d.wait < HOLD) tap(); d.wait = 0; d.long = false; }
+    if (ask.tap) tap();
+    if (d.work) {                      // prying something free goes on by itself while you stay close
+      if (Math.hypot(d.work.x - d.x, d.work.y - d.y) > REACH + 0.3) d.work = null;
+      else { d.work.pin -= dt; if (d.work.pin <= 0) take(d.work); }
+    }
+    if (hit === 2 && stoneHeld()) dropStone();
+    // ---- everything else in the sea
+    trail(dt); sink(site, dt, e => say('gone', e));
+    for (const it of site.fish) school(it, dt); drifters(dt);
+    // ---- the end of it
+    if (d.air <= 0) { d.air = 0; while (d.held.length) { const it = d.held.at(-1); if (it.kind !== 'stone') d.dropped.push(it); letGo('lost'); } d.done = 'blackout'; }
+    else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
+  };
+  function tap() {
+    if (d.near && d.near !== d.work) { if (d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone();
+  }
+  const stoneHeld = () => d.held.some(h => h.kind === 'stone');
+  function dropStone() { const i = d.held.findIndex(h => h.kind === 'stone'); const [s] = d.held.splice(i, 1); say('drop', { it: s }); }
+
+  function nearest() {
+    let best = null, bd = REACH; const look = l => { for (const it of l) { if (it.fresh > 0) continue; const q = Math.hypot(it.x - d.x, it.y - d.y); if (q < bd && clear(it)) { bd = q; best = it; } } };
+    look(site.things); look(site.fish); return best;
+  }
+  /** Nothing solid between you and it. */
+  function clear(it) { for (let i = 1; i < 6; i++) { const x = d.x + (it.x - d.x) * i / 6, y = d.y + (it.y - d.y) * i / 6; for (const s of site.slabs) if (x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) return false; } return true; }
+  // What you hold trails on a cord: sinking things hang below, floating things pull up.
+  function trail(dt) {
+    let up = 0, dn = 0;
+    for (const h of d.held) {
+      const w = THINGS[h.kind].wet, n = w < 0 ? up++ : dn++, len = 1.15 + n * 0.62, side = (n % 2 ? 1 : -1) * 0.28 * Math.min(n, 2);
+      const gx = d.x - d.vx * 0.3 + side, gy = d.y + Math.sign(w) * len - d.vy * 0.12, k = 1 - Math.exp(-dt * 7); h.x += (gx - h.x) * k; h.y += (gy - h.y) * k;
+      h.y = Math.max(0.1, Math.min(h.y, site.ground(h.x) - 0.2));
+    }
+  }
+  function school(it, dt) {
+    const dx = it.x - d.x, dy = it.y - d.y, q = Math.hypot(dx, dy) || 1, speed = Math.hypot(d.vx, d.vy);
+    // Swim fast and they bolt. Come in slowly and they let you close.
+    if (q < 5.5 && speed > 1.35) it.scare = 1.4; it.scare = Math.max(0, it.scare - dt);
+    if (it.scare > 0) { it.vx += (dx / q * 3 - it.vx) * dt * 5; it.vy += (dy / q * 1.6 - it.vy) * dt * 5; } else { if (Math.abs(it.x - it.home) > 4) it.dir = Math.sign(it.home - it.x); it.vx += (it.dir * 0.45 - it.vx) * dt * 2; it.vy += (Math.sin(d.t + it.home) * 0.12 - it.vy) * dt * 2; }
+    it.x += it.vx * dt; it.y = Math.max(2, it.y + it.vy * dt); push(it, 0.35, site);
+  }
+  function drifters(dt) {
+    for (const j of site.jellies) {
+      j.beat += dt; j.y -= Math.max(0, Math.sin(j.beat * 1.6)) * 0.35 * dt - 0.111 * dt; j.sting = Math.max(0, j.sting - dt);
+      if (!j.sting && Math.hypot(j.x - d.x, j.y - d.y) < 0.95) { j.sting = 3; d.air = Math.max(0.5, d.air - 4); d.vx += Math.sign(d.x - j.x || 1) * 2.5; say('sting'); }
+    }
+    for (const h of site.hunters) hunt(h, dt);
+    for (const f of site.fry) { f.x += f.way * 0.5 * dt; if (Math.abs(f.x) > 24) f.way = -Math.sign(f.x); for (const q of f.all) { const dx = f.x + q[0] + q[2] - d.x, dy = f.y + q[1] + q[3] - d.y, r = Math.hypot(dx, dy) || 1, k = r < 2.2 ? (2.2 - r) * 6 : 0; q[2] += (dx / r * k - q[2] * 1.5) * dt; q[3] += (dy / r * k - q[3] * 1.5) * dt; } }
+    for (const g of site.glows) { if (g.taken) continue; g.beat += dt; if (Math.hypot(g.x - d.x, g.y - d.y) < 1.2) { g.taken = true; d.jar = Math.min(3, d.jar + 0.2); d.stir = 1; say('glow'); } }
+  }
+  /** The hunter circles in the dark. A bright jar brings it. Go slow and dim, and it loses you. */
+  function hunt(h, dt) {
+    const dx = d.x - h.x, dy = d.y - h.y, q = Math.hypot(dx, dy) || 1, lit = d.stir > 0.45 && q < 11 && d.y > 6; h.full = Math.max(0, h.full - dt); h.turn += dt;
+    const was = h.mood; h.mood = clamp(h.mood + (lit && !h.full ? 0.32 : -0.3) * dt, 0, 1.2); if (was < 0.7 && h.mood >= 0.7) say('hunted');
+    let gx, gy, sp; if (h.full) { gx = h.homeX; gy = h.homeY; sp = 2.6; } else if (h.mood >= 0.7) { gx = d.x; gy = d.y; sp = 1.95; } else { gx = h.homeX + Math.cos(h.turn * 0.25) * 5; gy = h.homeY + Math.sin(h.turn * 0.4) * 2; sp = 0.8; }
+    const ax = gx - h.x, ay = gy - h.y, a = Math.hypot(ax, ay) || 1, k = 1 - Math.exp(-dt * 2.2); h.vx += (ax / a * sp - h.vx) * k; h.vy += (ay / a * sp - h.vy) * k; h.x += h.vx * dt; h.y = Math.max(3, h.y + h.vy * dt); push(h, 0.5, site);
+    if (!h.full && h.mood >= 0.7 && q < 1) { h.full = 9; h.mood = 0; d.air = Math.max(0.5, d.air - 6); d.vx += dx / q * 5; d.vy += dy / q * 5; if (d.held.length && !stoneHeld()) letGo('bite'); say('bitten'); }
+  }
+  /** How far the jar lights, in metres. */
+  d.light = () => (1.7 + 2.5 * d.stir) * (0.75 + 0.25 * d.jar);
+  /** 0 when there is breath to spare for the way up, 1 when there is none. */
+  d.fear = () => (d.y < 1 ? 0 : clamp(Math.max(1 - (d.slack + 1) / (HEART + 1), 1 - d.air / 5), 0, 1));
+  return d;
+}

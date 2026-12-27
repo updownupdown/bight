@@ -1,0 +1,12 @@
+{
+  "name": "bight-core-test",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A rough test of the core of Bight: one-breath dives and a raft that tilts.",
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server -c-1 .",
+    "test": "node --test test/*.test.mjs",
+    "build": "node tools/build.mjs"
+  }
+}
