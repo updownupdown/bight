@@ -1,0 +1,28 @@
+// The chart, from above: only what you have seen and marked yourself. Reads the game and draws it. Replace it freely.
+import { clamp } from './util.js';
+import { PLACES, bearing } from './sea.js';
+const FONT = 'system-ui, sans-serif', KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' };
+
+export function makeChart() {
+  const v = { open: false, W: 412, H: 915 }, cam = { x: 0, y: 0, s: 14 }; let touch = null, g = null, spots = [], c;
+  v.resize = (W, H) => { v.W = W; v.H = H; touch = null; if (g) fit(); };
+  const fit = () => { const xs = [g.x - 7, g.x + 7], ys = [g.y - 7, g.y + 7]; for (const [x, y] of g.track.slice(-6)) { xs.push(x); ys.push(y); } const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2; cam.s = clamp(Math.min(v.W / (w + 3), (v.H - 170) / (h + 3)), 7, 26); };
+  v.start = run => { g = run; v.open = true; touch = null; fit(); }; v.stop = () => { v.open = false; };
+  v.down = (id, x, y) => { if (!touch) touch = { id, x, y, far: 0, x0: x, y0: y }; }; v.move = (id, x, y) => { if (touch?.id !== id) return; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0)); if (touch.far > 9) { cam.x -= (x - touch.x) / cam.s; cam.y += (y - touch.y) / cam.s; } touch.x = x; touch.y = y; };
+  /** A tap turns you to face that way. */
+  v.up = (id, x, y, lost) => { if (touch?.id !== id) return null; const t = touch; touch = null; if (lost || t.far > 9) return null; if (x > v.W - 60 && y < 56) return 'close'; if (y < 60) return null; const wx = cam.x + (x - v.W / 2) / cam.s, wy = cam.y - (y - v.H / 2) / cam.s; if (Math.hypot(wx - g.x, wy - g.y) > 0.6) g.look = bearing(wx - g.x, wy - g.y); return 'tap'; };
+  v.draw = ctx => {
+    c = ctx; const { W, H } = v, X = x => W / 2 + (x - cam.x) * cam.s, Y = y => H / 2 - (y - cam.y) * cam.s, words = (t, x, y, size, color, weight = 500, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); }, dot = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }, line = (a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+    c.fillStyle = '#0b1f27'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ffffff12'; c.lineWidth = 1; const five = 5 * cam.s; for (let x = ((X(0) % five) + five) % five; x < W; x += five) line(x, 0, x, H); for (let y = ((Y(0) % five) + five) % five; y < H; y += five) line(0, y, W, y);
+    // Each sighting is a line from where you were. Where two cross, there is probably something.
+    for (const n of g.lines()) { const a = n.bearing * Math.PI / 180, age = g.day - n.day, len = { land: 4, pale: 6, birds: 10, cloud: 13, glow: 10, surf: 6 }[n.kind]; c.strokeStyle = KIND[n.kind]; c.globalAlpha = Math.max(0.25, 0.85 - age * 0.16); c.lineWidth = 2; const x0 = X(n.x), y0 = Y(n.y), x1 = X(n.x + Math.sin(a) * len), y1 = Y(n.y + Math.cos(a) * len); line(x0, y0, x1, y1); words(SAY[n.kind], x1 + Math.sin(a) * 10, y1 - Math.cos(a) * 10, 12.5, KIND[n.kind], 500, Math.sin(a) > 0.35 ? 'left' : Math.sin(a) < -0.35 ? 'right' : 'center'); } c.globalAlpha = 1;
+    c.strokeStyle = '#d9c79c'; c.setLineDash([3, 5]); c.lineWidth = 1.6; c.beginPath(); for (const [x, y] of g.track) c.lineTo(X(x), Y(y)); c.lineTo(X(g.x), Y(g.y)); c.stroke(); c.setLineDash([]); c.fillStyle = '#d9c79c'; for (const [x, y] of g.track) dot(X(x), Y(y), 2.6);
+    for (const p of Object.values(g.seen)) { c.fillStyle = SPOT[p.kind]; const x = X(p.x), y = Y(p.y); if (p.kind === 'island') { c.beginPath(); c.ellipse(x, y, 10, 7, 0.3, 0, 6.3); c.fill(); } else { c.globalAlpha = 0.35; dot(x, y, 10); c.globalAlpha = 1; dot(x, y, 4); } words(PLACES[p.kind], x + 15, y, 13.5, SPOT[p.kind], 600); }
+    // You, the way you face, and the wind.
+    const x = X(g.x), y = Y(g.y), a = g.look * Math.PI / 180; c.fillStyle = '#ffffff24'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 74, a - Math.PI / 2 - 0.3, a - Math.PI / 2 + 0.3); c.fill(); c.fillStyle = '#fff'; c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.fill(); c.restore();
+    c.fillStyle = '#04090cd8'; c.fillRect(0, 0, W, 56); words('Your chart', 16, 28, 20, '#e6efe9', 600); c.strokeStyle = '#e6efe9'; c.lineWidth = 2.4; line(W - 37, 20, W - 21, 36); line(W - 21, 20, W - 37, 36);
+    const w = g.wind(), wa = w.to * Math.PI / 180, wx = 40, wy = H - 74; c.fillStyle = '#04090cc0'; c.beginPath(); c.roundRect(10, H - 112, 122, 102, 14); c.fill(); c.strokeStyle = '#d8574a'; c.lineWidth = 3; c.save(); c.translate(wx, wy); c.rotate(wa); c.beginPath(); c.moveTo(0, 18); c.lineTo(0, -18); c.moveTo(-6, -10); c.lineTo(0, -19); c.lineTo(6, -10); c.stroke(); c.restore(); words('Wind', 70, H - 82, 13, '#e6efe9', 600); words(w.force > 1 ? 'strong' : w.force > 0.8 ? 'steady' : 'light', 70, H - 65, 12.5, '#b3c4bd'); words('5 miles', 24 + five + 6, H - 28, 12, '#b3c4bd'); c.strokeStyle = '#b3c4bd'; c.lineWidth = 2; line(20, H - 28, 20 + five, H - 28); words('N', W - 28, 80, 15, '#e6efe9', 700, 'center'); c.lineWidth = 2; c.strokeStyle = '#e6efe9'; line(W - 28, 114, W - 28, 92); line(W - 33, 98, W - 28, 91); line(W - 23, 98, W - 28, 91);
+    words('Tap to turn that way', W - 16, H - 26, 13.5, '#b3c4bd', 500, 'right');
+  };
+  return v;
+}

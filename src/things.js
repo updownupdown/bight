@@ -4,14 +4,28 @@
 // wet:  pull in the water. Above 0 it sinks and drags you down, below 0 it lifts you.
 // dry:  weight on the deck.
 // lift: what it adds when lashed under the raft.  keel: how much it steadies the raft there.
+// bulk: how many go in one bundle on deck.   eat: how much of a day's food it is.
 // pin:  seconds of work to free it.  w, h: size on deck, in metres.
 export const THINGS = {
-  stone:   { name: 'Stone',   wet: 11,   dry: 0,   w: 0.7, h: 0.5 },
-  timber:  { name: 'Timber',  wet: -1,   dry: 0.9, w: 1.9, h: 0.3, lift: 1.8, pin: 0.5 },
-  float:   { name: 'Glass float', wet: -1.6, dry: 0.3, w: 0.6, h: 0.6, lift: 2.2, pin: 0.4 },
+  stone:   { name: 'Weight stone',   wet: 11,   dry: 0,   w: 0.7, h: 0.5 },
+  timber:  { name: 'Timber',  wet: -1,   dry: 0.9, w: 1.9, h: 0.3, lift: 1.8, pin: 0.5, bulk: 6 },
+  float:   { name: 'Glass float', wet: -1.6, dry: 0.3, w: 0.6, h: 0.6, lift: 2.2, pin: 0.4, bulk: 4 },
   barrel:  { name: 'Barrel',  wet: -3,   dry: 1.2, w: 0.9, h: 1.0, lift: 4.5, pin: 0.9 },
-  iron:    { name: 'Iron',    wet: 3,    dry: 3,   w: 1.1, h: 0.5, keel: 14, pin: 0.9 },
-  copper:  { name: 'Copper pot', wet: 1.7, dry: 1.7, w: 0.8, h: 0.7, breath: 6 },
-  mussels: { name: 'Mussels', wet: 0.7,  dry: 0.6, w: 0.7, h: 0.4, food: 1, pin: 0.7 },
-  fish:    { name: 'Fish',    wet: 0.2,  dry: 0.5, w: 0.8, h: 0.3, food: 1 },
+  iron:    { name: 'Iron',    wet: 3,    dry: 3,   w: 1.1, h: 0.5, keel: 14, pin: 0.9, bulk: 3 },
+  copper:  { name: 'Copper pot', wet: 1.7, dry: 1.7, w: 0.8, h: 0.7, breath: 6, bulk: 3 },
+  mussels: { name: 'Mussels', wet: 0.7,  dry: 0.6, w: 0.7, h: 0.4, food: 1, eat: 1, bulk: 4, pin: 0.7 },
+  fish:    { name: 'Fish',    wet: 0.2,  dry: 0.5, w: 0.8, h: 0.3, food: 1, eat: 1, bulk: 4 },
+  meal:    { name: 'Cooked food', wet: 0.3, dry: 0.4, w: 0.7, h: 0.35, food: 1, eat: 2, bulk: 4 },
+  water:   { name: 'Water',   wet: 0.2,  dry: 0.8, w: 0.5, h: 0.6, bulk: 4 },
+  // Low things, adrift: light, and good for little on their own.
+  plastic: { name: 'Plastic', wet: -0.4, dry: 0.15, w: 0.6, h: 0.35, bulk: 8 },
+  cord:    { name: 'Cord',    wet: 0.1,  dry: 0.15, w: 0.6, h: 0.3, bulk: 8 },
+  cloth:   { name: 'Cloth',   wet: 0.2,  dry: 0.2, w: 0.7, h: 0.25, pin: 0.4, bulk: 6 },
+  // From the sea bed and from islands: heavy.
+  clay:    { name: 'Clay',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, pin: 0.5, bulk: 5 },
+  sand:    { name: 'Sand',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, bulk: 5 },
+  rock:    { name: 'Rock',    wet: 1.6,  dry: 1.1, w: 0.7, h: 0.45, bulk: 5 },
+  // Built on deck.
+  hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5 },
+  still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8 },
 };

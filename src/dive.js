@@ -15,17 +15,17 @@ export function sink(site, dt, gone = () => {}) {
 export const SWIM = 2.3, REACH = 1.7, CORD = 6, BREATH = 42, HEART = 8;
 const PULL = 0.29, BODY = 0.37, LINE = 1.1, HOLD = 0.32;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1 } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = true, side = 1, fins = false, spear = false } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], lineX: 0,
+    held: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear ? 3 : 0, aim: null, lineX: 0,
   };
   if (stone) d.held.push(thing('stone', d.x, 1.4, { pin: 0, loose: true }));
   const say = (type, more) => d.events.push({ type, ...more });
 
   d.pull = () => d.held.reduce((s, h) => s + THINGS[h.kind].wet, 0);
   d.bulk = () => d.held.reduce((s, h) => s + Math.abs(THINGS[h.kind].wet), 0);
-  const swim = (bulk = d.bulk()) => SWIM / (1 + 0.035 * bulk);
+  const swim = (bulk = d.bulk()) => SWIM * (fins ? 1.16 : 1) / (1 + (fins ? 0.026 : 0.035) * bulk);
   // Full lungs float you near the surface. Deep down they are squeezed, and you sink a little.
   const lungs = y => -0.28 + 0.42 * ramp(y, 0, 26);
   const drift = (pull = d.pull()) => pull * PULL * (d.onLine && pull > 0 ? 0.55 : 1) + lungs(d.y);
@@ -56,9 +56,9 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     const hit = push(d, BODY, site); if (d.y < 0.35) { d.y = 0.35; if (d.vy < 0) d.vy = 0; }
     d.deepest = Math.max(d.deepest, d.y);
     // ---- light: the jar glows when it is shaken, by speed or by turning sharply
-    const shake = Math.hypot(d.vx - ox, d.vy - oy) * 0.32 + Math.hypot(d.vx, d.vy) * 0.2 * dt; d.stir = clamp(d.stir + shake - d.stir * 0.36 * dt, 0.12, 1);
+    const shake = Math.hypot(d.vx - ox, d.vy - oy) * 0.32 + Math.hypot(d.vx, d.vy) * 0.2 * dt; d.stir = clamp(d.stir + shake * (fins ? 1.3 : 1) - d.stir * 0.36 * dt, 0.12, 1);
     // ---- breath
-    d.near = nearest(); const toil = !!d.work;
+    d.near = nearest(); d.aim = target(); const toil = !!d.work;
     if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 3); }
     else { if (d.y > 2) d.wet = true; d.air -= dt * (toil ? 1.15 : rate(eff)); }
     d.slack = d.air - d.need();
@@ -78,7 +78,14 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = t
     if (d.air <= 0) { d.air = 0; while (d.held.length) { const it = d.held.at(-1); if (it.kind !== 'stone') d.dropped.push(it); letGo('lost'); } d.done = 'blackout'; }
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
   };
+  /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */
+  function target() {
+    if (!d.strikes || stoneHeld()) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    const h = near(site.hunters, 3.4, q => q.mood >= 0.5 && !q.full); if (h) return h; return d.near ? null : near(site.fish, 3.6, () => true) || null;
+  }
+  function strike(q) { d.strikes--; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
   function tap() {
+    if (d.aim) return strike(d.aim);
     if (d.near && d.near !== d.work) { if (d.held.length - (stoneHeld() ? 1 : 0) >= CORD) return say('full'); if (stoneHeld()) dropStone(); if (d.near.pin > 0) { d.work = d.near; say('pry'); } else take(d.near); } else if (stoneHeld()) dropStone(); else d.eager = 0.35;   // a touch too early still counts
   }
   const stoneHeld = () => d.held.some(h => h.kind === 'stone');

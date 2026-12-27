@@ -1,0 +1,72 @@
+// The sea seen from above: where things lie, how the wind blows, what gives a place away, and how the raft sails.
+// No drawing here. x is miles east, y is miles north, bearings are degrees clockwise from north.
+import { clamp, lerp, ramp, seeded } from './util.js';
+
+export const CELL = 8, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
+export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
+export const bearing = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul(h ^ (k + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f49) >>> 0;
+export const PLACES = { island: 'Island', shoal: 'Shallows', wreck: 'Wreck', town: 'Drowned houses' };
+
+export function makeSea(seed) {
+  const cells = new Map(), r0 = seeded(mix(seed, 77)), blows = r0.range(0, 360), first = blows + r0.range(-18, 18), isle = blows + r0.pick([-1, 1]) * r0.range(48, 62), at = (b, d) => [Math.sin(rad(b)) * d, Math.cos(rad(b)) * d];
+  const make = (key, kind, x, y) => ({ key, kind, x, y, n: Math.min(8, Math.floor(Math.hypot(x, y) / 10)), seed: mix(seed, Math.round(x * 100), Math.round(y * 100)) % 1e6 });
+  // Two places are always there to begin with: a wreck before the wind, and an island off to one side.
+  const start = [make('first', 'wreck', ...at(first, 3.9)), make('isle', 'island', ...at(isle, 8.6))];
+  const cell = (i, j) => {
+    const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next();
+    const p = r.chance(0.86) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? make(k, q < 0.32 ? 'island' : q < 0.6 ? 'shoal' : q < 0.82 ? 'wreck' : 'town', x, y) : null; cells.set(k, p); return p;
+  };
+  return {
+    seed, blows,
+    /** Every place within so many miles, nearest first. */
+    near(x, y, far) {
+      const out = start.filter(p => Math.hypot(p.x - x, p.y - y) < far), n = Math.ceil(far / CELL) + 1, ci = Math.round(x / CELL), cj = Math.round(y / CELL);
+      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const p = cell(i, j); if (p && Math.hypot(p.x - x, p.y - y) < far) out.push(p); }
+      return out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    },
+    /** The day's weather. The wind keeps to one side of the sky, and is never quite the same twice. */
+    day(d) { const r = seeded(mix(seed, d, 5)); return { to: (blows + (d === 1 ? 0 : r.range(-80, 80)) + 360) % 360, force: d === 1 ? 0.95 : r.range(0.6, 1.25), veer: r.range(-22, 22), rain: d > 2 && r.chance(0.24), clouds: Array.from({ length: 4 }, () => [r.range(0, 360), r.range(0.7, 1.3)]) }; },
+  };
+}
+/** The wind at an hour: it veers a little through the day. */
+export const windAt = (day, hour) => ({ to: (day.to + day.veer * ramp(hour, 8, 16) + 360) % 360, force: day.force });
+
+/** Everything on the horizon that means something, or seems to. Reading it is up to the player.
+ *  By day: land itself, cloud that stays put over an island, paler water over shallows. Birds leave land at dawn and go back at dusk.
+ *  By night: glow over shallow water. Among them drift clouds that mean nothing. */
+export function signsAt(sea, x, y, hour, day, sight = 1, clock = 0) {
+  const see = sight * (day.rain ? 0.55 : 1), light = hour > 5.4 && hour < 18.8, out = [], wind = windAt(day, hour);
+  for (const p of sea.near(x, y, 13 * see)) {
+    const far = Math.hypot(p.x - x, p.y - y), b = bearing(p.x - x, p.y - y), add = (kind, reach, more) => { if (far < reach * see && far > 0.5) out.push({ id: `${kind} ${p.key}`, kind, bearing: b, near: 1 - far / (reach * see), far, place: p, true: true, ...more }); };
+    if (light) {
+      if (p.kind === 'island') { add('land', 3.6); if (!day.rain) add('cloud', 11.5); if (hour < 9.5) add('birds', 8, { way: 'from' }); if (hour > 15.5) add('birds', 8, { way: 'to' }); }
+      add('pale', 5);
+    } else if (p.kind !== 'island') add('glow', 9); else add('surf', 5);
+  }
+  // Empty clouds go with the wind, so they slide along the horizon.
+  if (light) day.clouds.forEach(([b, w], i) => { const b0 = b + (hour * 9 + clock * 1.1) * w * Math.sign(turn(wind.to - b) || 1) * 0.6, at = (b0 % 360 + 360) % 360; out.push({ id: `drift ${i}`, kind: 'cloud', bearing: at, near: 0.45, far: 9, true: false }); });
+  return out;
+}
+
+/** How well a raft goes on a heading. Without a leeboard it can only run before the wind. */
+export function pull(heading, wind, trim, leeboard = false) {
+  const off = turn(heading - wind.to), a = Math.abs(off), last = leeboard ? 118 : 72, power = 1 - ramp(a, last * 0.5, last), best = clamp(-off / 75, -1, 1), set = Math.max(0.2, 1 - Math.abs(trim - best) * 1.15);
+  return { off, best, set, power, slide: Math.sin(rad(a)) * (leeboard ? 0.12 : 0.42), go: power * set };
+}
+/** Moves the raft for dt seconds. s holds x, y, heading, want and trim. */
+export function sail(s, wind, dt, { leeboard = false, load = 0.2, slow = 1 } = {}) {
+  s.heading = (s.heading + clamp(turn(s.want - s.heading), -26 * dt, 26 * dt) + 360) % 360;
+  const p = pull(s.heading, wind, s.trim, leeboard), v = 2.3 * wind.force * p.go * (1 - 0.45 * clamp(load / 0.62, 0, 1)) * slow, l = 0.75 * wind.force * p.slide * slow;
+  s.speed += (v - s.speed) * (1 - Math.exp(-dt * 1.6)); s.pull = p; const k = dt * HOURS;
+  const dx = (Math.sin(rad(s.heading)) * s.speed + Math.sin(rad(wind.to)) * l) * k, dy = (Math.cos(rad(s.heading)) * s.speed + Math.cos(rad(wind.to)) * l) * k; s.x += dx; s.y += dy; s.gone = (s.gone || 0) + Math.hypot(dx, dy); return s;
+}
+/** Where two sightings cross, or null when they don't. */
+export function cross(a, b) {
+  const ax = Math.sin(rad(a.bearing)), ay = Math.cos(rad(a.bearing)), bx = Math.sin(rad(b.bearing)), by = Math.cos(rad(b.bearing)), d = ax * by - ay * bx; if (Math.abs(d) < 0.2) return null;
+  const t = ((b.x - a.x) * by - (b.y - a.y) * bx) / d, u = ((b.x - a.x) * ay - (b.y - a.y) * ax) / d; return t > 0.4 && u > 0.4 && t < 16 && u < 16 ? [a.x + ax * t, a.y + ay * t] : null;
+}
+/** What drifts by: never better than this. */
+const ADRIFT = [['plastic', 0.42], ['cord', 0.3], ['timber', 0.18], ['cloth', 0.06], ['float', 0.04]];
+export const adrift = q => { for (const [k, p] of ADRIFT) { if (q < p) return k; q -= p; } return 'plastic'; };
+export { lerp };
