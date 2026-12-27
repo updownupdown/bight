@@ -1,0 +1,91 @@
+// The tech tree, as plain data. Nothing here draws or decides anything: the game reads it.
+//
+// To hide the tree from players, set SHOW_TREE to false. The data stays, and the game can still use it.
+// To mark a step as built, give it `now` (the thing in things.js it rests on, or true) and say `how` it is done.
+//
+// needs: steps that come first.   row: how far down it sits, 0 at the surface.   col: which column of its path.
+// does:  what changes for you.    cost: what you give up for it. A step with no cost is no choice.
+// study: finds taken apart to learn it: always more than one, and of more than one kind.
+// build: what one of it is made from.   later: wanted, but a long way off.
+export const SHOW_TREE = true;
+
+export const PATHS = [
+  { id: 'raft', name: 'Raft', color: '#c99a63' }, { id: 'arms', name: 'Arms', color: '#e0806a' }, { id: 'dive', name: 'Dive', color: '#6fc0cf' }, { id: 'light', name: 'Light', color: '#a5f0c8' },
+  { id: 'food', name: 'Food', color: '#d9cf8f' }, { id: 'water', name: 'Water', color: '#8fb4e8' }, { id: 'make', name: 'Fire', color: '#e6a45a' }, { id: 'sight', name: 'Sight', color: '#c7b3e6' },
+];
+
+/** What things are made of, and where each will come from. */
+export const FINDS = {
+  timber: 'adrift, and on the shelves', plastic: 'adrift', cord: 'weed, and old rope', cloth: 'wrecks and houses', glass: 'floats, jars and windows', iron: 'wrecks', copper: 'wrecks and houses', pewter: 'houses, and rare', barrel: 'wrecks',
+  clay: 'soft beds between rocks', sand: 'shallows and islands', rock: 'ledges and islands', bone: 'the sea bed, and big fish', skin: 'hunters', glow: 'growths on deep rock', fish: 'your own catch',
+};
+
+const f = (...pairs) => Object.fromEntries(pairs.map(p => { const [name, n] = p.split(' '); return [name, +n || 1]; }));
+export const STEPS = [
+  // ---- the raft: more room and more lift, paid for in balance and speed
+  { id: 'deck', path: 'raft', row: 0, col: 0, name: 'Wider deck', now: 'timber', does: 'More room, and a steadier raft.', cost: 'A wide raft takes longer to cross.', how: 'Drag timber to either end of the raft.' },
+  { id: 'keel', path: 'raft', row: 0, col: 1, name: 'Iron keel', now: 'iron', does: 'Weight hung low keeps the raft level.', cost: 'It sinks you lower, and takes up room for floats.', how: 'Drag iron under the raft.' },
+  { id: 'floats', path: 'raft', row: 0, col: 2, name: 'Lashed floats', now: 'barrel', does: 'A barrel or glass float lifts the side it is under.', cost: 'Only one row fits under the hull.', how: 'Drag a barrel or a glass float under the raft.' },
+  { id: 'lashings', path: 'raft', row: 1, col: 1, name: 'Twisted cord', needs: [], study: f('cord 2', 'plastic'), build: f('cord 3'), does: 'Joints that hold in a rough sea, and rope for everything that comes after.', cost: 'Lashings fray, so you retie them.' },
+  { id: 'bundles', path: 'raft', row: 2, col: 0, name: 'Bottle bundles', needs: ['lashings'], study: f('plastic 2', 'cord'), build: f('plastic 4', 'cord 2'), does: 'Netted plastic lifts more than a barrel in the same space.', cost: 'It drags in the water, so you sail slower.' },
+  { id: 'crates', path: 'raft', row: 2, col: 2, name: 'Crates and racks', needs: ['lashings'], study: f('timber', 'iron'), build: f('timber 2', 'iron'), does: 'Your stores, in plain sight, and they stay put in a swell.', cost: 'Weight on deck, full or empty.' },
+  { id: 'leeboard', path: 'raft', row: 2, col: 1, name: 'Leeboard', needs: ['lashings'], study: f('timber 2', 'iron'), build: f('timber 2', 'iron', 'cord'), does: 'Sail across the wind and not only before it, so more islands are in reach.', cost: 'It catches on shallows, just where the diving is good.' },
+  { id: 'sail2', path: 'raft', row: 3, col: 1, name: 'Second sail', needs: ['leeboard'], study: f('cloth 2', 'timber'), build: f('cloth 3', 'timber', 'cord 2'), does: 'Faster crossings, so less food and water used on the way.', cost: 'It leans the raft, and things slide sooner.' },
+  { id: 'outrigger', path: 'raft', row: 3, col: 0, name: 'Outrigger', needs: ['bundles', 'leeboard'], study: f('timber 2', 'plastic', 'cord'), build: f('timber 6', 'plastic 3', 'cord 4'), does: 'A second hull on an arm. The raft can grow past what one hull can balance.', cost: 'Most of your timber, and slow to turn.' },
+
+  // ---- arms: first keep a hunter off, then hunt it. Or slip away.
+  { id: 'stick', path: 'arms', row: 0, col: 0, name: 'Sharp stick', needs: [], study: f('timber', 'rock'), build: f('timber'), does: 'Pushes a hunter off, once.', cost: 'It snaps, and it fills the hand that takes things.' },
+  { id: 'spear', path: 'arms', row: 1, col: 0, name: 'Stone spear', needs: ['stick'], study: f('rock 2', 'cord'), build: f('timber', 'rock', 'cord'), does: 'Takes slow fish without scaring them close, and hurts a hunter.', cost: 'You have to let it come near. The tip chips.' },
+  { id: 'barbs', path: 'arms', row: 2, col: 0, name: 'Bone barbs', needs: ['spear'], study: f('bone 2', 'cord'), build: f('bone 2', 'timber', 'cord'), does: 'What you spear stays on, so bigger fish can be landed.', cost: 'A big fish on the end drags you about while your breath runs.' },
+  { id: 'silt', path: 'arms', row: 2, col: 1, name: 'Silt jar', needs: ['pots'], study: f('clay', 'sand'), build: f('clay', 'sand'), does: 'Breaks into a cloud, and a hunter loses you. For those who would rather not fight.', cost: 'You can\'t see through it either.' },
+  { id: 'harpoon', path: 'arms', row: 4, col: 0, name: 'Bronze harpoon', needs: ['barbs', 'bronze'], study: f('copper', 'bone'), build: f('copper', 'pewter', 'timber'), does: 'Kills a hunter. Its skin and bone open the last steps.', cost: 'One throw. Miss, and it sinks like the rest of your haul.' },
+  { id: 'lineharp', path: 'arms', row: 5, col: 0, name: 'Line and float', needs: ['harpoon', 'lashings'], study: f('cord 2', 'skin'), build: f('cord 3', 'skin'), does: 'Strike from further off. The float tires what you hit, and nothing is lost to the deep.', cost: 'Until it tires, it pulls you too.' },
+
+  // ---- diving: longer and deeper
+  { id: 'stone', path: 'dive', row: 0, col: 0, name: 'Weight stone', now: 'stone', does: 'Takes you down fast, for almost no breath.', cost: 'Speed lights your jar, and a bright jar is seen.', how: 'Every dive starts with one. Tap to let it go.' },
+  { id: 'line', path: 'dive', row: 0, col: 1, name: 'Knotted line', now: true, does: 'A knot every five metres. Climbing it is faster, and loads pull less.', cost: 'You have to swim back to it.', how: 'It hangs under the middle of the raft.' },
+  { id: 'air', path: 'dive', row: 1, col: 0, name: 'Pots of air', now: 'copper', does: 'Each pot adds six seconds to a dive, up to three pots.', cost: 'Copper is heavy, and it sits high on the deck.', how: 'Keep copper pots on the deck.' },
+  { id: 'fins', path: 'dive', row: 1, col: 1, name: 'Fins', needs: [], study: f('plastic 2', 'cord'), build: f('plastic 2', 'cord'), does: 'Stronger strokes, so a load slows you less.', cost: 'More speed is more light. Fish bolt and hunters look up.' },
+  { id: 'goggles', path: 'dive', row: 2, col: 1, name: 'Goggles', needs: [], study: f('glass 2', 'copper'), build: f('glass 2', 'copper'), does: 'You make out ledges and hunters before your light reaches them.', cost: 'The glass could have been a still.' },
+  { id: 'bell', path: 'dive', row: 3, col: 0, name: 'Diving barrel', needs: ['lashings', 'air'], study: f('iron', 'cord 2', 'barrel'), build: f('barrel', 'iron 2', 'cord 2'), does: 'An upturned barrel, hung deep, holds air. Breathe there, once or twice, without coming up.', cost: 'It hangs from one side of the raft and pulls it down.' },
+  { id: 'hose', path: 'dive', row: 5, col: 0, name: 'Hose and bellows', needs: ['bell', 'harpoon'], study: f('skin 2', 'copper'), build: f('skin 3', 'copper', 'timber 2'), does: 'The sail works a bellows and the barrel never runs out. The deepest places open.', cost: 'Only while the wind blows, and never far from the barrel.' },
+
+  // ---- light: to see, and to be seen or not
+  { id: 'jar', path: 'light', row: 0, col: 0, name: 'Plankton jar', now: true, does: 'Glows when you move, and grows with what you gather.', cost: 'Fish shy from it, and hunters come to it.', how: 'Swim through glowing things to brighten it.' },
+  { id: 'shutter', path: 'light', row: 1, col: 0, name: 'Shuttered jar', needs: [], study: f('copper', 'glass'), build: f('copper'), does: 'Go dark when you choose: a hunter gives up, a fish stays.', cost: 'You are blind too.' },
+  { id: 'lamps', path: 'light', row: 2, col: 0, name: 'Fungus lamps', needs: [], study: f('glow 2', 'glass'), build: f('glow 2', 'glass'), does: 'Leave one on a ledge: it marks the way back, or where a haul fell.', cost: 'What glows there no longer glows in your jar.' },
+  { id: 'lure', path: 'light', row: 5, col: 0, name: 'Deep lure', needs: ['lamps', 'harpoon'], study: f('glow 2', 'bone'), build: f('glow 2', 'bone', 'cord'), does: 'A light on a rod sends a hunter elsewhere, or brings a big fish to you.', cost: 'You don\'t choose what comes.' },
+
+  // ---- food: enough to stop thinking about it
+  { id: 'raw', path: 'food', row: 0, col: 0, name: 'Raw food', now: 'fish', does: 'One fish or a handful of mussels feeds you for a crossing.', cost: 'Once there is a hearth, raw will fill you less.', how: 'Keep food on the deck when you sail.' },
+  { id: 'cooked', path: 'food', row: 1, col: 0, name: 'Cooked food', needs: ['hearth'], study: f('fish 2', 'rock'), build: f('fish', 'timber'), does: 'Fills you for twice as long.', cost: 'Burns timber you could have built with.' },
+  { id: 'handline', path: 'food', row: 1, col: 1, name: 'Hand line', needs: [], study: f('bone', 'cord'), build: f('bone', 'cord 2'), does: 'Fishes by itself while you sail.', cost: 'A strong fish pulls the raft off its heading.' },
+  { id: 'smoked', path: 'food', row: 2, col: 0, name: 'Smoking rack', needs: ['cooked', 'lashings'], study: f('fish 2', 'cord'), build: f('timber 2', 'cord'), does: 'Fish that keeps, so you can pass poor water without stopping.', cost: 'A tall rack makes the raft top-heavy.' },
+  { id: 'trap', path: 'food', row: 2, col: 1, name: 'Fish trap', needs: ['lashings'], study: f('cord 2', 'timber'), build: f('cord 3', 'timber', 'rock'), does: 'Leave it on a ledge and find it full on a later dive.', cost: 'Only pays if you stay, and must be hauled up.' },
+  { id: 'net', path: 'food', row: 4, col: 1, name: 'Drag net', needs: ['trap', 'bundles'], study: f('cord 3', 'plastic'), build: f('cord 5', 'plastic 2', 'rock 3'), does: 'Food for days in one crossing.', cost: 'It slows you, and a full net can tip the raft.' },
+  { id: 'animals', path: 'food', row: 5, col: 0, name: 'Goat and hens', later: true, needs: ['crates', 'rain'], study: f('timber 2', 'cord'), build: f('timber 3', 'cord 2'), does: 'Milk and eggs, brought from an island.', cost: 'They wander about the deck, and they drink.' },
+
+  // ---- water: islands always have it, these let you stay away longer
+  { id: 'rain', path: 'water', row: 1, col: 0, name: 'Rain cloth', needs: [], study: f('cloth', 'plastic'), build: f('cloth 2', 'barrel'), does: 'Fresh water whenever it rains.', cost: 'Only when it rains, and full water is heavy.' },
+  { id: 'boil', path: 'water', row: 2, col: 0, name: 'Steam still', needs: ['hearth', 'pots'], study: f('copper', 'clay'), build: f('copper', 'clay 2'), does: 'Boils seawater and catches the steam. Quick, in any weather.', cost: 'Burns timber every time.' },
+  { id: 'solar', path: 'water', row: 3, col: 0, name: 'Sun still', needs: ['pots'], study: f('glass', 'clay'), build: f('glass 2', 'clay 2'), does: 'A little fresh water every sunny day, for nothing.', cost: 'Slow, and it wants a level spot on deck.' },
+
+  // ---- fire: slow, heavy, and most things lead back to it
+  { id: 'hearth', path: 'make', row: 0, col: 0, name: 'Hearth', needs: [], study: f('rock', 'clay'), build: f('rock 3', 'clay', 'sand'), does: 'A fire that doesn\'t burn the raft. It cooks, boils and bakes.', cost: 'Heavy, and it eats timber.' },
+  { id: 'pots', path: 'make', row: 1, col: 0, name: 'Clay pots', needs: ['hearth'], study: f('clay 2', 'sand'), build: f('clay 2', 'sand'), does: 'Hold water and dry food.', cost: 'A pot that slides is a broken pot.' },
+  { id: 'kiln', path: 'make', row: 2, col: 0, name: 'Kiln', needs: ['pots'], study: f('clay 2', 'rock 2'), build: f('clay 5', 'rock 4'), does: 'Hot enough to melt copper. Iron stays out of reach.', cost: 'The heaviest thing aboard. The raft must be built around it.' },
+  { id: 'bronze', path: 'make', row: 3, col: 0, name: 'Bronze casting', needs: ['kiln'], study: f('copper', 'pewter'), build: f('copper', 'pewter', 'sand 2'), does: 'Copper and pewter, poured in a sand mould, make a metal that keeps an edge.', cost: 'Pewter is rare, so every casting is a choice.' },
+
+  // ---- sight: the reading is up to you, these let you read further and remember
+  { id: 'log', path: 'sight', row: 0, col: 0, name: 'Knotted log', needs: [], study: f('cord 2', 'timber'), build: f('cord 2'), does: 'Keeps the headings and islands you have passed.', cost: 'It holds only what you noticed.' },
+  { id: 'sounding', path: 'sight', row: 0, col: 1, name: 'Sounding line', needs: [], study: f('cord', 'rock'), build: f('cord 2', 'rock'), does: 'Tells the depth, and brings up a trace of the sea bed, before you anchor.', cost: 'You have to stop to use it.' },
+  { id: 'star', path: 'sight', row: 1, col: 0, name: 'Star board', needs: ['log'], study: f('timber', 'cord'), build: f('timber', 'cord'), does: 'A board on a knotted cord, held up to a star, keeps your heading at night.', cost: 'Useless under cloud.' },
+  { id: 'spyglass', path: 'sight', row: 3, col: 1, name: 'Spyglass', needs: ['goggles'], study: f('glass 2', 'sand', 'copper'), build: f('glass 2', 'copper'), does: 'Glass ground with sand. Signs show from much further off, in time to steer for them.', cost: 'Hard to hold still on a leaning raft.' },
+].map(s => ({ needs: [], ...s }));
+
+export const step = id => STEPS.find(s => s.id === id);
+export const leadsTo = id => STEPS.filter(s => s.needs.includes(id));
+/** Everything that has to come before a step. */
+export const before = (id, seen = new Set()) => { for (const n of step(id).needs) if (!seen.has(n)) { seen.add(n); before(n, seen); } return seen; };
+export const state = s => (s.now ? 'Works now' : s.later ? 'Much later' : 'Planned');
+export const list = finds => Object.entries(finds).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', ');

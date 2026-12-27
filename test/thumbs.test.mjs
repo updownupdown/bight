@@ -21,3 +21,15 @@ test('turning the phone in the middle of a dive leaves the picture as it was', a
   assert.ok(d.x > y, 'thumbs turn with it');
 });
 test('the shape can be chosen by hand, and is kept', async () => { const p = await phone(412, 915); press(p, 'shape'); assert.equal(p.s.W, 915); assert.equal(p.s.turned, true); p.turn(915, 412); assert.equal(p.s.W, 915); assert.equal(p.s.turned, false); });
+
+for (const [w, h] of [[412, 915], [915, 412]]) test(`the tech tree at ${w} by ${h}: opens from the raft, moves with a thumb, reads, and closes`, async () => {
+  const p = await phone(w, h); press(p, 'play'); p.run(0.2); const before = JSON.stringify([p.s.g.phase, p.s.g.sun, p.s.g.raft.deck.length]); press(p, 'tree'); p.run(0.3); const { tree } = p.s; assert.equal(tree.open, true);
+  const clock = p.s.g.raft.t, from = tree.peek().cam.x; p.down(1, w * 0.7, h * 0.4); for (let i = 1; i < 9; i++) { p.move(1, w * 0.7 - i * 20, h * 0.4); p.run(1 / 60); } p.up(1, w * 0.7 - 160, h * 0.4); p.run(1); assert.ok(tree.peek().cam.x > from + 100, 'it follows the thumb'); assert.equal(tree.chosen, null, 'a drag is not a tap'); assert.equal(p.s.g.raft.t, clock, 'the game waits');
+  p.tap(w * 0.31, h - 20, 1); p.run(1); const { place, cam, area } = tree.peek(), n = place.get('goggles'); p.tap(n.x - cam.x + 60, n.y - cam.y + area.y0 + 30, 1); p.run(1); assert.equal(tree.chosen, 'goggles');
+  const chip = tree.peek().spots[0]; p.tap(chip.x + chip.w / 2, chip.y + chip.h / 2, 1); assert.equal(tree.chosen, 'spyglass', 'what it opens can be tapped');
+  p.tap(w - 28, 26, 1); assert.equal(tree.open, false); assert.equal(JSON.stringify([p.s.g.phase, p.s.g.sun, p.s.g.raft.deck.length]), before);
+});
+test('every step of the tree fits the screen when it is read, both ways up', async () => {
+  for (const [w, h] of [[412, 915], [412, 780], [915, 412], [860, 360]]) { const p = await phone(w, h); press(p, 'play'); press(p, 'tree'); p.run(0.1); const { tree } = p.s; for (const id of tree.peek().place.keys()) { tree.choose(id); p.run(0.9); const { sheet, place, cam, area } = tree.peek(), n = place.get(id), x = n.x - cam.x, y = n.y - cam.y + area.y0 + 8; assert.ok(sheet.h < h - 95, `${id} card ${sheet.h} at ${h}`); assert.ok(x >= 0 && x + 128 <= area.x1 + 1, `${id} across at ${w}`); assert.ok(y >= area.y0 && y + 66 <= area.y1 + 1, `${id} up and down at ${w}x${h}: ${y}`); } }
+});
+test('the tree stays out of a dive', async () => { const p = await phone(); press(p, 'play'); mark(p, 'dive'); p.run(0.5); assert.ok(!p.s.buttons.some(b => b.id === 'tree')); press(p, 'menu'); p.run(0.1); assert.ok(!p.s.buttons.some(b => b.id === 'tree')); });

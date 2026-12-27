@@ -14,7 +14,13 @@ A 2D raft and diving game for phones, in planning. What is here now is a **rough
 - **Daylight.** The sun sinks while you are in the water. When it is down, it is time to sail.
 - **Sail.** Tap the sail. Slide a thumb to lean against the swell, or things slide off. Each place lies deeper than the last.
 
-On a computer: arrow keys swim, space is the other thumb (tap and hold), Enter dives, N sails.
+On a computer: arrow keys swim, space is the other thumb (tap and hold), Enter dives, N sails, T opens the tech tree.
+
+## The tech tree
+
+Tap **Tech tree** on the raft or in the menu. Filled steps work in this build. Dashed ones are planned and do nothing yet. Tap a step to read what it does, what it costs you, which finds you take apart to learn it, and what it leads to.
+
+It is plain data in `src/tech.js`, checked by `test/tech.test.mjs`. Set `SHOW_TREE` there to `false` and it is gone from the game, with nothing else changed. When a step gets built, give it `now` and `how`.
 
 ## How it's made
 
@@ -27,6 +33,8 @@ Plain JavaScript modules and one 2D canvas, with no framework and no images. The
 | `src/dive.js` | One dive: swimming, breath, weight, light, the hunter |
 | `src/raft.js` | Tilt, waterline, sliding cargo |
 | `src/run.js` | Dives and crossings, one after another |
+| `src/tech.js` | The tech tree, as data |
+| `src/treeview.js` | Shows the tree and moves it with a thumb |
 | `src/draw.js` | Plain shapes. The part to throw away |
 | `src/input.js`, `sound.js`, `main.js` | Thumbs, a little sound, and the loop |
 | `src/bot.js` | A diver that plays by itself, to test the numbers |
