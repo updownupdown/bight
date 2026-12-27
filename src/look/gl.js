@@ -62,10 +62,10 @@ const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCa
 
 // ---------------------------------------------------------------- from above. y runs down the screen, so it is minus north.
 // uP: each place's middle, size and kind (0 island, and a tenth more for each soil, 1 shallows, 2 wreck, 3 town, 9 none). uWm: the wind over the picture, as a small map.
-const TOP = `uniform vec4 uP[8];uniform vec4 uQ;uniform sampler2D uWm;
+const TOP = `uniform vec4 uP[8];uniform vec4 uQ,uWc;uniform sampler2D uWm;
 float place(vec2 p,vec4 P,float n,float n2){vec2 q=(p-P.xy)/P.z;return 1.-length(q)+(n-.5)*1.5+(n2-.5)*.5;}
 `;
-const TOPBG = TOP + `void main(){vec2 p=vW,s=vS;float N=uSky.y;vec4 w=texture2D(uWm,s);vec2 wd=normalize(w.xy*2.-1.+vec2(.001,0.));float f=w.z*2.;
+const TOPBG = TOP + `void main(){vec2 p=vW,s=vS;float N=uSky.y;vec4 w=texture2D(uWm,(p-uWc.xy)/uWc.zw);vec2 wd=normalize(w.xy*2.-1.+vec2(.001,0.));float f=w.z*2.;
  float n=texture2D(uNz,p*.0043).y,n2=texture2D(uNz,p*.017+.3).y,big=texture2D(uNz,p*.0011+uT*.0004).x;
  vec3 deep=mix(cDeep*vec3(.62,.86,1.05),INK,.34+.30*N),mid=mix(cWater,cDeep,.42)*mix(1.,.72,N);vec3 c=mix(deep,mid,sm(.36,.66,big)*.62);
  // Where it blows hard the water goes dark and rough. Where it is calm it is smooth and pale.
