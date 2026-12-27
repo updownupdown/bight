@@ -117,5 +117,8 @@ export function frame(now) {
 }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fresh(); sound.set(!keep.quiet); resize(); if (!opts.has('still')) requestAnimationFrame(loop);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // A newer release takes over at once, unless a game is under way.
+  const had = navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !begun) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 export const peek = () => ({ g, view, input, W, H, turned, menu, buttons });
