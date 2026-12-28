@@ -57,8 +57,8 @@ const spearModel = (m, arm) => {
 /** Your spear and its cord, wherever they are. hand: the place of the hand that holds it, in metres. cord: a mesh of its own, made anew each picture. */
 export function spearing({ d, t, put, model, glow, cord, live }, hand) {
   const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !(d.hand === 'spear' || d.hand === 'harpoon')) return; const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
-  if (!s || ['ready', 'aim', 'dash', 'rest'].includes(s.stage)) {
-    let [dx, dy] = s ? s.dir : [d.face, 0]; if (!aim && s?.stage !== 'dash') { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.34]; } const f = dx < 0 ? -1 : 1, back = aim && s.way !== 'lunge' ? -0.55 * s.k : s?.stage === 'dash' ? 0.35 : 0.05, a = Math.atan2(-dy, dx * f) * f, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.012 * Math.sin(t * 40) : 0;
+  if (!s || ['ready', 'aim'].includes(s.stage)) {
+    let [dx, dy] = s ? s.dir : [d.face, 0]; if (!aim) { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.34]; } const f = dx < 0 ? -1 : 1, back = aim ? -0.55 * s.k : 0.05, a = Math.atan2(-dy, dx * f) * f, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.012 * Math.sin(t * 40) : 0;
     put(M, hx + dx * back, 0.46, hy + dy * back + shake, 0.92, [f, 1, 0, 0], a); if (s?.ripe > 0) glow(hx + dx * (back + 0.75), 0.7, -(hy + dy * (back + 0.75)), 0.42, [255, 220, 130], 0.8); return;
   }
   const q = s.prey, tx = s.x, ty = s.y, bx = tx - hx, by = ty - hy, l = Math.hypot(bx, by) || 0.01, [dx, dy] = s.stage === 'fly' ? [s.vx, s.vy].map(v => v / (Math.hypot(s.vx, s.vy) || 1)) : s.stage === 'back' && !q && s.wait > 0 ? s.dir : [bx / l, by / l], f = dx < 0 ? -1 : 1, a = Math.atan2(-dy, dx * f) * f, in_ = q ? 0.55 : 0.75; put(M, tx - dx * in_, 0.30, ty - dy * in_, 0.92, [f, 1, 0, 0], a);
@@ -67,8 +67,16 @@ export function spearing({ d, t, put, model, glow, cord, live }, hand) {
   cord.clear(); cord.rope(P, 0.017, [226 + 29 * tight, 198 - 110 * tight, 160 - 100 * tight], { n: 4, cut: null }); live.push({ m: cord, at: [0, 0, 0, 1] });
 }
 const FISH = { lantern: 1.10, needle: 0.86, veil: 1.25 };
+/** By night the sea glows where it is stirred: whatever swims draws a pale line behind it, and so does a thrown spear. That is how you see what your jar does not reach. */
+function sparkle(site, d, t, k, glow, lamps, seen) {
+  const SEA = [112, 214, 226], line = (q, vx, vy, body, size, most) => { const v = Math.hypot(vx, vy); if (v < 0.05) return; const ux = vx / v, uy = vy / v, a = k * Math.min(most, 0.16 + 0.26 * v); for (let i = 0; i < 8; i++) { const b = body * (0.12 - i * 0.2), w = 0.06 * i * Math.sin(t * 5 - i * 1.1 + (q.id || 0)); glow(q.x + ux * b - uy * w, 0.12, -(q.y + uy * b + ux * w), size * (1 - 0.08 * i), SEA, a * (1 - 0.11 * i)); } };
+  for (const q of site.fish) if (!(q.hidden > 0.5) && seen(q.x, q.y, 2)) line(q, q.vx || 0, q.vy || 0, { glider: 2.6, warden: 1.7, veil: 1.2 }[q.sort] || 0.75, { glider: 0.8, warden: 0.62, veil: 0.55 }[q.sort] || 0.38, 0.6);
+  for (const q of site.hunters) if (seen(q.x, q.y, 3)) { const f = q.look || q.face || 1, still = Math.hypot(q.vx, q.vy) < 0.4; line(q, still ? 0.4 * f : q.vx, still ? 0 : q.vy, 2.4, 0.75, 0.6); lamps.push([q.x, 0.8, -q.y, 2.8, [0.26, 0.52, 0.56], k]); }
+  const v = Math.hypot(d.vx, d.vy); if (v > 0.5) line(d, d.vx, d.vy, 1.5, 0.42, 0.26); const s = d.sp; if (s?.stage === 'fly') line(s, s.vx, s.vy, 1.6, 0.4, 0.6);
+}
 /** Everything alive that is in sight. K: what deep.js lends: { site, d, t, dt, put, life, model, glow, lamps, seen }. */
-export function creatures({ site, d, t, dt, put, life, model, glow, lamps, seen }) {
+export function creatures({ site, d, t, dt, put, life, model, glow, lamps, seen, night = 0 }) {
+  if (night > 0.1) sparkle(site, d, t, Math.min(1, night * 1.2), glow, lamps, seen);
   const more = id => model(id, m => MORE[id](m)), way = q => q.look || (q.face = Math.abs(q.vx || 0) > 0.12 ? Math.sign(q.vx) : q.face || 1);
   for (const q of site.fish) {
     if (!seen(q.x, q.y, 2)) continue; const f = way(q), sp = q.spent ? 0 : Math.min(2.6, Math.hypot(q.vx || 0, q.vy || 0)), G = q.grown || 1; q.beat = (q.beat ?? q.id) + dt * (3.5 + 5 * sp + (q.held && !q.spent ? 9 : 0)); const tilt = q.spent ? 0.5 * f : clamp((q.vy || 0) * 0.3, -0.5, 0.5) * -f, wag = q.spent ? 0.04 : 0.42 + 0.16 * sp + (q.held ? 0.5 : 0);
@@ -87,5 +95,10 @@ export function creatures({ site, d, t, dt, put, life, model, glow, lamps, seen 
     put(body('hunter'), q.x + shake, -0.05, q.y, S, form, a); const [jx, jy] = at(0.90, -0.06), open = (0.14 + 0.16 * hot + 0.55 * w + 0.05 * Math.sin(t * 2)) * -f; put(body('jaw'), jx + shake, -0.05, jy, S, [f, 1, 0, 0], a + open); const [ex, ey] = at(0.93, 0.15), mad = w > 0.15 || hot > 0.95; put(life(mad ? 'rage' : 'stare'), ex + shake, -0.05, ey, S * (1 + 0.35 * w), [f, 1, 0, 0], a); if (hot > 0.1) glow(ex, 0.4, -ey, 0.45 + 0.5 * w, mad ? [255, 90, 60] : [255, 220, 130], 0.4 * hot + 0.3 * w); if (w > 0.2) lamps.push([ex, 0.6, -ey, 2.4, [1, 0.32, 0.22], 0.7 * w]);
   }
   for (const q of site.jellies) if (seen(q.x, q.y)) { const p = Math.sin(q.beat * 1.6), k = q.dim ? 0.25 : 1; put(life('bell'), q.x, -0.1, q.y, q.dim ? 0.85 : 1.02, [1 + p * 0.11, 1 - p * 0.15, 0, 0], 0.10 * Math.sin(t * 0.5 + q.beat)); glow(q.x, 0.3, -q.y + 0.08, 0.8, [240, 120, 150], (0.13 + 0.25 * (q.sting > 0)) * k); lamps.push([q.x, 0.2, -q.y, 1.9, [0.84, 0.36, 0.50], (0.40 + 0.5 * (q.sting > 0)) * k]); }
+  // One that burst: its bell gapes and goes flat, and what it glowed with drifts off in beads.
+  for (const b of site.burst || []) if (seen(b.x, b.y)) {
+    const k = clamp(b.t / 1.1, 0, 1), o = 1 - (1 - k) ** 3, left = 1 - k; if (k < 0.45) put(life('bell'), b.x, -0.1, b.y + 0.25 * k, 1.02, [1 + 1.1 * o, Math.max(0.06, 1 - 1.5 * o), 0, 0], 0.5 * k); lamps.push([b.x, 0.3, -b.y, 2.6, [0.95, 0.45, 0.6], 1.1 * left * left]); glow(b.x, 0.3, -b.y, 0.6 + 1.6 * o, [250, 150, 180], 0.45 * left * left);
+    for (let i = 0; i < 11; i++) { const a = i * 2.4 + b.x, r = (0.35 + 0.75 * ((i * 0.618) % 1)) * o; glow(b.x + Math.cos(a) * r, 0.35, -(b.y + Math.sin(a) * r * 0.8 + 0.3 * k * k), 0.16 * left + 0.03, [255, 176, 196], 0.85 * left); }
+  }
 }
 

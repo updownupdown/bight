@@ -4,12 +4,10 @@ import { THINGS, hasRoom } from './things.js';
 import { depth } from './plain.js';
 import { airLine, topWide } from './hud.js';
 import { spearAct } from './spearview.js';
-const SHORT = { today: 'One tap', pull: 'Pull', touch: 'Touch', lunge: 'Lunge' };   // the ways of spearing, for Dev mode
 
 /** What the big button would do just now: { id, text, icon | kind, off, fill }. */
 export function mainAct(g) {
   const d = g.dive;
-  if (d.aim) return { id: 'act', text: d.site.hunters.includes(d.aim) && d.harpoon ? 'Throw' : 'Strike', icon: d.harpoon ? 'harpoon' : 'spear', hot: true };
   if (d.near) { const it = d.near; if (it.kind === 'chest') return d.bar ? { id: 'act', text: 'Open', icon: 'bar', fill: d.work === it ? d.done01() : 0 } : { id: 'act', text: 'Locked', icon: 'lock', off: true }; if (!hasRoom(d.held, it.kind, d.room)) return { id: 'act', text: 'Full', icon: 'bag', off: true }; return { id: 'act', text: d.site.fish.includes(it) ? 'Catch' : 'Hold', kind: it.kind, fill: d.work === it ? d.done01() : 0 }; }
   if (d.stone) return { id: 'rock', text: 'Drop', kind: 'rock' }; return { id: 'act', icon: 'take', idle: true };
 }
@@ -23,9 +21,9 @@ export function drawDive(u, g, o) {
   d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + 22, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 8; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
   // Which way the load takes you, and how hard.
   const way = Math.abs(pull) > 2 ? [pull > 0 ? 'sinks' : 'rises', pull > 4.5 ? 'bad' : 'gold'] : null; if (way) { const ix = x + w - 13, iy = by + 24; c.beginPath(); c.roundRect(ix - 13, iy - 14, 26, 28, 5); c.fillStyle = 'rgba(26,32,42,.95)'; c.fill(); u.icon(way[0], ix, iy, 20, way[1]); }
-  // To try the ways of spearing one after the other, in the middle of a dive.
-if (o.dev && (d.hand === 'spear' || d.hand === 'harpoon')) { const all = [['way', SHORT[o.dev.way || 'today'], 66], ...(d.sp ? [['slow', o.dev.slow ? 'Slow' : 'Full speed', 76]] : []), ['air', o.dev.air ? 'Endless air' : 'Real air', 80]]; let x0 = safe.left + 66; for (const [id, text, w0] of all) { const b = { x: x0, y: H - safe.bottom - 34, w: w0, h: 34 }; u.button({ ...b, text, down: o.down === id }); out.push({ id, ...b, quick: true }); x0 += w0 + 4; } }
-  const R0 = 41, sx = W - safe.right - R0 - 8, put = () => { if (!d.sp || d.stone || d.sp.way === 'touch') return; const s = spearAct(d), y0 = H - safe.bottom - R0 - 22 - (tall ? 118 : 116); u.round({ x: sx, y: y0, r: 39, ...s, down: o.spear }); out.push({ id: 'spear', x: sx - 46, y: y0 - 46, w: 92, h: 92, quick: true }); };
+  // Dev mode, with a spear: slower time and endless air, in the middle of a dive.
+  if (o.dev && d.sp) { const all = [['slow', o.dev.slow ? 'Slow' : 'Full speed', 76], ['air', o.dev.air ? 'Endless air' : 'Real air', 80]]; let x0 = safe.left + 66; for (const [id, text, w0] of all) { const b = { x: x0, y: H - safe.bottom - 34, w: w0, h: 34 }; u.button({ ...b, text, down: o.down === id }); out.push({ id, ...b, quick: true }); x0 += w0 + 4; } }
+  const R0 = 41, sx = W - safe.right - R0 - 8, put = () => { if (!d.sp || d.stone) return; const s = spearAct(d), y0 = H - safe.bottom - R0 - 22 - (tall ? 118 : 116); u.round({ x: sx, y: y0, r: 39, ...s, down: o.spear }); out.push({ id: 'spear', x: sx - 46, y: y0 - 46, w: 92, h: 92, quick: true }); };
   put(); if (!o.buttons) return out;
   if (!o.thumb && !o.home) u.stick(safe.left + (tall ? 74 : 124), H - safe.bottom - 84, 46);
   const a = mainAct(g), R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!a.idle) out.push({ id: a.id, x: mx - R - 6, y: my - R - 6, w: R * 2 + 12, h: R * 2 + 12, quick: true }); u.round({ x: mx, y: my, r: R, ...a, down: o.down === a.id });

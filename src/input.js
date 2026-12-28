@@ -22,7 +22,7 @@ export function makeInput() {
     press(k) { keys.add(k); if (k === ' ') spaced = now; }, release(k) { if (k === ' ' && keys.has(k) && now - spaced < TAP) taps++; keys.delete(k); },
     clear() { touch.clear(); swim = hand = null; taps = 0; keys.clear(); },
     get stick() { const p = touch.get(swim); if (!p || p.far < DEAD) return null; const dx = p.x - p.x0, dy = p.y - p.y0, k = Math.min(1, (self.long ? FAR : REACH) / (Math.hypot(dx, dy) || 1)); return [p.x0, p.y0, p.x0 + dx * k, p.y0 + dy * k]; },
-    get hand() { return touch.get(hand); }, /** Whether a thumb swims already, and whether this one only tapped. */ get busy() { return swim != null; }, quick(id) { const p = touch.get(id); return !!p && id === swim && now - p.t < TAP && p.far < DEAD; },
+    get hand() { return touch.get(hand); },
     /** Read once per step. */
     read(dt, ask) {
       now += dt; const p = touch.get(swim); let x = 0, y = 0; ask.run = false;
