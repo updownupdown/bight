@@ -33,14 +33,15 @@ function part(x, s) {
 function shine(x, S) { for (const s of S) { const hot = HOT.test(s.k); if (hot) { x.globalCompositeOperation = 'source-over'; part(x, s); if (s.k !== 'lens' && !s.line) { const [a, b, w, h] = box(s.p), g = x.createRadialGradient(a + w / 2, b + h * 0.45, 0, a + w / 2, b + h * 0.45, Math.max(w, h) * 0.6); g.addColorStop(0, 'rgba(255,255,242,.8)'); g.addColorStop(1, 'rgba(255,255,240,0)'); x.save(); trace(x, s.p, 1); x.clip(); x.fillStyle = g; x.fillRect(a, b, w, h); x.restore(); } } else { x.globalCompositeOperation = 'destination-out'; x.fillStyle = x.strokeStyle = '#000'; trace(x, s.p, !s.line); if (s.line) { x.lineWidth = s.line; x.stroke(); } else x.fill(); } } x.globalCompositeOperation = 'source-over'; }
 
 export const UNIT = 0.02;                        // metres to one unit of shapes.js
-const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 1.1, houseRoof: 1.2, chimneyTall: 1, belfry: 1.2, funnel: 1, nets: 0.9, island: 1.5, isle: 1.5, isleRock: 1.4, isleClay: 1.4, isleSand: 1.4 }, SIZE = 2048;
+const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 1.1, houseRoof: 1.2, chimneyTall: 1, belfry: 1.2, funnel: 1, nets: 0.9, island: 1.5, isle: 1.5, isleRock: 1.4, isleClay: 1.4, isleSand: 1.4 }, FULL = 2048;
 /** Everything on one sheet. Each entry: where it is on the sheet (u,v) and where it sits about its own middle (x,y,w,h, in metres). */
-export function makeSheet(newCanvas) {
+export function makeSheet(newCanvas, shapes = make, SIZE = FULL, thick = DENSE) {
   const sheet = newCanvas(SIZE, SIZE), x = sheet.getContext('2d'), at = {}, list = []; x.lineCap = x.lineJoin = 'round'; const rows = []; let low = 2;
   const place = (name, a, b, w, h, d, paint) => { const W = Math.ceil(w * d) + 2, H = Math.ceil(h * d) + 2; let R = rows.find(r => r.h >= H && r.x + W + 2 <= SIZE); if (!R) { if (low + H > SIZE) return null; R = { x: 2, y: low, h: H }; rows.push(R); low += H + 2; } const px = R.x, py = R.y; x.save(); x.beginPath(); x.rect(px, py, W, H); x.clip(); x.translate(px + 1, py + 1); x.scale(d, d); x.translate(-a, -b); paint(x); x.restore(); at[name] = { u0: (px + 1) / SIZE, v0: (py + 1) / SIZE, u1: (px + 1 + w * d) / SIZE, v1: (py + 1 + h * d) / SIZE, x: a * UNIT, y: b * UNIT, w: w * UNIT, h: h * UNIT }; R.x += W + 2; return at[name]; };
-  for (const name of Object.keys(make)) { const S = make[name](), [a, b, w, h] = box(S.flatMap(s => s.p.map(([u, v]) => [u, v]))); list.push([name, S, a - 4, b - 4, w + 8, h + 8]); }
-  list.sort((p, q) => q[5] * (COARSE[q[0]] || DENSE) - p[5] * (COARSE[p[0]] || DENSE));
-  for (const [name, S, a, b, w, h] of list) { const d = COARSE[name] || DENSE; place(name, a, b, w, h, d, k => S.forEach(s => part(k, s))); if (S.some(s => HOT.test(s.k))) place(name + '*', a, b, w, h, d, k => shine(k, S)); }
+  for (const name of Object.keys(shapes)) { const S = shapes[name](), [a, b, w, h] = box(S.flatMap(s => s.p.map(([u, v]) => [u, v]))); list.push([name, S, a - 4, b - 4, w + 8, h + 8]); }
+  list.sort((p, q) => q[5] * (COARSE[q[0]] || thick) - p[5] * (COARSE[p[0]] || thick));
+  for (const [name, S, a, b, w, h] of list) { const d = COARSE[name] || thick; place(name, a, b, w, h, d, k => S.forEach(s => part(k, s))); if (S.some(s => HOT.test(s.k))) place(name + '*', a, b, w, h, d, k => shine(k, S)); }
+  if (shapes !== make) return { canvas: sheet, at, full: () => low / SIZE };
   place('soft', -20, -20, 40, 40, 1.6, k => { const g = k.createRadialGradient(0, 0, 0, 0, 0, 20); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.36)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(-20, -20, 40, 40); });
   place('dot', -8, -8, 16, 16, 2, k => { k.fillStyle = '#fff'; k.beginPath(); k.arc(0, 0, 6, 0, 7); k.fill(); }); place('white', 0, 0, 4, 4, 2, k => { k.fillStyle = '#fff'; k.fillRect(-9, -9, 30, 30); });
   // Clouds, soft all through: heaped ones stand still over land, flat ones wander.

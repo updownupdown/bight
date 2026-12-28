@@ -29,7 +29,7 @@ export function makeFishing({ luck, pole = 'wood', rich = false, deep = 20, dim 
     if (q) { T.out = q.out; T.up = q.up; }
   }
   f.step = (dt, thumb) => {
-    feel(dt, thumb); f.t += dt; f.clock += dt; f.float.dip = Math.max(0, f.float.dip - dt * 3); f.rate = pole === 'reel' && T.down ? clamp(Math.abs(T.turn) / 9, 0, 1.4) : 0; if (f.rate < 0.12) f.rate = 0; f.spin += Math.sign(T.turn) * f.rate * 9 * dt;
+    feel(dt, thumb); f.t += dt; f.clock += dt; f.float.dip = Math.max(0, f.float.dip - dt * 3); f.rate = pole === 'reel' && T.down ? clamp(Math.abs(T.turn) / 9, 0, 1.4) : 0; if (f.rate < 0.12) f.rate = 0; { const was = Math.floor(f.spin / 1.05); f.spin += Math.sign(T.turn) * f.rate * 9 * dt; if (Math.floor(f.spin / 1.05) !== was && f.stage !== 'ready' && f.stage !== 'load') say('reeling'); }
     if (more > 0 && (more -= dt) <= 0) { more = 0; come(); if (f.fish.length < many) more = luck.range(4, 8); }
     const lifted = T.was && !T.down, press = T.down && !T.was, B = f.bait, x0 = B.x, y0 = B.y;
     if (f.stage === 'ready') { f.bend = 0; if (press) { from = [T.out, T.up]; peak = 0; to('load'); say('load'); } }
