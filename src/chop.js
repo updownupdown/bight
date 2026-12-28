@@ -16,4 +16,4 @@ export function makeChop({ cut = 0, clean = true, keen = false } = {}) {
 /** The trees that come down when this one falls that way: itself first, then each it falls against. */
 export function chain(tree, way, trees) { const all = [tree]; for (let last = tree; ;) { const next = trees.filter(t => t.left > 0 && !all.includes(t) && (t.x - last.x) * way > 0.2 && Math.abs(t.x - last.x) < REACH && t.y - last.y < 2.6 && last.y - t.y < 1.3).sort((a, b) => Math.abs(a.x - last.x) - Math.abs(b.x - last.x))[0]; if (!next) return all; all.push(last = next); } }
 /** What to press, for anyone who knows how. */
-export const feller = (c, was) => !was && c.rest <= 0 && Math.abs(c.at) < 0.13;
+export const feller = (c, was) => !was && (c.picking || c.rest <= 0 && Math.abs(c.at) < 0.13);

@@ -2,7 +2,7 @@
 import { clamp, lerp, ramp } from './util.js';
 import { THINGS } from './things.js';
 import { skyAt } from './seaview.js';
-import { chain, CLEAN, FAIR, REST, FALLS } from './chop.js';
+import { REST, FALLS } from './chop.js';
 
 const HILL = ['#7f9a92', '#5f7f78'], SOIL = '#3a4a42', DEEP = '#1f2b2a', TURF = '#6f8f63', SAND = '#cdb88c', STONE = '#8b8a80', DARK = '#23292c';
 const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), q = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return `rgb(${p.map((v, i) => Math.round(lerp(v, q[i], t))).join(',')})`; };
@@ -11,29 +11,18 @@ const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 
 export function drawIsle(v, c, g, ui, dt) {
   const w = g.walk; if (!w) return;
   /** You stand low in the picture on the way up, and higher when there is a drop below you. */
-  const place = () => { v.close = (v.close ?? 0) + ((w.chop ? 1 : 0) - (v.close ?? 0)) * Math.min(1, dt * 4); const s = v.px = v.base * (v.tall ? 1 : 0.92) * (1 + 0.38 * v.close), I = g.isle, ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); v.zoom = 1; v.kit.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2); return s; };
+  const place = () => { v.close = (v.close ?? 0) + ((w.chop ? 1 : 0) - (v.close ?? 0)) * Math.min(1, dt * 4); const s = v.px = v.base * (v.tall ? 1 : 0.92) * (1 + 0.06 * v.close), I = g.isle, ahead = w.chop?.picking ? w.chop.tree.x : w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); v.zoom = 1; v.kit.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2); return s; };
   if (!v.ashore?.(c, g, ui, dt, place)) plainly(v, c, g, ui, dt, place); if (!ui.menu) marks(v, c, g, ui);
 }
 /** What the button would work on, and how far along it is. */
 function marks(v, c, g, ui) {
-  const { X, Y, circle } = v.kit, w = g.walk, s = v.px, n = w.work?.it || w.near; if (w.chop) chopping(v, c, g); else if (n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.min(s, Math.max(q.w, q.h) * s * 0.62 + 5) : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
+  const { X, Y, circle } = v.kit, w = g.walk, s = v.px, n = w.work?.it || w.near; if (!w.chop && n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.min(s, Math.max(q.w, q.h) * s * 0.62 + 5) : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
   if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff40'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff40'; circle(bx, by, 16); }
 }
 /** How high the axe is: it comes down at once, and goes up slowly. */
 export const lifted = c => { const q = (REST - Math.max(0, c.rest)) / REST; return c.hits.length ? clamp((q - 0.3) / 0.7, 0, 1) : clamp(q, 0, 1); };
 /** How far over a falling tree is, in radians, or null when it stands or lies. Counts on by itself. */
 export function fallen(q, dt) { const f = q.falls; if (!f) return null; f.t = (f.t || 0) + dt; const k = (f.t - f.late) / FALLS; if (k > 1.12) { q.falls = null; return null; } return 1.48 * clamp(k, 0, 1) ** 2.6; }
-/** The notch, the mark that sweeps past it, and which way the tree will go. */
-function chopping(v, c, g) {
-  const { X, Y } = v.kit, w = g.walk, q = w.chop, s = v.px, T = q.tree, way = q.way, x = X(T.x), y = Y(T.y - 1.02), half = Math.max(46, s * 0.8), side = x - way * s * 0.2;
-  // Which way it goes, and what it takes along.
-  const all = chain(T, way, g.isle.spots.filter(o => o.kind === 'tree')), tip = all.at(-1); c.strokeStyle = '#f2c46d'; c.fillStyle = '#f2c46d'; c.lineWidth = 2.6; c.globalAlpha = 0.75; c.setLineDash([3, 8]); c.lineCap = 'round'; const ax = x + way * s * 0.7, bx = X(tip.x + way * 2.5), ay = Y(T.y) - s * 0.12, by = Y(Math.min(T.y, tip.y)) - s * 0.12; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(bx + way * 11, by); c.lineTo(bx - way * 3, by - 8); c.lineTo(bx - way * 3, by + 8); c.fill(); for (const o of all.slice(1)) { c.lineWidth = 2; c.beginPath(); c.arc(X(o.x), Y(o.y - 1.02), s * 0.42, 0, 6.3); c.stroke(); } c.globalAlpha = 1;
-  // Every cut stays in the wood. The clean ones make one notch.
-  c.fillStyle = '#ecd3a4'; const bite = (yy, deep, tall) => { c.beginPath(); c.moveTo(side - way, yy - tall); c.lineTo(side + way * deep, yy); c.lineTo(side - way, yy + tall); c.fill(); }; if (q.cut > 0) bite(y, s * 0.36 * q.cut, s * (0.07 + 0.11 * q.cut)); for (const [at, how] of q.hits) if (how !== 'clean') bite(y + at * s * 0.4, s * (how === 'fair' ? 0.1 : 0.05), s * 0.03);
-  // The sweep: gold is clean, pale is fair.
-  const mx = x + way * (s * 0.24 + 22), bar = (r, col, m = 0) => { c.fillStyle = col; c.beginPath(); c.roundRect(mx - 8 - m, y - r - m, 16 + m * 2, r * 2 + m * 2, 4 + m); c.fill(); }; bar(half, '#f6eddc55', 4.5); bar(half, 'rgba(26,32,42,.9)'); bar(half * FAIR, '#8d8671'); bar(half * CLEAN, '#f2c46d'); const my = y + q.at * half; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(mx + way * 5, my); c.lineTo(mx + way * 23, my - 10); c.lineTo(mx + way * 23, my + 10); c.fill(); c.strokeStyle = '#141a22'; c.lineWidth = 1; c.stroke();
-  if (q.last && q.rest > 0) { const k = 1 - q.rest / REST; c.strokeStyle = q.last === 'clean' ? '#f2c46d' : '#ffffff'; c.globalAlpha = (1 - k) * (q.last === 'glance' ? 0.4 : 0.95); c.lineWidth = 3; c.beginPath(); c.arc(side, y + q.hits.at(-1)[0] * s * 0.4, s * (0.12 + k * (q.last === 'clean' ? 0.55 : 0.25)), 0, 6.3); c.stroke(); c.globalAlpha = 1; }
-}
 /** The same in plain shapes, for a phone that can't do the full look. */
 function plainly(v, c, g, ui, dt, place) {
   const k = v.kit, { X, Y, circle, line } = k, w = g.walk, I = g.isle, W = v.W, H = v.H; v.clock += dt; const t = v.clock, s = place(); k.use(c);

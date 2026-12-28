@@ -29,9 +29,12 @@ export function makeWalk(isle, { bag = 6, carried = [], bar = false, bronze = fa
   w.letGo = (it = w.held.at(-1)) => { const i = w.held.indexOf(it); if (i < 0) return; w.held.splice(i, 1); Object.assign(it, { x: w.x - w.face * 0.35, y: w.y - 0.2, loose: false }); isle.things.push(it); say('drop', { it }); };
   /** You take your stand by a tree: it will fall the other way. */
   function stand(tree) {
-    const way = Math.sign(tree.x - w.x) || w.face, x = tree.x - way * 0.78; if (Math.abs(isle.ground(x) - tree.y) < 0.6 && !shut(x, w.y)) { w.x = x; w.y = under(x, w.y); } w.face = way; w.vx = 0;
-    w.chop = Object.assign(makeChop({ cut: tree.cut || 0, clean: tree.clean !== false, keen: bronze }), { tree, way }); say('stand', { it: tree });
+    const here = Math.sign(tree.x - w.x) || w.face, room = way => { const x = tree.x - way * 0.78; return Math.abs(isle.ground(x) - tree.y) < 0.6 && !shut(x, w.y); }, ways = [-1, 1].filter(way => way === here || room(way)); if (room(here)) { w.x = tree.x - here * 0.78; w.y = under(w.x, w.y); } w.face = here; w.vx = 0;
+    w.chop = Object.assign(makeChop({ cut: tree.cut || 0, clean: tree.clean !== false, keen: bronze }), { tree, way: here, ways, picking: ways.length > 1, over: 0, free: false }); say('stand', { it: tree });
   }
+  /** Which side it falls to. You walk round if you have to. */
+  w.pick = way => { const c = w.chop; if (!c?.picking || !c.ways.includes(way)) return; if (way !== c.way) { w.x = c.tree.x - way * 0.78; w.y = under(w.x, w.y); } c.way = w.face = way; c.picking = false; c.t = 0; say('picked', { it: c.tree }); };
+  w.leave = () => { if (w.chop && !w.chop.down) { w.chop = null; w.rest = 0.4; } };
   /** Whether a log can lie here: on open ground, level or lower than where the tree stood. */
   const lies = (x, y) => x > 1.5 && x < isle.end - 0.5 && !(x > isle.ruin.x - 0.5 && x < isle.ruin.x + isle.ruin.w + 0.2) && Math.abs(isle.ground(x + 0.3) - isle.ground(x - 0.3)) < 0.5 && isle.ground(x) > y - 0.9;
   function fell(c) {
@@ -48,7 +51,11 @@ export function makeWalk(isle, { bag = 6, carried = [], bar = false, bronze = fa
   w.step = (dt, ask = {}) => {
     w.t += dt; const ax = clamp(ask.x || 0, -1, 1), ay = clamp(ask.y || 0, -1, 1), hold = ask.act || ask.hold; w.rest = Math.max(0, (w.rest || 0) - dt); if (Math.abs(ax) > 0.2 && !w.chop) w.face = Math.sign(ax); const press = hold && !w.was; w.was = !!hold; for (const q of isle.things) if (q.wait > 0 && (q.wait -= dt) <= 0) say('felled', { it: q });
     if (w.work) { const q = w.work; q.t += dt; w.vx = 0; if (!hold || (Math.hypot(ax, ay) > 0.75 && q.t > 0.25)) w.work = null; else if (q.t >= q.long) { w.work = null; w.rest = 0.15; finish(q.it); } }
-    else if (w.chop) { const c = w.chop; c.step(dt); w.vx = 0; const how = press && c.t > 0.1 ? c.swing() : null; if (how) { c.tree.cut = c.cut; c.tree.clean = c.clean; say('chop', { how, it: c.tree }); } if (c.down && c.rest < 0.2) fell(c); else if (Math.hypot(ax, ay) > 0.6 && c.t > 0.3 && !c.down) { const over = c.tree.x + c.way * 0.78; if (ax * c.way > 0.5 && !w.turned && Math.abs(isle.ground(over) - c.tree.y) < 0.6 && !shut(over, w.y)) { w.x = over; w.y = under(over, w.y); c.way = -c.way; w.face = c.way; c.t = 0; w.turned = true; say('round'); } else if (!w.turned) w.chop = null; } if (Math.hypot(ax, ay) < 0.3) w.turned = false; }
+    else if (w.chop) {
+      const c = w.chop, push = Math.hypot(ax, ay); w.vx = 0; if (push < 0.3) c.free = true;
+      if (c.picking) { c.t += dt; if (c.free && Math.abs(ax) > 0.5) w.pick(Math.sign(ax)); else if (c.free && Math.abs(ay) > 0.6) w.leave(); else if (press && c.t > 0.3) w.pick(c.way); }
+      else { c.step(dt); const how = press && c.t > 0.25 ? c.swing() : null; if (how) { c.tree.cut = c.cut; c.tree.clean = c.clean; say('chop', { how, it: c.tree }); } if (!c.down) { if (c.free && ay > 0.6) w.leave(); } else if (c.rest < 0.2 && (c.over += dt) > 0.6) fell(c); }
+    }
     else if (w.hop) { const q = w.hop; q.t += dt / 0.42; const k = Math.min(1, q.t); w.y = q.y0 + (q.y1 - q.y0) * Math.min(1, k * 1.5); w.x = q.x0 + (q.x1 - q.x0) * ramp(k, 0.45, 1); if (k >= 1) { w.hop = null; w.vy = 0; } }
     else if (w.climb) {
       const c = w.climb; w.x += (c.x - w.x) * Math.min(1, dt * 12); w.y += ay * CLIMB * dt; w.stride += Math.abs(ay) * dt * 3; w.vx = 0; w.vy = ay * CLIMB;
