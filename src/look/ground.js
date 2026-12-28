@@ -93,6 +93,8 @@ export function makeGround(newCanvas, upload, free) {
   return {
     get site() { return site; }, start, kept,
     /** Every piece the picture needs. `most` caps how many are painted now, so a fast fall never stutters. */
-    pieces(x0, y0, x1, y1, most) { const out = []; for (let j = Math.floor(y0 / SIDE); j <= Math.floor(y1 / SIDE); j++) for (let i = Math.floor(x0 / SIDE); i <= Math.floor(x1 / SIDE); i++) { const k = i + ',' + j; let p = kept.get(k); if (!p) { if (most-- <= 0) continue; p = paint(i, j); kept.set(k, p); if (kept.size > 90) { const [old, q] = kept.entries().next().value; if (q.tex) free(q.tex); kept.delete(old); } } else { kept.delete(k); kept.set(k, p); } if (!p.none) out.push([i * SIDE, j * SIDE, p]); } return out; },
+    pieces(x0, y0, x1, y1, most) { const out = []; for (let j = Math.floor(y0 / SIDE); j <= Math.floor(y1 / SIDE); j++) for (let i = Math.floor(x0 / SIDE); i <= Math.floor(x1 / SIDE); i++) { const k = i + ',' + j; let p = kept.get(k); if (!p) { if (most-- <= 0) continue; p = paint(i, j); kept.set(k, p); if (kept.size > 60) { const [old, q] = kept.entries().next().value; if (q.tex) free(q.tex); kept.delete(old); } } else { kept.delete(k); kept.set(k, p); } if (!p.none) out.push([i * SIDE, j * SIDE, p]); } return out; },
+    /** Paints one piece that isn't needed yet, the nearest to (x, y) in the box, so that none has to be painted in a hurry. Says whether it did. */
+    ahead(x0, y0, x1, y1, x, y) { let best = null, far = 1e9; for (let j = Math.floor(y0 / SIDE); j <= Math.floor(y1 / SIDE); j++) for (let i = Math.floor(x0 / SIDE); i <= Math.floor(x1 / SIDE); i++) { const d = Math.hypot((i + 0.5) * SIDE - x, (j + 0.5) * SIDE - y); if (d < far && !kept.has(i + ',' + j)) { far = d; best = [i, j]; } } if (!best) return false; kept.set(best.join(), paint(...best)); return true; },
   };
 }

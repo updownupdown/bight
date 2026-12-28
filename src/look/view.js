@@ -34,7 +34,7 @@ export function makeView(newCanvas) {
   function put(name, x, y, o = {}) {
     const q = S.at[name]; if (!q) return; const a = o.a || 0, c = Math.cos(a), s = Math.sin(a), sx = o.sx ?? 1, sy = o.sy ?? 1, x0 = q.x * sx, x1 = (q.x + q.w) * sx, y0 = q.y * sy, y1 = (q.y + q.h) * sy; m[0] = byte(o.haze || 0); m[1] = byte(o.shine || 0); m[2] = byte((o.far || 0) / 2); const C = o.col || WHITE; let K = C; if (o.al !== undefined) K = [C[0], C[1], C[2], (C[3] ?? 255) * o.al];
     P[0] = x + x0 * c - y0 * s; P[1] = y + x0 * s + y0 * c; P[2] = x + x1 * c - y0 * s; P[3] = y + x1 * s + y0 * c; P[4] = x + x0 * c - y1 * s; P[5] = y + x0 * s + y1 * c; P[6] = x + x1 * c - y1 * s; P[7] = y + x1 * s + y1 * c;
-    E.use('spr', E.T.sheet); E.quad(P, q.u0, q.v0, q.u1, q.v1, m, K);
+    E.use('spr', E.T.sheet); const big = y > 0.5 || y1 > 0.5 ? Math.max((x1 - x0) * (sx < 0 ? -1 : 1), y1 - y0) : 0; if (big > 2.6 && !o.far) E.quads(P, q.u0, q.v0, q.u1, q.v1, m, K, Math.min(6, Math.ceil(Math.abs(x1 - x0) / 2)), Math.min(6, Math.ceil(Math.abs(y1 - y0) / 1.5))); else E.quad(P, q.u0, q.v0, q.u1, q.v1, m, K);
     if (S.at[name + '*'] && !o.dull) { const h = S.at[name + '*']; m[1] = 255; E.quad(P, h.u0, h.v0, h.u1, h.v1, m, [255, 255, 255, 255 * (o.al ?? 1) * (o.hot ?? 0.92)]); }
   }
   /** A shape cut into a net and bent: at(u, v) says where each knot goes. */
@@ -129,8 +129,8 @@ export function makeView(newCanvas) {
     const foot = site.ground(0), knot = d.onLine ? 1.25 : 1; if (v.x0 < 0.5 && v.x1 > -0.5) { rope([[0, 0.2], [0, foot * 0.5], [0, foot + 0.1]], 0.055 * knot, d.onLine ? [255, 232, 188, 255] : ROPE, { shine: d.onLine ? 0.42 : 0.16 }); for (let k = 5; k < foot; k += 5) for (const o of k % 10 ? [0] : [-0.14, 0.14]) put('dot', 0, k + o, { sx: 1.05 * knot, sy: 0.9 * knot, col: k % 10 ? ROPE : [226, 74, 62, 255], shine: 0.3 }); }
     if (ground.site !== site) ground.start(site);
     for (const w of site.weed) if (seen(w.x, w.y, 4)) { const k = w.tall / 1.96, i = (w.lean * 7 | 0) % 3, q = S.at['weed' + i], sway = Math.sin(t * 0.8 + w.lean) * 0.34 + (site.flow && w.y - w.tall < site.flow.bottom && w.y > site.flow.top ? site.flow.speed * 0.8 : 0); bend('weed' + i, 1, 4, (u, r) => { const up = 1 - r; return [w.x + (q.x + u * q.w) * Math.min(1.1, 0.5 + k * 0.5) + sway * up * up + Math.sin(t * 1.5 + w.lean + up * 4) * 0.06 * up, w.y + 0.08 + (q.y + r * q.h) * k]; }, { haze: 0.10 }); }
-    const made = ground.pieces(v.x0, v.y0, v.x1, v.y1 + 0.1, v.fresh ? 40 : 2); for (const [x, y, p] of made) if (p.black) block(x, y, SIDE, SIDE, [12, 14, 22, 255], { shine: 0 }); else { m[0] = m[1] = m[2] = 0; E.use('spr', p.tex); P.set([x, y, x + SIDE, y, x, y + SIDE, x + SIDE, y + SIDE]); E.quad(P, 0, 0, 1, 1, m, WHITE); } if (made.length) v.fresh = false;
-    ground.pieces(v.x0, v.y1 + 0.2, v.x1, v.y1 + 5, 1);
+    const made = ground.pieces(v.x0, v.y0, v.x1, v.y1 + 0.1, v.fresh ? 40 : 2); for (const [x, y, p] of made) if (p.black) block(x, y, SIDE, SIDE, [12, 14, 22, 255], { shine: 0 }); else { m[0] = m[1] = m[2] = 0; E.use('spr', p.tex); P.set([x, y, x + SIDE, y, x, y + SIDE, x + SIDE, y + SIDE]); E.quads(P, 0, 0, 1, 1, m, WHITE, 2, 5); } if (made.length) v.fresh = false;
+    if (!((v.beat = (v.beat || 0) + 1) % 4)) ground.ahead(v.x0 - 7, Math.max(0, v.y0), v.x1 + 7, v.y1 + 7, d.x + d.vx * 2, d.y + d.vy * 2);
     for (const it of site.things) if (seen(it.x, it.y)) item(it.kind, it.x, it.y, it.loose ? Math.sin(t * 1.3 + it.id) * 0.2 : 0);
     if (d.bell && seen(d.bell.x, d.bell.y)) { const b = d.bell, full = b.air === Infinity ? 1 : clamp(b.air / b.full, 0, 1), a = Math.sin(t * 0.7) * 0.03; rope([[b.x, 0.2], [b.x, b.y - 0.6]], 0.05, ROPE, { shine: 0.15 }); put('bell', b.x, b.y, { a, sx: 1.05, sy: 1.05 }); if (full > 0.01) { block(b.x - 0.42, b.y - 0.40, 0.84, 0.84 * full, [168, 236, 240, 150], { shine: 0.9 }); bloom(b.x, b.y, 1.2, [168, 236, 240, 255], 0.3); shine(b.x, b.y, 2.8, [0.6, 0.86, 0.9], 0.8); } }
     for (const it of site.fish) if (seen(it.x, it.y)) put('fish', it.x, it.y, { sx: it.vx < 0 ? -1 : 1, a: clamp((it.vy || 0) * 0.3, -0.5, 0.5) + Math.sin(t * 6 + it.id) * 0.05, hot: 0.7 });
@@ -141,9 +141,10 @@ export function makeView(newCanvas) {
   }
   /** What you can make out from the deck: the bed you are anchored over, and what moves above it. */
   function under(g) {
-    const s = g.site; if (ground.site !== s) { ground.start(s); v.fresh = true; } if (s.ground(v.cam.x) - 4 > v.y1) return;
+    const s = g.site; if (ground.site !== s) { ground.start(s); v.fresh = true; } if (s.ground(v.cam.x) - 4 > v.y1) { if (!((v.beat = (v.beat || 0) + 1) % 8)) ground.ahead(-22, 0, 22, Math.min(s.deep + 6, 46), 0, 8); return; }
     for (const w of s.weed) if (seen(w.x, w.y, 4)) { const k = w.tall / 1.96, i = (w.lean * 7 | 0) % 3, q = S.at['weed' + i], sway = Math.sin(t * 0.8 + w.lean) * 0.34; bend('weed' + i, 1, 4, (u, r) => { const e = 1 - r; return [w.x + (q.x + u * q.w) * Math.min(1.1, 0.5 + k * 0.5) + sway * e * e, w.y + 0.08 + (q.y + r * q.h) * k]; }, { haze: 0.2 }); }
-    for (const [x, y, p] of ground.pieces(v.x0, 0, v.x1, v.y1 + 0.1, v.fresh ? 40 : 1)) if (p.black) block(x, y, SIDE, SIDE, [12, 14, 22, 255], { shine: 0 }); else { m[0] = byte(0.14); m[1] = m[2] = 0; E.use('spr', p.tex); P.set([x, y, x + SIDE, y, x, y + SIDE, x + SIDE, y + SIDE]); E.quad(P, 0, 0, 1, 1, m, WHITE); } v.fresh = false;
+    for (const [x, y, p] of ground.pieces(v.x0, 0, v.x1, v.y1 + 0.1, v.fresh ? 40 : 1)) if (p.black) block(x, y, SIDE, SIDE, [12, 14, 22, 255], { shine: 0 }); else { m[0] = byte(0.14); m[1] = m[2] = 0; E.use('spr', p.tex); P.set([x, y, x + SIDE, y, x, y + SIDE, x + SIDE, y + SIDE]); E.quads(P, 0, 0, 1, 1, m, WHITE, 2, 5); } v.fresh = false;
+    if (!((v.beat = (v.beat || 0) + 1) % 8)) ground.ahead(-22, 0, 22, Math.min(s.deep + 6, 46), 0, 8);   // ready before you dive
     for (const it of s.fish) if (seen(it.x, it.y)) put('fish', it.x + Math.sin(t * 0.3 + it.id) * 0.8, it.y, { sx: Math.cos(t * 0.3 + it.id) < 0 ? -1 : 1, haze: 0.3, hot: 0.4 });
   }
   function hunter(h, haze) {
@@ -175,7 +176,7 @@ export function makeView(newCanvas) {
     const wind = (x, y) => { const o = (clamp(Math.floor((y - windBox[1]) / windBox[3] * WY), 0, WY - 1) * WX + clamp(Math.floor((x - windBox[0]) / windBox[2] * WX), 0, WX - 1)) * 4; return [Math.atan2(winds[o] - 127.5, 127.5 - winds[o + 1]), winds[o + 2] / 127.5]; };
     const spots = new Float32Array(32).fill(9), kinds = ['island', 'shoal', 'wreck', 'town'], P0 = A.places.slice(0, 8); P0.forEach((p, i) => spots.set([p.x, -p.y, p.r, kinds.indexOf(p.kind) + (SOIL[p.trait] || 0)], i * 4));
     const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * res, pw = Math.round(W * pr), ph = Math.round(Hh * pr); if (glass.width !== pw || glass.height !== ph) { glass.width = pw; glass.height = ph; }
-    E.begin({ top: true, soft: 0.5, cam, u: { uT: t % 4000, uPx: [W, Hh], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uD: [1, 10, 40, light], uSky: [0, night, A.rain ? 1 : 0, 0], uSw: [0, 0, 0, 0], uP: spots, uWc: windBox, uQ: [rx, ry, A.sight, A.far] } });
+    E.begin({ top: true, soft: 0.42, cam, u: { uT: t % 4000, uPx: [W, Hh], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uD: [1, 10, 40, light], uSky: [0, night, A.rain ? 1 : 0, 0], uSw: [0, 0, 0, 0], uP: spots, uWc: windBox, uQ: [rx, ry, A.sight, A.far] } });
     const Z = 3.2, dim = night > 0.3 ? 1 : 0;   // small things are drawn a little larger than life, so they can be seen
     for (const p of P0) {
       const r = seeded(p.seed + 9), x = p.x, y = -p.y; if (x + p.r * 2 < x0 || x - p.r * 2 > x0 + cam[2] || y + p.r * 2 < y0 || y - p.r * 2 > y0 + cam[3]) continue;
@@ -214,7 +215,7 @@ export function makeView(newCanvas) {
     { const to = dive ? lerp(5.5, 12, left) : 4.2; v.reach = was && v.reach ? v.reach + (to - v.reach) * Math.min(1, dt * 0.9) : to; }
     v.travel = v.travel || [0, 0]; if (sail) { v.travel[0] += Math.sin(a) * g.sail.speed * dt * 0.5; v.travel[1] += Math.cos(a) * g.sail.speed * dt * 0.5; } hue(place);
     const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * res, pw = Math.round(v.W * pr), ph = Math.round(v.H * pr); if (glass.width !== pw || glass.height !== ph) { glass.width = pw; glass.height = ph; }
-    E.begin({ soft: v.soft || 0.5, cam: [v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0], u: {
+    E.begin({ soft: v.soft || 0.42, cam: [v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0], u: {
       uT: t, uPx: [v.W, v.H], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uSw: [swell, run, Y(0) / v.H, 0], uD: [left * lerp(1, 0.35, night), v.reach, g.site && !sail ? g.site.deep : 40, light], uSky: [y / v.H, night, Math.max(rain, wet), g.look / 360],
       uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, v.town, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, 0], uSea: [v.travel[0] % 256, v.travel[1] % 256, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0],
     } });
@@ -225,7 +226,8 @@ export function makeView(newCanvas) {
     if (sail) afloat(g);
     flecks(g, dt, dive); layLamps();
     if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 2.2); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
-    E.end(pw, ph); cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
+    E.end(pw, ph); if (!v.warm) { v.warm = true; cx.drawImage(S.canvas, 0, 0, 8, 8, 0, 0, 8, 8); }   // the first use of the sheet on the glass is slow, so it happens under the menu
+    cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
     v.kit.use(cx); if (ui.menu) return; if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
   };
   /** The water takes the colour of the place, slowly. */

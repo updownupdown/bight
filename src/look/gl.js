@@ -4,7 +4,7 @@ import { INK } from './hours.js';
 
 const HEAD = `precision highp float;
 uniform float uT; uniform vec4 uCam; uniform vec2 uPx; uniform vec3 uC[8]; uniform vec4 uSw,uD,uSky,uSun,uMoon,uWind; uniform vec4 uSea; uniform vec3 uHue; uniform sampler2D uTex,uLm,uNz,uFar;
-varying vec2 vU,vW,vS; varying vec4 vM,vC;
+varying vec2 vU,vW,vS; varying vec4 vM,vC,vE; varying vec2 vF;
 #define cTop uC[0]
 #define cLow uC[1]
 #define cSun uC[2]
@@ -20,8 +20,11 @@ float wave(float x){return uSw.x*(sin((x+uSw.y)*.9+uT*1.25)*.6+sin((x+uSw.y)*1.7
 float amb(float y){return exp(-max(y-1.5,0.)/uD.y)*uD.x;}
 vec3 sea(vec2 p){float y=max(p.y,0.),a=amb(y);vec3 c=mix(cWater*1.25,cDeep,sm(0.,8.,y));c=mix(c,dot(c,vec3(.3,.5,.2))*uHue*1.25,.62*sm(0.,6.,y));c=mix(INK*1.05+cDeep*uHue*.17*uD.x,c,.10+.90*sqrt(a));float b=(y-uD.z)/7.;c+=cWater*uHue*exp(-b*b)*.34*(.45+.55*uD.x);return mix(c,INK,sm(uD.z+4.,uD.z+20.,y)*.9);}
 `;
-const VS = `precision highp float; attribute vec4 a,m; attribute vec4 c; uniform vec4 uCam; varying vec2 vU,vW,vS; varying vec4 vM,vC;
-void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
+const VS = `attribute vec4 a,m; attribute vec4 c;
+void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;vE=vec4(0.);vF=vec2(0.);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
+// For painted shapes, what the water does to them is worked out at their corners, not at every point: its colour, the light left, the surface over it and how much of it lies between.
+const VSPR = `attribute vec4 a,m; attribute vec4 c;
+void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;float W=wave(a.x),am=amb(a.y);vE=vec4(sea(a.xy),am);vF=vec2(W,(1.-exp(-max(a.y-W,0.)*.10))*.62*am);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
 // uSky: horizon (share of the height), stars, rain, look in turns. uSun and uMoon: place in px, height, strength. uSea: travelled x, y, wind bearing, wind force.
 const BG = `
 vec3 sky(vec2 s){float hz=uSky.x,k=clamp(1.-s.y/hz,0.,1.);vec2 q=s*uPx,S=uSun.xy;float r=length((q-S)*vec2(.8,1.)),up=uSun.w;vec3 c=mix(cLow,cTop,pow(k,.62));c+=cSun*(exp(-r/58.)*.42+exp(-r/210.)*.24)*up;
@@ -51,12 +54,12 @@ void main(){vec2 p=vW,s=vS;float W=wave(p.x);vec3 c;vec3 L=texture2D(uLm,vec2(s.
   float mist=texture2D(uNz,vec2(p.x*.018+uT*.004,p.y*.034-uT*.003)).x;c+=fog*(mist-.45)*.55*sm(1.,6.,d);c+=L*(fog*.62+cWater*.07+.014)*(.6+.8*mist);
   c+=mix(cLow,cLight,.5)*exp(-d*2.6)*.10*uD.x;}
  gl_FragColor=vec4(c,1.);}`;
-const COPY = `void main(){vec3 c=texture2D(uTex,vec2(vS.x,1.-vS.y)).rgb;float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(c+(n-.5)*.011,1.);}`;
+const COPY = `void main(){vec3 c=texture2D(uTex,vec2(vS.x,1.-vS.y)).rgb;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)*.011,1.);}`;
 // vM: haze, shines by itself, where it stands (0 in the world, a half on the horizon, 1 in the sky).
-const SPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){gl_FragColor=vec4(0.);return;}vec3 c=t.rgb/t.a*vC.rgb;vec3 L=texture2D(uLm,vec2(vS.x,1.-vS.y)).rgb*2.;float lum=dot(c,vec3(.35,.5,.15));vec3 o;float W=wave(vW.x);
+const SPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){gl_FragColor=vec4(0.);return;}vec3 c=t.rgb/t.a*vC.rgb;vec3 L=texture2D(uLm,vec2(vS.x,1.-vS.y)).rgb*2.;float lum=dot(c,vec3(.35,.5,.15));vec3 o;
  if(vM.z>.25){o=c*mix(cShade,cLight,sm(.12,.72,lum))*uD.w;o+=c*L*.6;o=mix(o,mix(cFar,cLow,.42)*(vM.z>.75?1.15:1.),vM.x);}
- else if(vW.y<W){o=c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w+c*L;o=mix(o,mix(cFar,cLow,.42),vM.x);}
- else{float y=vW.y,am=amb(y);vec3 w=sea(vW);vec3 tint=mix(cShade,cLight,sm(.1,.7,lum));o=c*(tint*(am*1.12+.05+.11*sm(.55,.80,lum))+L*.98);float d=1.-exp(-(y-W)*.10);o=mix(o,w,d*.62*am);o=mix(o,w*(1.-.25*vM.x)+L*w*1.2,vM.x);}
+ else if(vW.y<vF.x){o=c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w+c*L;o=mix(o,mix(cFar,cLow,.42),vM.x);}
+ else{vec3 w=vE.rgb;vec3 tint=mix(cShade,cLight,sm(.1,.7,lum));o=c*(tint*(vE.a*1.12+.05+.11*sm(.55,.80,lum))+L*.98);o=mix(o,w,vF.y);o=mix(o,w*(1.-.25*vM.x)+L*w*1.2,vM.x);}
  o=mix(o,c,vM.y);gl_FragColor=vec4(o*a,a);}`;
 const LITE = `void main(){float d=length(vU);float f=1.-sm(.12,1.,d);gl_FragColor=vec4(vC.rgb*f*vC.a,0.);}`;
 // Last of all: the bright skin of the water, the dark that closes in at the edges, and the darker one that comes when air runs out.
@@ -93,8 +96,8 @@ const TOPOVER = TOP + `void main(){vec2 p=vW;float n=texture2D(uNz,p*.0036+vec2(
 
 export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false }); if (!gl) return null;
-  const prog = src => { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + src)); ['a', 'm', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const at = {}; return { p, u: n => (n in at ? at[n] : (at[n] = gl.getUniformLocation(p, n === 'uC' || n === 'uP' ? n + '[0]' : n))) }; };
-  const P = { bg: prog(BG), copy: prog(COPY), spr: prog(SPR), lite: prog(LITE), over: prog(OVER) }; let T2 = null;
+  const prog = (src, vs = VS) => { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, HEAD + vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + src)); ['a', 'm', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const at = {}; return { p, u: n => (n in at ? at[n] : (at[n] = gl.getUniformLocation(p, n === 'uC' || n === 'uP' ? n + '[0]' : n))) }; };
+  const P = { bg: prog(BG), copy: prog(COPY), spr: prog(SPR, VSPR), lite: prog(LITE), over: prog(OVER) }; let T2 = null;
   const set = (t, wrap, mip) => { gl.texParameteri(t, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(t, gl.TEXTURE_WRAP_T, wrap); gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
   const tex = (cv, wrap = gl.CLAMP_TO_EDGE, mip = false) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); if (mip) gl.generateMipmap(gl.TEXTURE_2D); set(gl.TEXTURE_2D, wrap, mip); return t; };
   const T = { sheet: tex(sheet.canvas, gl.CLAMP_TO_EDGE, true), noise: tex(noise, gl.REPEAT, true), far: tex(far, gl.REPEAT) }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.far); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -112,13 +115,17 @@ export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
     begin(state) { S = E.state = state; n = 0; runs = []; last = null; },
     /** What follows is drawn with this program and picture, until the next call. */
     use(kind, t) { const k = kind + (t ? t.id || (t.id = ++E.count) : 0); if (last?.k === k) return; if (last) last.n = n - last.at; last = { k, kind, t, at: n, n: 0 }; runs.push(last); },
-    quad(p, u0, v0, u1, v1, M, C) { if (n > MAX - 8) return; corner(p[0], p[1], u0, v0, M, C); corner(p[2], p[3], u1, v0, M, C); corner(p[4], p[5], u0, v1, M, C); corner(p[6], p[7], u1, v1, M, C); },
+    quad(p, u0, v0, u1, v1, M, C) { if (n > MAX - 600) return; corner(p[0], p[1], u0, v0, M, C); corner(p[2], p[3], u1, v0, M, C); corner(p[4], p[5], u0, v1, M, C); corner(p[6], p[7], u1, v1, M, C); },
+    /** The same, cut into nx by ny, for shapes so big that the water changes across them. */
+    quads(p, u0, v0, u1, v1, M, C, nx, ny) { const at = (u, v, k) => (p[k] * (1 - u) + p[2 + k] * u) * (1 - v) + (p[4 + k] * (1 - u) + p[6 + k] * u) * v, o = [0, 0, 0, 0, 0, 0, 0, 0]; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = i / nx, b = (i + 1) / nx, c = j / ny, d = (j + 1) / ny; o[0] = at(a, c, 0); o[1] = at(a, c, 1); o[2] = at(b, c, 0); o[3] = at(b, c, 1); o[4] = at(a, d, 0); o[5] = at(a, d, 1); o[6] = at(b, d, 0); o[7] = at(b, d, 1); E.quad(o, u0 + (u1 - u0) * a, v0 + (v1 - v0) * c, u0 + (u1 - u0) * b, v0 + (v1 - v0) * d, M, C); } },
     /** The view from above needs three more programs. They are made the first time it opens. */
     fromAbove() { if (!T2) { T2 = { bg: prog(TOPBG), spr: prog(TSPR), over: prog(TOPOVER) }; T.wind = gl.createTexture(); } return T.wind; },
     windMap(w, h, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.wind); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes); set(gl.TEXTURE_2D, gl.CLAMP_TO_EDGE); },
     end(w, h) {
       if (last) last.n = n - last.at; const bw = Math.max(2, Math.round(w * S.soft)), bh = Math.max(2, Math.round(h * S.soft)); size(back, bw, bh); size(light, Math.max(2, Math.ceil(w / 14)), Math.max(2, Math.ceil(h / 14)));
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb); const full = n; { const M = [0, 0, 0, 0], C = [255, 255, 255, 255], [x, y, W, H] = S.cam; corner(x, y, 0, 0, M, C); corner(x + W, y, 1, 0, M, C); corner(x, y + H, 0, 1, M, C); corner(x + W, y + H, 1, 1, M, C); }
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb); const full = n; { const M = [0, 0, 0, 0], C = [255, 255, 255, 255], [x, y, W, H] = S.cam; corner(x, y, 0, 0, M, C); corner(x + W, y, 1, 0, M, C); corner(x, y + H, 0, 1, M, C); corner(x + W, y + H, 1, 1, M, C);
+        // The dark at the edges and the skin of the water, only on the parts of the picture that have any.
+        if (!S.top) { const nx = 8, ny = 16, all = S.u.uFear[3] > 0.01, sw = S.u.uSw[0] * 1.05 + 3 * H / S.u.uPx[1], q = v => { const a = (Math.abs(v[0] - 0.5) + 0.5 / nx) * 1.12, b = Math.abs(v[1] - 0.5) + 0.5 / ny; return Math.hypot(a, b) > 0.36; }; for (let j = 0; j < ny; j++) { const y0 = y + H * j / ny, y1 = y + H * (j + 1) / ny; let from = -1; for (let i = 0; i <= nx; i++) { const need = i < nx && (all || (y0 < sw && y1 > -sw) || (y1 > -3 && q([(i + 0.5) / nx, (j + 0.5) / ny]))); if (need && from < 0) from = i; if (!need && from >= 0) { const x0 = x + W * from / nx, x1 = x + W * i / nx; corner(x0, y0, 0, 0, M, C); corner(x1, y0, 0, 0, M, C); corner(x0, y1, 0, 0, M, C); corner(x1, y1, 0, 0, M, C); from = -1; } } } } }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data, 0, n * 24)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       const seen = new Set(), on = (kind, t0) => { const p = (S.top && T2[kind]) || P[kind]; gl.useProgram(p.p); if (!seen.has(kind)) { seen.add(kind); const u = p.u; for (const [k, v] of Object.entries(S.u)) { const l = u(k); if (l == null) continue; if (v.length === undefined) gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else if (v.length === 4) gl.uniform4f(l, ...v); else if (v.length === 32) gl.uniform4fv(l, v); else gl.uniform3fv(l, v); } gl.uniform4f(u('uCam'), ...S.cam); for (const [i, k] of ['uTex', 'uLm', 'uNz', S.top ? 'uWm' : 'uFar'].entries()) if (u(k)) gl.uniform1i(u(k), i); } gl.activeTexture(gl.TEXTURE0); if (t0) gl.bindTexture(gl.TEXTURE_2D, t0); };
       const draw = (at, m) => { for (let q = 0; q < m; q += 16000) { const from = at + q, k = Math.min(16000, m - q); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, from * 24); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 16); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 20); gl.drawElements(gl.TRIANGLES, k / 4 * 6, gl.UNSIGNED_SHORT, 0); } };
@@ -127,7 +134,7 @@ export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, light.t); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindFramebuffer(gl.FRAMEBUFFER, back.f); gl.viewport(0, 0, bw, bh); on('bg', T.noise); draw(full, 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); on('copy', back.t); draw(full, 4);
-      for (const r of runs) if (r.kind !== 'lite' && r.n) { on(r.kind, r.t); draw(r.at, r.n); } if (!S.top) { on('over'); draw(full, 4); } E.used = n;
+      for (const r of runs) if (r.kind !== 'lite' && r.n) { on(r.kind, r.t); draw(r.at, r.n); } if (!S.top) { on('over'); draw(full + 4, n - full - 4); } E.used = n;
     },
   };
   return E;
