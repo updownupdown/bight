@@ -13,7 +13,7 @@ import { above as seen } from './above.js';
 import { makeSeaView } from './seaview.js';
 import { FAR, makeInput, REACH } from './input.js';
 import { makeSound } from './sound.js';
-import { SHOW_TREE, step as techStep } from './tech.js';
+import { SHOW_TREE, STEPS, step as techStep } from './tech.js';
 import { makeTree } from './treeview.js';
 import { makeChest } from './chestview.js';
 import { makeBuild } from './buildview.js';
@@ -30,6 +30,7 @@ import { makeDev } from './devview.js';
 import { drawIsle } from './isleview.js';
 import { drawWalk } from './walkhud.js';
 import { iconOf } from './treeview.js';
+import { makePictures } from './iso/portrait.js';
 import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
@@ -41,7 +42,10 @@ const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: fa
 view.sea = makeSeaView(view); const deckv = makeDeckView(() => (view.why ? null : makeIso(blank, tone)));
 /** Dev mode can show a dive in solid shapes, to compare it with the painted one. */
 let solid = null; const solidDive = () => { const how = TILTS[opts.get('dive') || (dev.on && dev.dive)]; view.solid = how == null || solid === false || !deckv.iso ? null : (c, S) => { try { solid ||= makeDeep(deckv.iso, blank); return solid.draw(c, { ...S, tilt: how }); } catch (e) { solid = false; throw e; } }; return !!view.solid; };
-const kit = makeUI(); kit.item = (kind, x, y, size) => { if (kind === 'glow') { for (const r of [0.42, 0.2]) { cx.fillStyle = r > 0.3 ? '#a5f0c855' : '#d8ffe9'; cx.beginPath(); cx.arc(x, y, size * r, 0, 6.3); cx.fill(); } return; } const t = THINGS[kind] || THINGS.float; if (t.gear && !view.sheet?.at[kind]) return kit.icon(kind, x, y, size * 0.86); const n = kind === 'glass' ? 'float' : kind, q = view.sheet?.at[n], s = q ? size * 1.1 / Math.max(q.w, q.h) : size / Math.max(t.w, t.h); view.kit.use(cx); view.kit.item(n, q ? x - (q.x + q.w / 2) * s : x, q ? y - (q.y + q.h / 2) * s : y, s); cx.lineCap = cx.lineJoin = 'round'; };
+/** Pictures of things for bag, chests and menus, made from the solid models. */
+const pictures = makePictures((w, h) => { const q = document.createElement('canvas'); q.width = w; q.height = h; return q; }), still = opts.has('still');
+pictures.warm([...Object.keys(THINGS), ...STEPS.map(s => iconOf(s.id))]);
+const kit = makeUI(); kit.picture = (id, x, y, w) => { const q = still ? pictures.now(id) : pictures.ask(id); if (q) cx.drawImage(q, x - w / 2, y - w / 2, w, w); return !!q; }; kit.item = (kind, x, y, size) => { if (kind === 'glow') { for (const r of [0.42, 0.2]) { cx.fillStyle = r > 0.3 ? '#a5f0c855' : '#d8ffe9'; cx.beginPath(); cx.arc(x, y, size * r, 0, 6.3); cx.fill(); } return; } if (kit.picture(kind, x, y, size * 1.2)) return; const t = THINGS[kind] || THINGS.float; if (t.gear && !view.sheet?.at[kind]) return kit.icon(kind, x, y, size * 0.86); const n = kind === 'glass' ? 'float' : kind, q = view.sheet?.at[n], s = q ? size * 1.1 / Math.max(q.w, q.h) : size / Math.max(t.w, t.h); view.kit.use(cx); view.kit.item(n, q ? x - (q.x + q.w / 2) * s : x, q ? y - (q.y + q.h / 2) * s : y, s); cx.lineCap = cx.lineJoin = 'round'; };
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: play on */ } };
 const keep = read('bight-core') || {}, store = () => write('bight-core', keep), first = !keep.hints, hints = makeHints(keep.hints ||= {}, store), dev = keep.dev ||= {}, tree = makeTree(), chest = makeChest(), build = makeBuild(), chart = makeAboveView(); if (view.above) chart.paint = view.above;
 let swum = 0, g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, gains = [], menu = true, begun = false, buttons = [], pressed = null, spent = 0, times = [], stat = '', shade = 0;

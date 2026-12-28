@@ -26,7 +26,7 @@ export function makeBuild() {
   /** What the raft shows as a ghost. */
   v.ghost = () => { if (!v.open || v.picked) return null; const p = piece(v.chosen), a = g.plan(p.id); if (!p.kind || a.done || a.locked || a.full) return null; if (iso()) return p.how === 'widen' || !v.at || v.tile ? null : { kind: p.kind, x: v.at.x, y: v.at.y, turn: v.at.turn || 0, ok: true }; if (p.how === 'widen') return { kind: p.kind, how: 'widen', x: 0, side: v.x < 0 ? -1 : 1 }; const x = p.how === 'under' ? g.raft.room(p.kind, v.x, 99) : v.x; return x == null ? null : { kind: p.kind, how: p.how, x, n: 1 }; };
   const list = () => { const all = PIECES.filter(p => p.tab === v.tab && has(p)).map(p => onRaft(p, iso())); if (v.tab === 'raft') return all; const w = p => { const a = g.plan(p.id); return a.done ? 3 : a.locked ? 2 : a.ok ? 0 : 1; }; return all.map((p, i) => [p, w(p), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(q => q[0]); };
-  const face = (u, p, x, y, size, tone) => { if (p.icon) u.icon(p.icon, x, y, size, tone); else u.find(p.kind, x, y, size * 1.15); };
+  const face = (u, p, x, y, size, tone) => { if (p.icon) u.thing(p.icon, x, y, size, tone); else u.find(p.kind, x, y, size * 1.15); };
 
   v.draw = (u, dt, foot = 0) => {
     // From the bar up: the tabs, the pieces in a row that slides, and on top what is chosen.
