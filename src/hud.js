@@ -70,22 +70,5 @@ ICONS.bin = ['M5 7L19 7', 'M9 7L9.6 4.5L14.4 4.5L15 7', 'M7 7L8 20L16 20L17 7', 
 export const wheelAt = (W, H) => (H > W ? { x: W / 2, y: H + 58, R: 176 } : { x: W / 2, y: H + 34, R: 136 }); export const wheelHigh = (W, H) => (H > W ? 140 : 122);
 /** What a thumb gets hold of there: 'sail' in the middle, 'rim' round it, or nothing. */
 export function wheelPart(W, H, px, py) { const k = wheelAt(W, H), d = Math.hypot(px - k.x, py - k.y); return d > k.R + 24 ? null : Math.abs(px - k.x) < 66 && d < k.R - 58 ? 'sail' : 'rim'; }
-/** o: { course, want, spin, wind: { to }, reach: how far off the wind it still drives you, marks: [{ at, icon }], held: 'rim' | 'sail', set: how well the sail stands, 0 to 1, raft(c, x, y) }. */
-export function wheel(u, o) {
-  const c = u.ctx(), { W, H } = u, { x, y, R } = wheelAt(W, H), r0 = R - 28, r1 = r0 - 5, r2 = r1 - 17, P = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; }, arc = (r, a, b, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, (a - 90) * Math.PI / 180, (b - 90) * Math.PI / 180); c.stroke(); }, m = (R + r0) / 2, on = deg => ((deg - o.course + 540) % 360) - 180;
-  const sh = c.createRadialGradient(x, y, R - 10, x, y, R + 60); sh.addColorStop(0, 'rgba(6,10,15,.62)'); sh.addColorStop(1, 'rgba(6,10,15,0)'); c.fillStyle = sh; c.beginPath(); c.arc(x, y, R + 60, 0, TAU); c.fill(); c.lineCap = 'butt';
-  c.fillStyle = 'rgba(20,26,35,.92)'; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); const to = o.wind.to - o.course; arc(m, -180, 180, R - r0, '#1b212b'); arc(m, to - o.reach, to + o.reach, R - r0, '#6d6a55'); arc(m, to - o.reach * 0.55, to + o.reach * 0.55, R - r0, '#a08a56');
-  for (const r of [R, r0]) { c.strokeStyle = GROUND.edge; c.lineWidth = 1.4; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); }
-  for (let a = 0; a < 360; a += 15) { if (a % 45 === 0) continue; const [p, q] = P(a - o.course, R - 2), [s, t] = P(a - o.course, R - 9); c.strokeStyle = '#f6eddc70'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(p, q); c.lineTo(s, t); c.stroke(); }
-  const put = (deg, r, f) => { const [p, q] = P(deg, r); if (q > H + 10) return; c.save(); c.translate(p, q); c.rotate(deg * Math.PI / 180); f(); c.restore(); }; ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].forEach((t, i) => put(on(i * 45), m, () => u.text(t, 0, 1, { size: t.length > 1 ? 13 : 17, weight: 700, align: 'center' })));
-  // The wheel itself turns with your thumb, the way a wheel does: to the right for right.
-  const lit = o.held === 'rim'; for (let i = 0; i < 10; i++) { const a = i * 36 + o.spin, [p, q] = P(a, 40), [s, t] = P(a, r2 + 4); c.lineCap = 'round'; c.strokeStyle = '#6b4a30'; c.lineWidth = 7; c.beginPath(); c.moveTo(p, q); c.lineTo(s, t); c.stroke(); } c.lineCap = 'butt';
-  arc((r1 + r2) / 2, -180, 180, r1 - r2, lit ? '#c08a56' : '#96683f'); for (const r of [r1, r2]) { c.strokeStyle = '#2b1c12a0'; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); } for (let i = 0; i < 10; i++) { const a = i * 36 + o.spin, [p, q] = P(a, (r1 + r2) / 2); if (q > H + 10) continue; c.fillStyle = i ? '#4a3020' : TONE.gold; c.beginPath(); c.arc(p, q, 3.4, 0, TAU); c.fill(); }
-  c.fillStyle = 'rgba(20,26,35,.94)'; c.beginPath(); c.arc(x, y, R - 58, 0, TAU); c.fill(); c.strokeStyle = o.held === 'sail' ? TONE.gold : GROUND.line; c.lineWidth = 1.6; c.stroke();
-  // Where you are heading for, while the raft still comes round, and what you have sighted.
-  const w = on(o.want); if (Math.abs(w) > 1.5) { put(w, R + 6, () => { c.fillStyle = '#f6eddc'; c.beginPath(); c.moveTo(-6, -9); c.lineTo(6, -9); c.lineTo(0, 1); c.closePath(); c.fill(); }); } for (const k of o.marks || []) put(on(k.at), R + 24, () => { c.beginPath(); c.roundRect(-14, -14, 28, 28, 7); c.fillStyle = GROUND.panel; c.fill(); c.strokeStyle = GROUND.edge; c.lineWidth = 1.3; c.stroke(); u.icon(k.icon, 0, 0, 18, 'gold'); });
-  c.fillStyle = TONE.gold; c.strokeStyle = GROUND.solid; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 10, y - R - 14); c.lineTo(x + 10, y - R - 14); c.lineTo(x, y - R + 5); c.closePath(); c.stroke(); c.fill();
-  // The sail, seen from above, with your hand on it from side to side.
-  const sy = Math.min(H - 27, y - R + 58 + 33); o.raft?.(c, x, sy); c.strokeStyle = o.set > 0.85 ? '#ffffff40' : '#ffffffd0'; c.lineWidth = 2.4; for (const q of [-1, 1]) { const X = x + q * 46; c.beginPath(); c.moveTo(X, sy - 7); c.lineTo(X + q * 7, sy); c.lineTo(X, sy + 7); c.stroke(); }
-}
+export { wheel } from './helm.js';
 export const NEEDS = { HEALTH, FOOD, WATER }; export { lerp };
