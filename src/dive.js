@@ -18,7 +18,7 @@ const PULL = 0.29, BODY = 0.3, LINE = 1.1, HOLD = 0.32;
 export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0 } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], room: bag, stone: null, hits: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear ? (barbs ? 5 : 3) : 0, harpoon, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, aim: null, lineX: 0,
+    held: [], room: bag, hand: harpoon ? 'harpoon' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, wait: 0, eager: 0, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], strikes: spear || harpoon ? (barbs ? 5 : 3) : 0, harpoon, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, aim: null, lineX: 0,
   };
   // held: what is in the bag. stone: a rock tied to you, which takes you down fast. It is spent, but it lies where it falls.
   if (stone) d.stone = thing('rock', d.x, 1.4, { pin: 0, loose: true }); for (const h of carried) d.held.push(h);
@@ -97,8 +97,8 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, () => true) || null;
   }
   function strike(q) {
-    if (site.hunters.includes(q) && d.harpoon) { d.harpoon = false; site.hunters.splice(site.hunters.indexOf(q), 1); ['skin', 'skin', 'bone'].forEach((k, i) => site.things.push(thing(k, q.x + (i - 1) * 0.6, q.y, { pin: 0, loose: true, fresh: 0.3 }))); return say('killed'); }
-    d.strikes--; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
+    if (site.hunters.includes(q) && d.harpoon) { d.harpoon = false; d.strikes = 0; d.hand = null; site.hunters.splice(site.hunters.indexOf(q), 1); ['skin', 'skin', 'bone'].forEach((k, i) => site.things.push(thing(k, q.x + (i - 1) * 0.6, q.y, { pin: 0, loose: true, fresh: 0.3 }))); return say('killed'); }
+    if (!--d.strikes) d.hand = d.harpoon ? 'harpoon' : null; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
   function tap() {
     if (d.aim) return strike(d.aim);
     if (d.near?.kind === 'chest' && !bar) { d.site.locked = true; return say('locked'); }

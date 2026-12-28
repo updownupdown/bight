@@ -153,7 +153,7 @@ function stow(all) { for (const it of all) g.raft.stow(it); sound.play({ type: '
 // ---- buttons and words
 function press(id, m = {}) {
   if (id === 'play') { menu = false; if (!begun) { begun = true; const el = document.documentElement; if (!matchMedia('(display-mode: fullscreen)').matches && navigator.maxTouchPoints) el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } }
-  if (id === 'menu') menu = !menu; if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'rocks') { g.rock = !g.rock; hints.learn('rock'); sound.play({ type: 'select' }); save(); } if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') { hints.again(); menu = false; } if (id === 'dev') switchDev();
+  if (id === 'menu') menu = !menu; if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') { hints.again(); menu = false; } if (id === 'dev') switchDev();
   if (g.phase === 'dive') { const d = g.dive; if (id === 'act') d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', d.held[+id.slice(3)]); }
   if (id === 'hook') { const it = g.reach(); if (it && g.hookAt(it)) hints.learn('hook'); }
   if (id === 'shape') { const to = view.tall ? 'side' : 'up'; keep.shape = (to === 'side') === (innerWidth > innerHeight) ? null : to; store(); resize(); }
@@ -170,7 +170,7 @@ const gain = (kind, n = 1, icon = null) => { const q = gains.find(q => q.kind ==
 function hear() {
   for (const e of g.events.splice(0)) {
     if (e.type === 'anchored') chart.stop(); sound.play(e, g); const kind = e.it?.kind, T = e.type;
-    if (T === 'take') hints.learn('take'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'locked') hints.poke('locked'); if (T === 'hunted') hints.poke('hunted');
+    if (T === 'take') hints.learn('take'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save(); if (e.id) tell(e.id === 'rock' ? 'Diving rock' : techStep(e.id).name, 1.4); hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (T === 'hunted') hints.poke('hunted');
     if (T === 'home' && e.n) { openPanel(chest); unpack = 0.35; } if (T === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your finds lie on the sea bed.' : !e.lay ? 'You blacked out. Your finds are lost.' : 'You blacked out. Some of your finds lie on the sea bed.', 5, true); view.flash = 1; }
     if (T === 'hooked' || T === 'landed') gain(kind); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', 2); if (T === 'toss' && kind && !chest.open) gain(kind, -1); if (T === 'overboard') { gain(kind, -(e.it.n || 1)); hints.poke('overboard'); }
     if (T === 'nowood') tell('No timber to burn.', 1.8); if (T === 'no' && e.why === 'last') tell('You need one chest.', 1.8); if (T === 'squall') tell('Squall!', 2, true); if (T === 'near') tell(TRAITS[e.place.trait].says, 4, true);
@@ -202,8 +202,6 @@ function hud(dt) {
   if (deck) { if (ready.t-- <= 0) { ready.t = 20; ready.build = PIECES.filter(p => g.plan(p.id).ok).length; ready.tree = tree.count(); ready.chest = g.hour > 17.7 && ((g.fed < 2 && g.raft.food() > 0) || (!g.drunk && g.raft.count('water') > 0)) ? '!' : g.bag.length || 0; } buttons.push(...drawBar(kit, { which: ['chest', 'build', ...(SHOW_TREE ? ['tree'] : []), 'chart'], on: chest.open ? 'chest' : build.open ? 'build' : null, badges: { chest: ready.chest, build: ready.build, tree: ready.tree }, down: pressed?.[1] })); }
   const thumb = pressed?.[2] ? pressed[1] : null, o = { buttons: !keep.touch, thumb: !!input.stick, down: thumb, t: view.clock };
   if (g.phase === 'dive') buttons.push(...drawDive(kit, g, o)); if (g.phase === 'sail') buttons.push(...drawSail(kit, g, { ...o, lift: chart.open ? chart.strip() + (view.tall ? 0 : 4) : 0 }));
-  // A rock to dive with, if there is one and you want it.
-  if (deck && !beside && g.canDive() && g.raft.count('rock')) { const n = g.raft.count('rock'), w = 98, b = { id: 'rocks', x: view.tall ? W / 2 - w / 2 : W - kit.safe.right - w, y: view.tall ? H - foot - 58 : H - foot - 52, w, h: 46 }; buttons.push(b); kit.button({ ...b, kind: 'plain', down: pressed?.[1] === 'rocks' }); kit.find('rock', b.x + 28, b.y + 23, 28); kit.switch(b.x + 50, b.y + 23, g.rock); kit.badge(n, b.x + b.w - 4, b.y + 3); }
   kit.W = W; if (beside) { beside.draw(kit, dt, view.tall ? foot : 0); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
   words(dt);
 }

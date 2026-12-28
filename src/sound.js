@@ -9,6 +9,7 @@ const MASTER = 0.9, HUSH = 0.35, OFF = -90;
 const CEILING = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1, v = Math.abs(x); return Math.sign(x) * (v < 0.7 ? v : 0.7 + 0.25 * Math.tanh((v - 0.7) / 0.25)); });
 /** What an event sounds like: [sound, dB, options]. wait: seconds. wet: how much of the room under water. pitch: how far takes differ. */
 const EVENTS = {
+  gear: [['tap', -8], ['soft', -9, { wait: 0.05 }]],
   rock: [['stone', -5], ['leak', -14, { wait: 0.1 }]], drop: [['tap', -4], ['leak', -12, { wait: 0.1 }]], pry: [['pry', -5]], locked: [['rattle', -3]], opened: [['burstopen', 0]], full: [['no', -6]], glow: [['glow', -5, { wet: 0.6 }], ['leak', -16]], sting: [['sting', -3]], hunted: [['growl', 0, { wet: 0.7 }]], bitten: [['bite', 3], ['burst', -4, { wait: 0.1 }]], driven: [['flee', -1], ['growl', -6, { wait: 0.1, pitch: 1.2 }]], speared: [['spear', -1]], killed: [['kill', 2]],
   breathe: [['up', -6], ['gasp', -3, { wait: 0.12 }]], barrel: [['gasp', -6, { wet: 0.5 }], ['leak', -10, { wait: 0.7 }]], home: [['up', -3], ['gasp', -4, { wait: 0.15 }], ['slap', -8, { wait: 0.8 }]], blackout: [['burst', 2], ['dark', 2, { wait: 0.15 }]], lost: [['tap', -8]], gone: [['groan', -20, { wet: 0.9 }]],
   hook: [['throw', -9], ['plop', -8, { wait: 0.5 }]], hooked: [['slap', -7], ['wood', -6, { wait: 0.14 }]], cast: [['throw', -12], ['plop', -11, { wait: 0.42 }]], bite: [['tug', -1], ['plop', -5, { wait: 0.18 }]], landed: [['reel', -8], ['fishy', -4, { wait: 0.45 }]], slipped: [['plop', -6], ['tug', -14]], reeled: [['reel', -9]],
