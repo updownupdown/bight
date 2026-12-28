@@ -16,11 +16,11 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
 - **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
-- **The raft is the store.** All you keep sits on it, and it leans to where the weight is. It starts small and can grow to nearly three times its length.
+- **The raft carries it all.** It leans to where the weight is, and loaded too low it loses things to the sea. It starts small and can grow to nearly three times its length.
 
 Going hungry or thirsty costs breath the next day. It never kills you.
 
-On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, L is the line, C the chart, T the tree, Z sleeps.
+On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, L is the line, I the chest, B the build menu, C the chart, T the tree, Z sleeps.
 
 ## The tech tree
 
