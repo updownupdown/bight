@@ -2,7 +2,7 @@
 // Models lie along x with the head to the right, about a metre long. What warns you shows it on its body: plates that spread, a mouth that opens, eyes that burn.
 import { clamp } from '../util.js';
 import { hash, mix } from './mesh.js';
-import { eye, fin, loft } from './sealife.js';
+import { LIFE, eye, fin, loft } from './sealife.js';
 const BONE = [226, 220, 196], INKY = [34, 36, 52], MOSS = [92, 104, 88], RUST = [150, 92, 66], EMBER = [255, 140, 84], SLATE = [58, 66, 84], TAU = 6.2832;
 /** More rings between those given, so that a body bends smoothly. */
 const finer = (S, k) => { const out = []; for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < k; j++) out.push(S[i].map((v, q) => v + (S[i + 1][q] - v) * j / k)); out.push(S.at(-1)); return out; };
@@ -82,7 +82,9 @@ export function creatures({ site, d, t, dt, put, life, model, glow, lamps, seen 
   }
   for (const q of site.hunters) if (seen(q.x, q.y, 3)) {
     const f = way(q), w = q.held ? 0.7 : q.dash > 0 ? 1 : q.warn || 0, rear = w && !(q.dash > 0) ? -0.35 * w * f : 0, a = Math.atan2(q.vy, Math.abs(q.vx) + 0.35) * -f * (w && !(q.dash > 0) ? 0.2 : 1) + rear, hot = Math.max(clamp(q.mood / 0.7, 0, 1), w), S = 1.05 * (q.grown || 1), sp = q.dash > 0 ? 7 : 3 + 3.5 * q.mood; q.beat = (q.beat || 0) + dt * (sp + (q.held ? 8 : 0)); const form = [f, 1, 0.26 + 0.14 * hot + (q.held ? 0.2 : 0), q.beat], at = (x, z) => [q.x + (x * f * Math.cos(a) - z * Math.sin(a)) * S, q.y - (x * f * Math.sin(a) + z * Math.cos(a)) * S], shake = w > 0.6 && !(q.dash > 0) ? 0.025 * Math.sin(t * 55) : 0;
-    put(life('hunter'), q.x + shake, -0.05, q.y, S, form, a); const [jx, jy] = at(0.90, -0.06), open = (0.14 + 0.16 * hot + 0.55 * w + 0.05 * Math.sin(t * 2)) * -f; put(life('jaw'), jx + shake, -0.05, jy, S, [f, 1, 0, 0], a + open); const [ex, ey] = at(0.93, 0.15), mad = w > 0.15 || hot > 0.95; put(life(mad ? 'rage' : 'stare'), ex + shake, -0.05, ey, S * (1 + 0.35 * w), [f, 1, 0, 0], a); if (hot > 0.1) glow(ex, 0.4, -ey, 0.45 + 0.5 * w, mad ? [255, 90, 60] : [255, 220, 130], 0.4 * hot + 0.3 * w); if (w > 0.2) lamps.push([ex, 0.6, -ey, 2.4, [1, 0.32, 0.22], 0.7 * w]);
+    const body = !q.pale ? life : id => model('pale:' + id, m => { LIFE[id](m); const b = m.bytes(); for (let i = 0; i < b.length; i += 36) for (let k = 16; k < 19; k++) b[i + k] = b[i + k] * 0.30 + [206, 222, 226][k - 16] * 0.70; });
+    if (q.pale) { glow(q.x, 0.3, -q.y, 2.4, [150, 214, 232], 0.10 + 0.12 * (1 - hot)); lamps.push([q.x, 0.5, -q.y, 3, [0.5, 0.78, 0.9], 0.35 * (1 - 0.6 * hot)]); }
+    put(body('hunter'), q.x + shake, -0.05, q.y, S, form, a); const [jx, jy] = at(0.90, -0.06), open = (0.14 + 0.16 * hot + 0.55 * w + 0.05 * Math.sin(t * 2)) * -f; put(body('jaw'), jx + shake, -0.05, jy, S, [f, 1, 0, 0], a + open); const [ex, ey] = at(0.93, 0.15), mad = w > 0.15 || hot > 0.95; put(life(mad ? 'rage' : 'stare'), ex + shake, -0.05, ey, S * (1 + 0.35 * w), [f, 1, 0, 0], a); if (hot > 0.1) glow(ex, 0.4, -ey, 0.45 + 0.5 * w, mad ? [255, 90, 60] : [255, 220, 130], 0.4 * hot + 0.3 * w); if (w > 0.2) lamps.push([ex, 0.6, -ey, 2.4, [1, 0.32, 0.22], 0.7 * w]);
   }
   for (const q of site.jellies) if (seen(q.x, q.y)) { const p = Math.sin(q.beat * 1.6), k = q.dim ? 0.25 : 1; put(life('bell'), q.x, -0.1, q.y, q.dim ? 0.85 : 1.02, [1 + p * 0.11, 1 - p * 0.15, 0, 0], 0.10 * Math.sin(t * 0.5 + q.beat)); glow(q.x, 0.3, -q.y + 0.08, 0.8, [240, 120, 150], (0.13 + 0.25 * (q.sting > 0)) * k); lamps.push([q.x, 0.2, -q.y, 1.9, [0.84, 0.36, 0.50], (0.40 + 0.5 * (q.sting > 0)) * k]); }
 }

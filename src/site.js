@@ -30,7 +30,7 @@ function house(cx, cy, flip) {
  *  The raft is anchored over a shelf that steps down on one side. On the other side the bed
  *  rises to a beach, or falls away, or drops into a trench with another shelf beyond it.
  *  Whatever sinks lies somewhere. Whether you have the breath to fetch it is another matter. */
-export function makeSite(seed, n = 0, kind = null, trait = null) {
+export function makeSite(seed, n = 0, kind = null, trait = null, rare = null) {
   const T = TRAITS[trait] || {}, r = seeded(seed * 7919 + n * 104729 + 13), deep = kind === 'shoal' || kind === 'island' ? Math.min(11 + n * 1.5, 24) : Math.min(15 + n * 4, 42) * (T.deep || 1), side = r.chance(0.5) || !n ? 1 : -1, edge = 2;
   const waves = [0, 1, 2].map(i => [r.range(0.25, 0.4) * (i + 1), r.range(0, 6.28), 0.5 / (i + 1)]), rough = x => waves.reduce((s, [f, p, a]) => s + a * Math.sin(x * f + p), 0);
   const gap = r.range(6, 8), shelf = deep * 0.8, far = deep * 0.9, low = deep * 1.28, shore = kind === 'island', mound = kind === 'shoal', floor = shelf + 9 + Math.min(deep * 0.2, 5);
@@ -92,7 +92,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < low + 4 && ground(x) > 1) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
   const fry = [0, 1].map(i => ({ x: r.range(-18, 18), y: deep * (0.3 + 0.25 * i), way: r.chance(0.5) ? 1 : -1, all: Array.from({ length: 16 }, () => [r.range(-1.8, 1.8), r.range(-0.8, 0.8), 0, 0]) }));
   const flow = n >= 1 ? { top: deep * 0.35, bottom: deep * 0.6, speed: r.pick([-1, 1]) * (0.5 + Math.min(n, 5) * 0.09) } : null;
-  return populate({ seed, n, kind, trait, deep, side, gone: Math.max(...bed) + edge, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow });
+  return populate({ seed, n, kind, trait, rare, deep, side, gone: Math.max(...bed) + edge, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow });
 }
 
 /** The first solid thing below a point. */

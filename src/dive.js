@@ -49,7 +49,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     it.loose = true; it.pin = 0; it.n = 1; d.held.push(it); d.work = null; say('take', { it });
   }
   /** All that a creature gives, into the bag, and beside you what finds no room there. */
-  d.bring = q => { const l = [site.fish, site.hunters].find(l => l.includes(q)); if (l) l.splice(l.indexOf(q), 1); const all = sortOf(q).gives; all.forEach((k, i) => { const it = thing(k, d.x + (i % 3 - 1) * 0.4, d.y + 0.3, { pin: 0, loose: true, n: 1 }); if (hasRoom(d.held, k, d.room)) d.held.push(it); else { it.fresh = 0.3; site.things.push(it); } }); say('speared', { it: { kind: 'fish' }, n: all.length, sort: q.sort }); };
+  d.bring = q => { const l = [site.fish, site.hunters].find(l => l.includes(q)); if (l) l.splice(l.indexOf(q), 1); const all = q.gives || sortOf(q).gives; all.forEach((k, i) => { const it = thing(k, d.x + (i % 3 - 1) * 0.4, d.y + 0.3, { pin: 0, loose: true, n: 1 }); if (hasRoom(d.held, k, d.room)) d.held.push(it); else { it.fresh = 0.3; site.things.push(it); } }); say('speared', { it: { kind: 'fish' }, n: all.length, sort: q.sort }); };
   function letGo(why = 'drop', it = d.held.at(-1)) {
     if (!d.held.includes(it) || THINGS[it.kind].gear) return; d.held.splice(d.held.indexOf(it), 1); it.x = d.x - d.face * 0.3; it.y = d.y + 0.2; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
     site.things.push(it); say(why, { it });

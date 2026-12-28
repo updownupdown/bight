@@ -27,19 +27,22 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------------------------------------------------------------- who lives where
 /** One creature from its line in the list. */
-const born = (l, i) => thing('fish', l.x, l.y, { slot: i, sort: l.sort, home: l.x, hx: l.x, hy: l.y, dir: l.dir, big: SORTS[l.sort].size > 1, shoal: l.shoal ?? null, ox: l.ox || 0, oy: l.oy || 0, scare: 0, warn: 0, hidden: l.sort === 'lurker' ? 0.6 : 0, state: 'roam', wait: 0, beat0: l.beat });
+const born = (l, i) => thing('fish', l.x, l.y, { slot: i, sort: l.sort, home: l.x, hx: l.x, hy: l.y, dir: l.dir, big: SORTS[l.sort].size > 1, shoal: l.shoal ?? null, ox: l.ox || 0, oy: l.oy || 0, ...(l.grown ? { grown: l.grown, gives: l.gives } : {}), scare: 0, warn: 0, hidden: l.sort === 'lurker' ? 0.6 : 0, state: 'roam', wait: 0, beat0: l.beat });
+/** rare: 'run' (a huge shoal), 'oldglider' (twice the size, and it tows you) or 'pale' (a large hunter that makes no sound). */
 /** Fills a place. It has numbers of its own, so nothing else about the place depends on it. */
 export function populate(site) {
   const r = seeded(site.seed * 31 + site.n * 977 + 5), list = site.roster = [], n = site.n, bed = x => Math.min(site.ground(x), site.deep * 1.3), side = site.side, add = (sort, x, y, more = {}) => list.push({ sort, x, y: clamp(y, 2, site.ground(x) - 0.6), dir: r.chance(0.5) ? 1 : -1, beat: r.range(0, 6), ...more });
   const clear = x => (Math.abs(x) < 4 ? x + 7 * (x < 0 ? -1 : 1) : x), some = (a, b) => clear(r.range(a, b)); site.shoals = [];
   const shoal = (x, y, many) => { site.shoals.push({ x, y, vx: 0, vy: 0, home: x, hy: y, turn: r.range(0, 6), fear: 0 }); for (let i = 0; i < many; i++) add('needle', x + r.range(-1, 1), y + r.range(-0.6, 0.6), { shoal: site.shoals.length - 1, ox: (i - (many - 1) / 2) * 0.62 + r.range(-0.2, 0.2), oy: ((i * 2) % 3 - 1) * 0.5 + r.range(-0.15, 0.15) }); };
-  { const x = some(-13, 13); shoal(x, 0.55 * bed(x), 5 + (n > 1 ? 1 : 0)); }
+  { const x = some(-13, 13); shoal(x, 0.55 * bed(x), site.rare === 'run' ? 15 : 5 + (n > 1 ? 1 : 0)); }
   for (let i = 0; i < 3; i++) { const w = site.weed.length ? r.pick(site.weed) : { x: some(-20, 20) }, x = clamp(w.x + r.range(-1.5, 1.5), -28, 28); add('lantern', x, site.ground(x) - r.range(1, 2.6)); }
   for (let i = 0; i < 1 + (n > 1 ? 1 : 0); i++) { const x = some(-18, 18); add('veil', x, r.range(0.4, 0.75) * bed(x)); }
   const wreck = site.built[0], shelf = site.ledges[2];
   if (n >= 1) { const x = wreck ? wreck.x - (wreck.kind === 'ship' ? 4.6 : 2.6) * Math.sign(wreck.x || 1) : shelf.x + shelf.w / 2, y = wreck ? wreck.y - (wreck.kind === 'ship' ? 5.9 : 7.4) : shelf.y - 1.4; add('warden', x, y); }
   if (n >= 1) for (const l of [site.ledges[0], ...(n > 3 ? [site.ledges[3]] : [])]) { const x = l.x + l.w / 2, dir = site.ground(x + 1.2) > site.ground(x - 1.2) ? 1 : -1; add('lurker', x - dir * 0.3, settle(x, l.y - 1, site.ground, site.slabs) - 0.5, { dir }); }
-  if (n >= 2 || site.deep > 22) { const x = 16 * side; add('glider', x, 0.62 * bed(x)); }
+  if (n >= 2 || site.deep > 22 || site.rare === 'oldglider') { const x = 16 * side; add('glider', x, 0.62 * bed(x), site.rare === 'oldglider' ? { grown: 1.9, gives: [...SORTS.glider.gives, ...SORTS.glider.gives] } : {}); }
+  // What a rare place is known for. The pale one makes no sound.
+  if (site.rare === 'pale') { const x = 12 * side, y = Math.min(site.ground(x) - 2.5, site.deep * 1.1), h = site.hunters[0] || { vx: 0, vy: 0, turn: r.range(0, 6), mood: 0, full: 0 }; Object.assign(h, site.hunters.length ? {} : { x, y, homeX: x, homeY: y }, { grown: 1.45, pale: true, gives: ['skin', 'skin', 'skin', 'bone', 'bone'] }); if (!site.hunters.length) site.hunters.push(h); }
   site.fish = list.map(born); return site;
 }
 /** What is left of a place, to save it, and to have it again. An older voyage only knew how many of five. */
@@ -135,13 +138,13 @@ export function hunt(h, W) {
     if (on === d ? q < 0.88 : on && far(h, on) < 0.8) { h.dash = 0; h.warn = 0; h.mood = 0; if (on === d) { h.full = 9; W.hurt(6, 'Bitten'); d.vx += (d.x - h.x) / q * 5; d.vy += (d.y - h.y) / q * 5; W.say('bitten'); } else { h.full = 16; h.ate = true; const i = site.fish.indexOf(on); if (i >= 0) site.fish.splice(i, 1); on.eaten = true; W.say('eaten', { it: on }); } }
     else if (h.dash <= 0) { h.warn = 0; h.rest = 1.7; h.missed = (h.missed || 0) + 1; if (h.missed > 2) { h.full = 8; h.missed = 0; h.mood = 0; } W.say('gone'); } return;
   }
-  const was = h.mood, bait = !h.full && site.fish.find(f => f.held && far(f, h) < 13 && f.y > 3); h.mood = clamp(h.mood + (lit && !h.full ? 0.32 : bait ? 0.5 : -0.3) * dt, 0, 1.2); if (was < 0.7 && h.mood >= 0.7) W.say('hunted'); if (!h.mood) h.missed = 0;
+  const was = h.mood, bait = !h.full && site.fish.find(f => f.held && far(f, h) < 13 && f.y > 3); h.mood = clamp(h.mood + (lit && !h.full ? 0.32 : bait ? 0.5 : -0.3) * dt, 0, 1.2); if (was < 0.7 && h.mood >= 0.7 && !h.pale) W.say('hunted'); if (!h.mood) h.missed = 0;
   // What it is after: what struggles, then you, then some fish it happens on, once in a dive.
   let prey = null; if (!h.full) { if (bait && h.mood > 0.3) prey = bait; else if (h.mood >= 0.7) prey = d; else if (!h.ate && h.turn > 9) prey = site.fish.find(f => !f.big && !(f.hidden > 0.5) && far(f, h) < 6.5 && open(site, h, f)) || null; } if (prey !== h.prey) { h.prey = prey; h.warn = 0; h.mark = null; }
   if (h.full) { h.warn = 0; move(h.homeX, h.homeY, 2.6); } else if (h.rest) move(h.x + h.vx, h.y + 0.4, 0.5, 2.5);
   else if (prey) {
     const l = far(h, prey); if (h.warn > 0 || (l < 3.9 && open(site, h, prey))) {
-      if (!h.warn && prey === d) W.say('rear'); h.warn = Math.min(1, h.warn + dt / (prey === d ? REAR : 0.45)); move(h.x + (h.x - prey.x) * 0.3, h.y + (h.y - prey.y) * 0.3 - 0.15, 0.5, 5); h.look = prey.x > h.x ? 1 : -1;
+      if (!h.warn && prey === d && !h.pale) W.say('rear'); h.warn = Math.min(1, h.warn + dt / (prey === d ? REAR : 0.45)); move(h.x + (h.x - prey.x) * 0.3, h.y + (h.y - prey.y) * 0.3 - 0.15, 0.5, 5); h.look = prey.x > h.x ? 1 : -1;
       if (h.warn >= 1) h.mark ||= { x: prey.x + (prey === d ? 0 : (prey.vx || 0) * l / DASH), y: prey.y, t: HOLD };
       if (h.mark && (h.mark.t -= dt) <= 0) { const tx = h.mark.x - h.x, ty = h.mark.y - h.y, a = Math.hypot(tx, ty) || 1; h.vx = tx / a * DASH; h.vy = ty / a * DASH; h.dash = 0.78; h.look = 0; h.mark = null; if (prey === d || q < 9) W.say('lunge'); if (l > 6) { h.dash = 0; h.warn = 0; } }
     } else { h.look = 0; move(prey.x, prey.y, prey === d ? 1.95 : 2.6); }

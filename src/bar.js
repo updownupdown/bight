@@ -16,7 +16,7 @@ export function drawBar(u, { which = Object.keys(TABS), on = null, badges = {}, 
   return out;
 }
 /** Where the slices stand: round the button in the middle of the bar, as large as the screen allows. */
-export const fanAt = b => u => { const x = b.x + b.w / 2, y = b.y + 2; return { x, y, r: 50, R: Math.min(186, u.W / 2 - 14, x - u.safe.left - 2, y - u.safe.top - (u.tall ? 40 : 34)) }; };
+export const fanAt = b => u => { const x = b.x + b.w / 2, y = b.y + 2; return { x, y, r: 50, R: Math.min(186, u.W / 2 - 14, x - u.safe.left - 2, y - (u.top ?? u.safe.top + 82) - 34) }; };
 const EMPTY = { hand: 'spear', face: 'goggles', feet: 'fins', belt: 'rock' };
 /** Hand, face, feet and belt: always the same four, just above the bar. A tap shows it in the inventory. */
 export function drawGear(u, g, { down = null, on = null, full = u.W } = {}) {

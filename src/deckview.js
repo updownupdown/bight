@@ -16,7 +16,7 @@ export function makeDeckView(makeIso) {
   const v = { cam: makeCamera(), W: 412, H: 915, tall: true, clock: 0, pinch: 1, iso: undefined, frame: null }; const eye = { s: 0 };
   /** The box of floor to show, and the parts of the screen that are taken. The camera does the rest by itself. */
   v.want = (g, ui) => {
-    const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', free = { l: 0, t: v.tall ? 90 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
+    const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', free = { l: ui.beside || 0, t: v.tall ? 90 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
     if (sail) { const m = v.tall ? 2.2 : 2.4; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
     if (ui.building) return { box: [a - 1.2, b - 1.2, c + 1.2, d + 1.2], near: 70, far: 12, tall: 0.2, room: [0, ui.panel?.top || free.t, free.r, free.b], top: 1, quick: 6 };
     const near = ui.panel ? 2.1 : 3.1, m = 0.7, x0 = clamp(p.x - near, a - m, Math.max(a - m, c + m - near * 2)), y0 = clamp(p.y - near, b - m, Math.max(b - m, d + m - near * 2)); return { box: [x0, y0, Math.min(c + m, x0 + near * 2), Math.min(d + m, y0 + near * 2)], near: 74, far: 14, tall: ui.panel ? 1.2 : 2.4, room };
