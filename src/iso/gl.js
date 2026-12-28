@@ -60,8 +60,9 @@ void main(){vec2 p=vW,q=p+uRun.xy;float N=uDay.y,R=uDay.z;vec2 wd=uRun.zw;float 
  // Crests: short crescents that rise, run a little with the wind and sink again. Sharp in front, soft behind, thin at the ends.
  float al=dot(q,u)+bend.x*1.1,ac=dot(q,vec2(-u.y,u.x))+bend.y*.8,px=1./uCam.w,where=sm(.40,.66,big+.25*(mid-.5)+.14*(f-.8));
  float sw=sin(al*.95+mid*5.-uT*.55);c*=1.+(.035+.03*f)*sw;
- float l1=crest(vec2(ac,al),vec2(4.6,2.7),.34*(.5+f),.095,px,.40-.16*f,3.),l2=crest(vec2(ac+1.7,al+.9),vec2(2.3,1.45),.26*(.5+f),.048,px,.52-.12*f,11.);
- vec3 bright=mix(cLow,cLight,.55)*mix(1.,.55,N)*uDay.x;c+=(bright-c*.6)*(l1*(.12+.22*where)+l2*(.06+.12*where))*(1.-.5*R);c+=cSun*l1*where*.10*uDay.x;
+ float l1=crest(vec2(ac,al),vec2(4.6,2.7),.34*(.5+f),.095,px,.66-.16*f,3.),l2=crest(vec2(ac+1.7,al+.9),vec2(2.3,1.45),.26*(.5+f),.048,px,.78-.12*f,11.);
+ l2*=1.-.75*sm(.020,.055,px);l1*=1.-.35*sm(.03,.07,px);
+ vec3 bright=mix(cLow,cLight,.55)*mix(1.,.55,N)*uDay.x;c+=(bright-c*.6)*(l1*(.10+.18*where)+l2*(.05+.09*where))*(1.-.5*R);c+=cSun*l1*where*.10*uDay.x;
  // Foam where the sea meets the wood: a thin line that breathes, and a paler one behind it.
  float br=.035*sin(uT*1.1+q.x*1.7+q.y*1.3),n3=texture2D(uNz,q*.16+uT*.01).x;float w=max(.022,1./uCam.w);float e1=(1.-sm(w,w*2.2,abs(d-.10-br-.10*(n3-.5))))*sm(.30,.44,n3+.16*f),e2=(1.-sm(w,w*2.,abs(d-.42-br*2.-.35*(n3-.5))))*sm(.44,.60,n3+.1*f);if(d<2.9)c=mix(c,bright*1.12,max(e1*.92,e2*.42));
  if(ld<3.){float in1=.34+.26*sin(uT*.55+big*9.),in2=in1+.75+.2*sin(uT*.4+mid*6.);float z1=(1.-sm(w*.8,w*3.2,abs(ld-in1)))*sm(.25,.5,n3+.2),z2=(1.-sm(w*.6,w*2.4,abs(ld-in2)))*sm(.42,.6,n3+.1);c=mix(c,bright*1.12,max(max(z1*.85,z2*.40),(1.-sm(.0,in1,ld))*.16));}

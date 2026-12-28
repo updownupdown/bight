@@ -22,11 +22,9 @@ export function makeAshore(v, T, land) {
     };
     const peak = wide * 0.62, bump = x => 7.5 * Math.exp(-(((x - peak) / 15) ** 2));
     const mid = row(0.66, 0.9, 3, x => soft(x, 7) * 0.78), far = row(0.40, 2.5, 8, x => soft(x, 16) * 0.72 + bump(x));
-    // The houses you see from the raft, small and far, and one chimney still standing.
-    for (const x of [13, 17, 33]) far.stands.push(['cot', x, 2.1, x % 2 ? 1 : -1]); far.stands.push(['stack', peak + 3, 2.1, 1]); mid.stands.push(['cot', 24.5, 1.7, 1]); 
-    // The heart of the island, as the raft sees it: bare rock, the village under it, and the broken tower.
+    // The heart of the island, as the raft sees it: bare rock over woods.
     const heart = wide * 0.5, core = row(0.17, 0, 5, x => 25 * Math.exp(-(((x - heart) / 17) ** 2)) + 10 * Math.exp(-(((x - heart + 24) / 15) ** 2)) + 9 * Math.exp(-(((x - heart - 27) / 16) ** 2)) + 1.6 * Math.abs(Math.sin(x * 0.31)) + 0.8 * Math.abs(Math.sin(x * 0.83)));
-    core.stands = core.stands.filter((q, i) => q[1] > 6 && i % 2).map(([k, x, z, f]) => [k === 'shrub' ? 'tree' : k, x, z * (k === 'fir' ? 2.1 : 1.6), f]); for (const [x, z] of [[-25, 6.4], [-17, 5.6], [-10.5, 6.6], [-4, 5.8], [15, 6.2], [24, 5.6], [33, 6.4]]) core.stands.push(['cot', heart + x, z, x % 2 ? 1 : -1]); core.stands = core.stands.filter(([k, x]) => k === 'cot' || !core.stands.some(q => q[0] === 'cot' && Math.abs(q[1] - x) < 3.4)); core.stands.push(['stack', heart + 7, 7.4, 1], ['stack', heart + 9.4, 5.2, -1]); hills = [core, far, mid];
+    core.stands = core.stands.filter((q, i) => q[1] > 6 && i % 2).map(([k, x, z, f]) => [k === 'shrub' ? 'tree' : k, x, z * (k === 'fir' ? 2.1 : 1.6), f]); hills = [core, far, mid];
   }
   function behind(eye) {
     const cx = v.cam.x, W0 = E.white, dim = [[122, 128, 126], [104, 126, 100], [92, 112, 88]], hz = [0.62, 0.56, 0.32];
