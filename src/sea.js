@@ -3,7 +3,8 @@
 import { clamp, lerp, ramp, seeded } from './util.js';
 import { GUESTS, TRAITS, guestFor, rareFor, traitFor } from './places.js';
 
-export const CELL = 7, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
+export const CELL = 7, WIDE = 17, NEAR = 1.1, HOURS = 1 / 10;   // miles between places to dive, and between islands; how near counts as there; hours that pass in a second under sail
+export const LAYOUT = 2;   // how the sea is laid out: raise it when places move
 export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
 export const bearing = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul(h ^ (k + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f49) >>> 0;
@@ -24,16 +25,30 @@ export function makeSea(seed, known = {}) {
   // And one rare place not too far, so that you soon meet a sign you can't read yet.
   const [rx, ry] = at(first + r0.pick([-1, 1]) * r0.range(25, 50), r0.range(15, 18)), odd = rareFor(1, r0.next()); if (known.rare || !Object.values(known).some(q => Math.hypot(q.x - rx, q.y - ry) < 5)) start.push(make('rare', TRAITS[odd].kind, rx, ry, odd));
   const rare = (k, x, y, q) => { const t = rareFor(Math.min(8, Math.floor(Math.hypot(x, y) / RING)), q); return make(k, TRAITS[t].kind, x, y, t); };
+  // Islands lie on a wide grid of their own, a crossing apart. Between them, closer together, lies all there is to dive to.
+  // A voyage from before that keeps every place it had found, and nothing new comes up beside one (o: found before).
+  const old = Object.values(known).filter(q => q.o), clear = (all, x, y, far) => all.every(q => Math.hypot(q.x - x, q.y - y) >= far), keep = (k, was) => Object.assign(make(k, was.kind, was.x, was.y, was.trait), { guest: was.guest || null });
+  const island = (i, j) => {
+    const k = `I${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j, 41)), x = (i + r.range(-0.22, 0.22)) * WIDE, y = (j + r.range(-0.22, 0.22)) * WIDE, was = known[k];
+    const p = was ? keep(k, was) : r.chance(0.95) && Math.hypot(x, y) > 10 && clear(start, x, y, 5) && Math.hypot(start[1].x - x, start[1].y - y) > 11 && clear(old, x, y, 4) && clear(old.filter(q => q.kind === 'island'), x, y, 11) ? make(k, 'island', x, y) : null; cells.set(k, p); return p;
+  };
+  // Half way between two neighbours there is always something to dive to, a little off the straight line.
+  const between = (i, j, d) => {
+    const k = `M${i},${j},${d}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j, 43 + d)), was = known[k], a = island(i, j), b = island(i + (d ? 0 : 1), j + (d ? 1 : 0)); let p = null;
+    if (was) p = keep(k, was); else if (a && b) { const t = r.range(0.4, 0.6), off = r.pick([-1, 1]) * r.range(0.4, 1.8), L = Math.hypot(b.x - a.x, b.y - a.y), x = a.x + (b.x - a.x) * t + (b.y - a.y) / L * off, y = a.y + (b.y - a.y) * t - (b.x - a.x) / L * off, q = r.next(); if (clear(start, x, y, 5) && clear(old, x, y, 3)) p = home(make(k, q < 0.4 ? 'shoal' : q < 0.7 ? 'wreck' : 'town', x, y)); }
+    cells.set(k, p); return p;
+  }, middle = (i, j) => [between(i, j, 0), between(i, j, 1)];
   const cell = (i, j) => {
-    const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next(), was = known[k];
-    const p = was ? Object.assign(make(k, was.kind, was.x, was.y, was.trait), { guest: was.guest || null }) : r.chance(0.94) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? (q > 0.9 ? rare(k, x, y, r.next()) : home(make(k, q < 0.32 ? 'island' : q < 0.64 ? 'shoal' : q < 0.78 ? 'wreck' : 'town', x, y))) : null; cells.set(k, p); return p;
+    const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next(), was = known[k]; let p = null;
+    if (was) p = keep(k, was); else if (r.chance(0.94) && clear(start, x, y, 6) && Math.hypot(x, y) > 7) { const a = Math.round(x / WIDE), b = Math.round(y / WIDE), land = [-1, 0, 1].flatMap(m => [-1, 0, 1].map(n => island(a + m, b + n))).filter(Boolean); if (clear(land, x, y, 3.6) && clear([-1, 0, 1].flatMap(m => [-1, 0, 1].flatMap(n => middle(a + m, b + n))).filter(Boolean), x, y, 3.2)) p = q > 0.88 ? rare(k, x, y, r.next()) : home(make(k, q < 0.42 ? 'shoal' : q < 0.64 ? 'wreck' : 'town', x, y)); }
+    cells.set(k, p); return p;
   };
   return {
     seed, blows,
     /** Every place within so many miles, nearest first. */
     near(x, y, far) {
-      const out = start.filter(p => Math.hypot(p.x - x, p.y - y) < far), n = Math.ceil(far / CELL) + 1, ci = Math.round(x / CELL), cj = Math.round(y / CELL);
-      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const p = cell(i, j); if (p && Math.hypot(p.x - x, p.y - y) < far) out.push(p); }
+      const out = start.filter(p => Math.hypot(p.x - x, p.y - y) < far);
+      for (const [size, find] of [[CELL, cell], [WIDE, island], [WIDE, middle]]) { const n = Math.ceil(far / size + (find === middle ? 1.2 : 0.36)), ci = Math.round(x / size), cj = Math.round(y / size); for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const p of [find(i, j)].flat()) if (p && Math.hypot(p.x - x, p.y - y) < far) out.push(p); }
       return out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     },
     /** The day's weather. The wind keeps to one side of the sky, and is never quite the same twice. */
@@ -66,10 +81,10 @@ export const squallAt = (day, x, y, hour, clock) => Math.max(0, ...cloudsAt(day,
  *  By night: glow over shallow water. Among them drift clouds that mean nothing. */
 export function signsAt(sea, x, y, hour, day, sight = 1, clock = 0) {
   const see = sight * (day.rain ? 0.55 : 1), light = hour > 5.4 && hour < 18.8, out = [], wind = windAt(day, hour);
-  for (const p of sea.near(x, y, 13 * see)) {
+  for (const p of sea.near(x, y, 14 * see)) {
     const far = Math.hypot(p.x - x, p.y - y), b = bearing(p.x - x, p.y - y), add = (kind, reach, more) => { if (far < reach * see && far > 0.5) out.push({ id: `${kind} ${p.key}`, kind, bearing: b, near: 1 - far / (reach * see), far, place: p, true: true, ...more }); }, own = TRAITS[p.trait]?.sign, guest = GUESTS[p.guest]?.sign;
     if (light) {
-      if (p.kind === 'island') { add('land', 3.6); if (!day.rain) add('cloud', 11.5); if (hour < 9.5) add('birds', 8, { way: 'from' }); if (hour > 15.5) add('birds', 8, { way: 'to' }); }
+      if (p.kind === 'island') { add('land', 3.6); if (!day.rain) add('cloud', 14); if (hour < 9.5) add('birds', 8, { way: 'from' }); if (hour > 15.5) add('birds', 8, { way: 'to' }); }
       add('pale', 5);
     } else if (own !== 'shimmer' && guest !== 'cold' && p.kind !== 'island') add('glow', 9); else if (p.kind === 'island') add('surf', 5);
     // The rare ones each have a sign that nothing else has.

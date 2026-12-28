@@ -32,7 +32,7 @@ export const GUESTS = {
 };
 /** Who lives there: mostly nobody. q: a number from 0 to 1. */
 export function guestFor(kind, trait, out, q) {
-  const all = Object.keys(GUESTS).filter(id => GUESTS[id].at.includes(kind) && GUESTS[id].from <= out), odds = 0.13; return TRAITS[trait].rare || !all.length || q >= odds ? null : all[Math.floor(q / odds * all.length)];
+  const all = Object.keys(GUESTS).filter(id => GUESTS[id].at.includes(kind) && GUESTS[id].from <= out), odds = 0.105; return TRAITS[trait].rare || !all.length || q >= odds ? null : all[Math.floor(q / odds * all.length)];
 }
 /** Every sign of something rare: what it stands for. */
 export const RARE = Object.fromEntries([...Object.values(TRAITS).filter(t => t.rare), ...Object.values(GUESTS)].map(t => [t.sign, t.name]));

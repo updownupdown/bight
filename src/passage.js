@@ -9,7 +9,7 @@ import { clamp, ramp } from './util.js';
 import { thing } from './site.js';
 import { HOURS, NEAR, REACH, SHORE, adrift, sail as sailOn } from './sea.js';
 
-const DRIFT = [8, 14];   // how long between things adrift: at a fair speed, about as many seconds
+const DRIFT = [11, 18];   // how long between things adrift: at a fair speed, about as many seconds
 const IN = 1.5, MARK = 4, DOZE = 0.75;   // miles a second while coming in; miles between the marks of your track; how well the raft goes with nobody at the helm
 const STOP = kind => (kind === 'island' ? SHORE + 0.04 : NEAR * 0.7);   // how close the raft lies in the end
 export const hookReach = raft => raft.width / 2 + 4.4;   // metres from the middle of the raft

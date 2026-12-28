@@ -5,7 +5,7 @@ import { makeRun } from '../src/run.js';
 const run = (seed = 5) => makeRun(seed, null, { iso: true, land: true }).begin();
 test('sailing goes on past dusk, through the night and into the next day, without a jump', () => {
   const g = run(); g.look = g.wind().to; assert.ok(g.startSail()); let last = null, day = g.day, most = 0; const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-  for (let i = 0; i < 60 * 200; i++) { g.sail.trim = g.sail.pull?.best || 0; g.step(1 / 60, { want: g.wind().to }); assert.equal(g.phase, 'sail'); const w = g.windOver(0, 0), now = { to: w.to, night: g.night, sun: g.sun, rain: g.rain, h: g.hour % 24 }; if (last) { most = Math.max(most, turn(now.to, last.to)); for (const k of ['night', 'sun', 'rain']) assert.ok(Math.abs(now[k] - last[k]) < 0.02, `${k} jumps at ${g.hour}`); } last = now; }
+  for (let i = 0; i < 60 * 260; i++) { g.sail.trim = g.sail.pull?.best || 0; g.step(1 / 60, { want: g.wind().to }); assert.equal(g.phase, 'sail'); const w = g.windOver(0, 0), now = { to: w.to, night: g.night, sun: g.sun, rain: g.rain, h: g.hour % 24 }; if (last) { most = Math.max(most, turn(now.to, last.to)); for (const k of ['night', 'sun', 'rain']) assert.ok(Math.abs(now[k] - last[k]) < 0.02, `${k} jumps at ${g.hour}`); } last = now; }
   assert.equal(g.day, day + 1); assert.ok(most < 2, `the wind turns ${most} degrees at once`); assert.ok(g.events.some(e => e.type === 'newday') && !g.events.some(e => e.type === 'dawn'));
 });
 test('hunger and thirst go by the hour, and food and water fill them again', () => {

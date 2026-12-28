@@ -18,7 +18,7 @@ import { TRAITS, GUESTS, RARE } from './places.js';
 import { DAWN, DUSK, RESTING, hang } from './clock.js';
 import { hangStations } from './stations.js';
 import { hangPassage, hookReach } from './passage.js';
-import { makeSea, squallAt, signsAt, windOver, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
+import { LAYOUT as SEA, makeSea, squallAt, signsAt, windOver, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
 
 export { DAWN, DUSK }; export const DIVING = 0.04, FISHING = 1 / 20;      // hours that pass in a second
 export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5, HURTS = { sting: 0.1, rammed: 0.1, bitten: 0.25 };
@@ -36,6 +36,8 @@ const ERRANDS = ['water', 'timber', 'rock', 'sand', 'clay', 'float'], LAND = 2;
 
 /** iso: the raft as a floor you walk on. A voyage that has one keeps it, and an older one is given one to match. */
 export function makeRun(seed = 1, saved = null, { iso = false, land = false } = {}) {
+  // A sea laid out anew: what you had found stays, and old sightings of what you hadn't are taken off the map.
+  if (saved && (saved.sea || 1) < SEA) { for (const q of Object.values(saved.seen || {})) q.o = 1; saved.notes = []; }
   const g = {
     seed, phase: 'deck', day: 1, hour: DAWN, sea: makeSea(seed, saved?.seen), x: 0, y: 0, look: 0, clock: 0, sky: null,
     raft: iso && !saved ? settle(makeDeck()) : makeRaft(5.8), bag: [], gear: { hand: null, face: null, feet: null, belt: null }, dive: null, walk: null, isle: null, sail: null, place: null, site: null, sites: new Map(), isles: new Map(), jar: 1, dives: 0,
@@ -265,7 +267,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
 
   // ---- keeping it
   g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: s.land ? `land${LAID}` : LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
-    v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.sail?.trim ?? g.trim, way: g.wayward(), jar: g.jar, ...g.clockSave(), known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
+    v: 2, sea: SEA, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.sail?.trim ?? g.trim, way: g.wayward(), jar: g.jar, ...g.clockSave(), known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
     width: g.raft.width, ...(g.raft.iso && { coats: 1 }), deck: g.raft.deck.map(a => { const more = { ...(a.jugs && { jugs: +a.jugs.toFixed(3) }), ...(a.big && { big: true }), ...(a.more && { more: a.more }) }, any = Object.keys(more).length; return [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : any ? [null, null] : []), ...(any ? [more] : [])]; }), ...(g.raft.iso ? { floor: g.raft.squares().map(([i, j]) => { const f = g.raft.coats(i, j); return f ? [i, j, f] : [i, j]; }), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => (h.s == null ? h.kind : [h.kind, h.s])), gear: { ...g.gear }, geared: 1,
     sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), left(s), s.hunters.length]),
   }; };
