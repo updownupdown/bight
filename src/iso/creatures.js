@@ -52,11 +52,12 @@ export const MORE = {
 const spearModel = (m, arm) => {
   const H = arm === 'harpoon', wood = [150, 108, 86]; m.limb([-0.95, 0, 0], [0.52, 0, 0], 0.020, 0.026, wood, { n: 6 }); m.limb([-0.98, 0, 0], [-0.90, 0, 0], 0.034, 0.030, [226, 198, 160], { n: 6 }); for (const x of [0.40, 0.46, 0.52]) m.limb([x - 0.02, 0, 0], [x + 0.02, 0, 0], 0.036, 0.036, [226, 198, 160], { n: 6 });
   if (H) { const B = [226, 168, 96]; m.limb([0.52, 0, 0], [0.80, 0, 0], 0.026, 0.020, B, { n: 6 }); for (const q of [-1, 1]) { m.poly([[1.02, 0, 0], [0.76, 0.02, q * 0.10], [0.80, 0.02, 0]], B, { n: [0.1, 0.9, 0.35 * q] }); m.poly([[0.78, 0.02, q * 0.02], [0.64, 0.02, q * 0.13], [0.70, 0.02, q * 0.02]], B, { n: [0.1, 0.9, 0.35 * q] }); } return; }
+  if (arm === 'fork') { const I = [150, 150, 172]; m.limb([0.54, 0, -0.17], [0.54, 0, 0.17], 0.020, 0.020, I, { n: 6 }); for (const q of [-1, 0, 1]) { m.limb([0.54, 0, q * 0.17], [0.90, 0, q * 0.19], 0.017, 0.004, I, { n: 5 }); m.limb([0.86, 0, q * 0.19], [0.78, 0, q * 0.19 + 0.05], 0.010, 0.003, I, { n: 4 }); } return; }
   const S = [168, 172, 184]; for (const q of [-1, 1]) m.poly([[0.86, 0.01, 0], [0.70, 0.03, q * 0.068], [0.54, 0.02, q * 0.040], [0.54, 0.02, 0]], S, { n: [0.1, 0.8, 0.5 * q], k: q > 0 ? 1.15 : 0.85 }); if (arm === 'barbs') for (let i = 0; i < 3; i++) for (const q of [-1, 1]) m.limb([0.52 - i * 0.09, 0, q * 0.02], [0.42 - i * 0.09, 0, q * 0.095], 0.014, 0.003, BONE, { n: 4 });
 };
 /** Your spear and its cord, wherever they are. hand: the place of the hand that holds it, in metres. cord: a mesh of its own, made anew each picture. */
 export function spearing({ d, t, put, model, glow, cord, live }, hand) {
-  const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !(d.hand === 'spear' || d.hand === 'harpoon')) return; const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
+  const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !['spear', 'harpoon', 'fork'].includes(d.hand)) return; const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
   if (!s || ['ready', 'aim'].includes(s.stage)) {
     let [dx, dy] = s ? s.dir : [d.face, 0]; if (!aim) { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.34]; } const f = dx < 0 ? -1 : 1, back = aim ? -0.55 * s.k : 0.05, a = Math.atan2(-dy, dx * f) * f, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.012 * Math.sin(t * 40) : 0;
     put(M, hx + dx * back, 0.46, hy + dy * back + shake, 0.92, [f, 1, 0, 0], a); if (s?.ripe > 0) glow(hx + dx * (back + 0.75), 0.7, -(hy + dy * (back + 0.75)), 0.42, [255, 220, 130], 0.8); return;

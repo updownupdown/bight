@@ -5,7 +5,7 @@ import { THINGS } from './things.js';
 import { FREE, HULL } from './raft.js';
 
 const INK = '#04090c', LINE = '#c9d6cf', SKY = ['#b9c4bd', '#a89f8c', '#3f4b55'];
-const HUE = { pewter: '#b9bec4', bone: '#e6dfcb', skin: '#5f6d7a', chest: '#7a5636', kiln: '#a4624a', bundle: '#9fc3cf', stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
+const HUE = { siltjar: '#a4624a', pewter: '#b9bec4', bone: '#e6dfcb', skin: '#5f6d7a', chest: '#7a5636', kiln: '#a4624a', bundle: '#9fc3cf', stone: '#7d8784', timber: '#b08a5c', float: '#8fc7b5', barrel: '#a5683f', iron: '#75808a', copper: '#cf7f4a', mussels: '#5b6f9c', fish: '#d9d3b0' };
 const GLOW = '#b9ffd9';
 
 export function makeView(newCanvas) {

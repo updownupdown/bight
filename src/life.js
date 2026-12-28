@@ -70,6 +70,9 @@ function cover(q, d, site) {
 /** Everything that swims, one step on. d: the diver. hurt(seconds, by) and say(type) reach the dive. */
 export function live(site, d, dt, { hurt, say, night = 0 }) {
   const speed = Math.hypot(d.vx, d.vy), W = { site, d, dt, hurt, say, night, speed, loud: d.loud ?? speed };
+  // In a cloud of silt nobody sees you: to them you are somewhere else entirely. What was after you gives up.
+  d.hid = (site.clouds || []).some(q => q.t < 10.5 && Math.hypot(q.x - d.x, q.y - d.y) < q.r * 0.85);
+  if (d.hid) { W.d = { x: 999, y: -999, vx: 0, vy: 0, t: d.t, stir: 0 }; W.speed = W.loud = 0; for (const h of site.hunters) if (h.prey === d) { h.prey = h.mark = null; h.mood = h.warn = 0; h.look = 0; h.full = Math.max(h.full, 9); say('gone'); } for (const q of site.fish) { q.mark = null; if (q.sort === 'warden') q.warn = 0; } }
   for (const s of site.shoals || []) flock(s, W);
   for (const q of site.fish) { if (q.held) continue; q.scare = Math.max(0, (q.scare || 0) - dt); (HABIT[q.sort] || HABIT.lantern)(q, W); }
   for (const h of site.hunters) if (!h.held) hunt(h, W);

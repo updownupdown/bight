@@ -2,7 +2,7 @@
 import { THINGS, bulk, stacks } from './things.js';
 import { makeTouch } from './touch.js';
 
-const ORDER = ['meal', 'fish', 'mussels', 'water', 'timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin'], rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i; }, GEAR = kind => (kind === 'rock' ? 'belt' : THINGS[kind]?.gear);
+const ORDER = ['meal', 'fish', 'mussels', 'water', 'timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'siltjar'], rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i; }, GEAR = kind => (kind === 'rock' ? 'belt' : THINGS[kind]?.gear);
 export function makeChest() {
   // only: the one chest it shows, or null for all. chosen: { box, kind, i }: the place in a chest (box null for what lies loose on deck), { bag, kind, i } in the bag, or { slot, kind } for what you wear.
   // split: how many of what is chosen you are about to move, or null.
