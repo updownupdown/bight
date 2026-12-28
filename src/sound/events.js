@@ -2,9 +2,7 @@
 export const EVENTS = {
   // on foot
   ashore: [['board', -7]], aboard: [['board', -7]], stand: [['stow', -14]], chopplain: [['chop', -3]], chopdeep: [['chopwell', 1]], falling: [['cracking', -3]], felled: [['felled', 1]], dig: [['dig', -6]], reach: [['gather', -10]], looked: [['write', -14]], tools: [['pry', -8]], hop: [['stow', -15]], climb: [['climb', -11]], land: [['board', -13]], flutter: [['flutter', -13]],
-  // under water: what lives there. Stand-ins, until each has a sound of its own.
-  scatter: [['dart', -12]], flare: [['groan', -9, { wet: 0.6 }]], rear: [['growl', -2, { pitch: 1.25 }]], lunge: [['swirl', -4]], rammed: [['bitten', -2, { wet: 0.4 }], ['burst', -9, { wait: 0.1 }]], eaten: [['thrash', -12, { wet: 0.8 }]],
-  // under water: you
+  // under water
   gear: [['stow', -8]], rock: [['stone', -5], ['leak', -14, { wait: 0.1 }]], drop: [['wood', -7], ['leak', -13, { wait: 0.1 }]], pry: [['pry', -6]], locked: [['latch', -6]], opened: [['breakopen', -2]], full: [['no', -8]], glow: [['found', -10, { wet: 0.7 }], ['leak', -14]], sting: [['sting', -4]], hunted: [['growl', 1, { wet: 0.8 }]], bitten: [['bitten', 3, { wet: 0.4 }], ['burst', -5, { wait: 0.1 }]], driven: [['flee', -2, { wet: 0.6 }], ['growl', -9, { wait: 0.2, pitch: 1.2, wet: 0.7 }]], speared: [['spear', -3]], killed: [['kill', 1, { wet: 0.5 }]],
   // what swims there, and the spear
   scatter: [['scatter', -12]], flare: [['flare', -5, { wet: 0.5 }]], rear: [['rear', 0, { wet: 0.3 }]], lunge: [['lunge', -3]], rammed: [['rammed', 2, { wet: 0.3 }], ['burst', -8, { wait: 0.15 }]], eaten: [['eaten', -11, { wet: 0.8 }]],

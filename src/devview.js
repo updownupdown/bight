@@ -4,8 +4,9 @@ import { STEPS } from './tech.js';
 import { TRAITS } from './places.js';
 import { iconOf } from './treeview.js';
 import { makeTouch } from './touch.js';
+import { WAYS } from './spear.js';
 
-const KINDS = ['timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'fish', 'mussels', 'meal', 'water'], TOOLS = ['spear', 'bar', 'harpoon', 'goggles', 'fins'], TABS = [['items', 'Items', 'chest'], ['tech', 'Tech', 'tree'], ['world', 'World', 'map']], HOURS = [['Dawn', 5.6], ['Noon', 12], ['Evening', 17.8], ['Night', 21]];
+const KINDS = ['timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'fish', 'mussels', 'meal', 'water'], TOOLS = ['spear', 'bar', 'harpoon', 'goggles', 'fins'], TABS = [['items', 'Items', 'chest'], ['tech', 'Tech', 'tree'], ['world', 'World', 'map'], ['spear', 'Spear', 'spear']], HOURS = [['Dawn', 5.6], ['Noon', 12], ['Evening', 17.8], ['Night', 21]];
 /** opts: { roomy, stats }, kept with the settings. does: { copy, fresh, changed }. */
 export function makeDev(opts, does) {
   const t = makeTouch(), v = { open: false, side: 'bottom', size: 0, area: null, touch: t, tab: 'items', to: 'chest', n: 5 }; let g = null;
@@ -26,6 +27,11 @@ export function makeDev(opts, does) {
     } else if (v.tab === 'tech') {
       const all = STEPS.filter(s => s.now && !s.start); grid(all, 3, 62, y + 56, y + h - 54, (s, bx, by, cw, ch) => { const on = g.own(s.id); c.globalAlpha = on ? 1 : 0.7; u.card(bx, by, cw, ch, on); u.thing(iconOf(s.id), bx + cw / 2, by + 24, 26, on ? 'good' : 'ink'); u.text(s.name, bx + cw / 2, by + ch - 13, { size: 11.5, weight: 600, align: 'center' }); c.globalAlpha = 1; return () => { g.grant(s.id, !on); does.changed(); return 'did'; }; });
       press([[true, 'Know all'], [false, 'Know none']], y + h - 48, 2, yes => { for (const s of all) g.grant(s.id, yes); does.changed(); return 'did'; });
+    } else if (v.tab === 'spear') {
+      const way = opts.way || 'today', ABOUT = { today: ['The spear finds its target by itself.', 'It always hits, three times a dive.'], pull: ['Press Spear and slide to aim. Let go to throw.', 'Slide back to the middle to call it off.'], touch: ['With one thumb swimming, press the water where', 'the spear should go. Lift to throw.'], lunge: ['Hold Lunge and steer to aim. Let go to shoot', 'forward yourself, spear first.'] }[way];
+      const end = press(Object.entries(WAYS), y + 58, 2, id => { opts.way = id; does.changed(); return 'did'; }, 42); const at = Object.keys(WAYS).indexOf(way), q = (room - 6) / 2; c.strokeStyle = '#f2c46d'; c.lineWidth = 2.5; c.beginPath(); c.roundRect(x + p + (at % 2) * (q + 6), y + 58 + Math.floor(at / 2) * 48, q, 42, 7); c.stroke(); ABOUT.forEach((line, i) => u.text(line, x + p, end + 12 + i * 20, { size: 13.5, tone: 'dim' }));
+      flip('Time slows while you aim', opts.slow, end + 66, () => { opts.slow = !opts.slow; does.changed(); }); flip('Air never runs out', opts.air, end + 104, () => { opts.air = !opts.air; does.changed(); });
+      pick([['spear', 'Stone'], ['barbs', 'Barbs'], ['harpoon', 'Harpoon']], g.own('harpoon') ? 'harpoon' : g.own('barbs') ? 'barbs' : g.own('spear') ? 'spear' : null, x + p, end + 130, room, id => { g.grant('harpoon', id === 'harpoon'); g.grant('barbs', id !== 'spear'); g.grant('spear', true); does.changed(); }); press([['practise', 'Dive to practise', 'spear']], y + h - 50, 1, () => (does.practise() ? 'did' : 'no'), 42);
     } else {
       let by = press(HOURS.map(([n, hr]) => [hr, n]), y + 56, 4, hr => { g.hour = hr; does.changed(); return 'did'; }) + 4; const end = y + h - 134;
       grid(Object.entries(TRAITS), 3, 40, by, end, ([id, q], bx, yy, cw, ch) => { const on = g.place?.trait === id; u.card(bx, yy, cw, ch, on); u.text(q.name, bx + cw / 2, yy + ch / 2 + 1, { size: 12.5, weight: 600, align: 'center', tone: on ? 'gold' : 'ink' }); return () => { const ok = g.goTo(id); does.changed(); return ok ? 'did' : 'no'; }; });

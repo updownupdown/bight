@@ -4,6 +4,7 @@ import { clamp, ramp } from './util.js';
 import { THINGS, hasRoom } from './things.js';
 import { push, thing } from './site.js';
 import { jelly, live, sortOf } from './life.js';
+import { makeSpear } from './spear.js';
 
 /** Moves everything loose: it sinks, rises, or comes to rest. Nothing is ever gone: what falls past the bottom of the world lies on it. */
 export function sink(site, dt) {
@@ -57,16 +58,21 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   /** Breath lost at once, and to what. The gauge names it. */
   const hurt = (n, by) => { const was = d.air; d.air = Math.min(was, Math.max(0.5, was - n)); d.hits.push({ by, n: Math.round(was - d.air), t: 0 }); };
 
+  /** Takes up one of the new ways to spear, or goes back to the one tap. o: { way, slow }. */
+  d.arms = o => { d.sp?.end(false); d.sp = o && o.way !== 'today' && (spear || harpoon) ? makeSpear(d, { ...o, arm: harpoon ? 'harpoon' : barbs ? 'barbs' : 'spear' }) : null; };
+
   d.step = (dt, ask) => {
+    const real = dt, S = d.sp; if (S) dt = S.time(dt); d.pace = dt / real;
     d.t += dt; const len = Math.hypot(ask.x, ask.y), eff = Math.min(1, len), ux = len ? ask.x / len : 0, uy = len ? ask.y / len : 0;
     // ---- swimming
     d.onLine = Math.abs(d.x - d.lineX) < LINE && d.y > 1;
-    const hauling = d.onLine && uy < -0.3 ? 1.25 : 1, sp = swim() * eff * hauling;
+    const hauling = d.onLine && uy < -0.3 ? 1.25 : 1, sp = swim() * eff * hauling * (S ? S.drag() : 1);
     let tx = ux * sp, ty = uy * sp + drift(); const f = site.flow;
     if (f && d.y > f.top && d.y < f.bottom && !d.onLine) tx += f.speed * Math.sin(Math.PI * (d.y - f.top) / (f.bottom - f.top));
-    const lag = 0.26 + 0.035 * d.bulk(), k = 1 - Math.exp(-dt / lag), ox = d.vx, oy = d.vy;
+    const lag = 0.26 + 0.035 * d.bulk(), k = (1 - Math.exp(-dt / lag)) * (S?.stage === 'dash' ? 0.1 : 1), ox = d.vx, oy = d.vy;
     d.vx += (tx - d.vx) * k; d.vy += (ty - d.vy) * k; d.x += d.vx * dt; d.y += d.vy * dt;
-    if (Math.abs(ux * eff) > 0.15) d.face = Math.sign(ux);
+    if (Math.abs(ux * eff) > 0.15 && S?.stage !== 'fight') d.face = Math.sign(ux);
+    if (S) { const q = ask.spear || {}; S.step(dt, S.way === 'lunge' ? { ...q, dir: len > 0.25 ? [ux, uy] : q.down ? null : [d.face, 0] } : q, real); }
     const hit = push(d, BODY, site); if (d.y < 0.35) { d.y = 0.35; if (d.vy < 0) d.vy = 0; }
     d.deepest = Math.max(d.deepest, d.y);
     // ---- light: the jar glows when it is shaken, by speed or by turning sharply
@@ -92,10 +98,11 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     // ---- the end of it
     if (d.air <= 0) { d.air = 0; if (d.stone) dropStone(); for (const it of d.held.filter(h => !THINGS[h.kind].gear)) { d.dropped.push(it); letGo('lost', it); } d.done = 'blackout'; }
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
+    if (d.done) d.sp?.end(d.done === 'home');
   };
   /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */
   function target() {
-    if (!(d.strikes || d.harpoon) || d.stone) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    if (d.sp || !(d.strikes || d.harpoon) || d.stone) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
     const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, q => !(q.hidden > 0.7)) || null;
   }
   function strike(q) {
@@ -115,7 +122,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
 
   function nearest() {
     let best = null, bd = REACH; const look = l => { for (const it of l) { if (it.fresh > 0) continue; const q = Math.hypot(it.x - d.x, it.y - d.y); if (q < bd && clear(it)) { bd = q; best = it; } } };
-    look(site.things); look(site.fish.filter(q => !q.big && !(q.hidden > 0.8))); return best;
+    look(site.things); look(site.fish.filter(q => !q.big && !q.held && !(q.hidden > 0.8))); return best;
   }
   /** Nothing solid between you and it. */
   function clear(it) { for (let i = 1; i < 6; i++) { const x = d.x + (it.x - d.x) * i / 6, y = d.y + (it.y - d.y) * i / 6; for (const s of site.slabs) if (x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) return false; } return true; }

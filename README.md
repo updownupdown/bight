@@ -55,6 +55,7 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | `src/build.js` | What can be built, as plain data |
 | `src/input.js`, `sound.js`, `main.js` | Thumbs, a little sound, and the loop |
 | `src/life.js`, `src/iso/creatures.js` | What swims: who lives where, the habits of each kind, and how they are drawn |
+| `src/spear.js`, `spearhand.js`, `spearview.js` | Spearing: the rules of a throw and of what is on the cord, the thumb that aims, and what shows on the glass |
 | `src/bot.js` | A diver that plays by itself, to test the numbers |
 
 ```sh
@@ -85,4 +86,4 @@ Every sound is put together from public domain recordings: [SOUNDS.md](SOUNDS.md
 
 The first time you do or meet something, one short line says what you could not guess. The words are in `src/hints.js`. **Hints** in the menu switches them off, and **Show again** beside it starts them over.
 
-**Dev mode** in the menu goes to a test voyage, which starts as a copy of yours and never touches it. The **Dev** button on deck adds any find to the chest or the bag, teaches or takes back any step, sets the hour, moves the raft to any kind of place, and shows the frame time.
+**Dev mode** in the menu goes to a test voyage, which starts as a copy of yours and never touches it. The **Dev** button on deck tries out new ways to spear (tab **Spear**: pull and aim, touch the spot, lunge, each with or without slowed time, and a practice dive where the row at the bottom switches between them), adds any find to the chest or the bag, teaches or takes back any step, sets the hour, moves the raft to any kind of place, and shows the frame time.

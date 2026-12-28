@@ -48,6 +48,24 @@ export const MORE = {
   wing(m) { const N = 7, TOP = [52, 66, 98], tip = [128, 178, 206]; for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, w = q => 0.44 * (1 - q) ** 0.8 + 0.02, X = (q, k) => 0.10 - 0.30 * q * q + (k - 0.5) * 2 * w(q), Y = q => s * (0.16 + 0.95 * q), Z = q => 0.62 * q ** 1.5; m.quad([X(a, 0), Y(a), Z(a)], [X(a, 1), Y(a), Z(a)], [X(b, 1), Y(b), Z(b)], [X(b, 0), Y(b), Z(b)], mix(TOP, tip, 0.62 * b * b), { n: [0, 0.35, 0.94], k: s < 0 ? 0.6 : 1 }); if (i > 1 && i < 6) m.ball(X(a, 0.5), Y(a), Z(a) + 0.012, 0.016, [150, 226, 255], { n: 5, glow: 1 }); } },
 };
 
+/** The spear, its point to the right, held at the middle. arm: which one. */
+const spearModel = (m, arm) => {
+  const H = arm === 'harpoon', wood = [150, 108, 86]; m.limb([-0.95, 0, 0], [0.52, 0, 0], 0.020, 0.026, wood, { n: 6 }); m.limb([-0.98, 0, 0], [-0.90, 0, 0], 0.034, 0.030, [226, 198, 160], { n: 6 }); for (const x of [0.40, 0.46, 0.52]) m.limb([x - 0.02, 0, 0], [x + 0.02, 0, 0], 0.036, 0.036, [226, 198, 160], { n: 6 });
+  if (H) { const B = [226, 168, 96]; m.limb([0.52, 0, 0], [0.80, 0, 0], 0.026, 0.020, B, { n: 6 }); for (const q of [-1, 1]) { m.poly([[1.02, 0, 0], [0.76, 0.02, q * 0.10], [0.80, 0.02, 0]], B, { n: [0.1, 0.9, 0.35 * q] }); m.poly([[0.78, 0.02, q * 0.02], [0.64, 0.02, q * 0.13], [0.70, 0.02, q * 0.02]], B, { n: [0.1, 0.9, 0.35 * q] }); } return; }
+  const S = [168, 172, 184]; for (const q of [-1, 1]) m.poly([[0.86, 0.01, 0], [0.70, 0.03, q * 0.068], [0.54, 0.02, q * 0.040], [0.54, 0.02, 0]], S, { n: [0.1, 0.8, 0.5 * q], k: q > 0 ? 1.15 : 0.85 }); if (arm === 'barbs') for (let i = 0; i < 3; i++) for (const q of [-1, 1]) m.limb([0.52 - i * 0.09, 0, q * 0.02], [0.42 - i * 0.09, 0, q * 0.095], 0.014, 0.003, BONE, { n: 4 });
+};
+/** Your spear and its cord, wherever they are. hand: the place of the hand that holds it, in metres. cord: a mesh of its own, made anew each picture. */
+export function spearing({ d, t, put, model, glow, cord, live }, hand) {
+  const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !(d.hand === 'spear' || d.hand === 'harpoon')) return; const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
+  if (!s || ['ready', 'aim', 'dash', 'rest'].includes(s.stage)) {
+    let [dx, dy] = s ? s.dir : [d.face, 0]; if (!aim && s?.stage !== 'dash') { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.34]; } const f = dx < 0 ? -1 : 1, back = aim && s.way !== 'lunge' ? -0.55 * s.k : s?.stage === 'dash' ? 0.35 : 0.05, a = Math.atan2(-dy, dx * f) * f, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.012 * Math.sin(t * 40) : 0;
+    put(M, hx + dx * back, 0.46, hy + dy * back + shake, 0.92, [f, 1, 0, 0], a); if (s?.ripe > 0) glow(hx + dx * (back + 0.75), 0.7, -(hy + dy * (back + 0.75)), 0.42, [255, 220, 130], 0.8); return;
+  }
+  const q = s.prey, tx = s.x, ty = s.y, bx = tx - hx, by = ty - hy, l = Math.hypot(bx, by) || 0.01, [dx, dy] = s.stage === 'fly' ? [s.vx, s.vy].map(v => v / (Math.hypot(s.vx, s.vy) || 1)) : s.stage === 'back' && !q && s.wait > 0 ? s.dir : [bx / l, by / l], f = dx < 0 ? -1 : 1, a = Math.atan2(-dy, dx * f) * f, in_ = q ? 0.55 : 0.75; put(M, tx - dx * in_, 0.30, ty - dy * in_, 0.92, [f, 1, 0, 0], a);
+  // The cord hangs slack, or hums.
+  const x1 = tx - dx * (in_ + 0.9), y1 = ty - dy * (in_ + 0.9), F = s.fight, slack = F ? Math.max(0, F.len - l) * 0.45 + 0.05 : s.stage === 'back' ? 0.10 * l : 0.16 * l, tight = F ? F.strain : 0, N = 9, P = Array.from({ length: N }, (_, i) => { const u = i / (N - 1), w = Math.sin(u * 3.1416); return [hx + (x1 - hx) * u + (tight > 0.2 ? 0.02 * Math.sin(t * 70 + i) * w : 0.03 * Math.sin(t * 3 + i) * w), 0.40, -(hy + (y1 - hy) * u + slack * w)]; });
+  cord.clear(); cord.rope(P, 0.017, [226 + 29 * tight, 198 - 110 * tight, 160 - 100 * tight], { n: 4, cut: null }); live.push({ m: cord, at: [0, 0, 0, 1] });
+}
 const FISH = { lantern: 1.10, needle: 0.86, veil: 1.25 };
 /** Everything alive that is in sight. K: what deep.js lends: { site, d, t, dt, put, life, model, glow, lamps, seen }. */
 export function creatures({ site, d, t, dt, put, life, model, glow, lamps, seen }) {
