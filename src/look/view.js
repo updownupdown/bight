@@ -225,7 +225,7 @@ export function makeView(newCanvas) {
     flecks(g, dt, dive); layLamps();
     if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
     E.end(pw, ph); cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
-    v.kit.use(cx); if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
+    v.kit.use(cx); if (ui.menu) return; if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
   };
   /** The water takes the colour of the place, slowly. */
   function hue(p) { const kind = p?.kind, to = OWN[p?.trait] || HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }

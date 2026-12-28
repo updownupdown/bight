@@ -58,7 +58,7 @@ const SPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){g
 const LITE = `void main(){float d=length(vU);float f=1.-sm(.12,1.,d);gl_FragColor=vec4(vC.rgb*f*vC.a,0.);}`;
 // Last of all: the bright skin of the water, the dark that closes in at the edges, and the darker one that comes when air runs out.
 const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCam.w/uPx.y;float e=sm(1.8*w,.3*w,abs(d))*(.35+.9*texture2D(uNz,vec2(vW.x*.05-uT*.01,.3)).x);vec3 c=mix(cLow,cLight,.55)*mix(.45,1.,uD.w);vec4 o=vec4(c*e,e);vec2 v=(vS-.5)*vec2(1.12,1.);float g=sm(.36,.80,length(v))*.62*sm(-3.,1.5,vW.y);o=vec4(o.rgb*(1.-g)+INK*.5*g,o.a+(1.-o.a)*g);
- if(uFear.w>.01){float r=length(vW-uFear.xy)/uFear.z,q=sm(.42,1.25,r)*(.5+.48*uFear.w)*min(1.,uFear.w*3.);o=vec4(o.rgb*(1.-q)+vec3(.050,.008,.016)*q,o.a+(1.-o.a)*q);}gl_FragColor=o;}`;
+ if(uFear.w>.01){float r=length(vW-uFear.xy)/uFear.z,q=(sm(.42,1.2,r)*.80+sm(1.1,3.4,r)*.14)*(.55+.45*uFear.w)*min(1.,uFear.w*3.);o=vec4(o.rgb*(1.-q)+vec3(.036,.010,.024)*q,o.a+(1.-o.a)*q);}gl_FragColor=o;}`;
 
 // ---------------------------------------------------------------- from above. y runs down the screen, so it is minus north.
 // uP: each place's middle, size and kind (0 island, and a tenth more for each soil, 1 shallows, 2 wreck, 3 town, 9 none). uWm: the wind over the picture, as a small map.

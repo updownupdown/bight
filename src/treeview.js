@@ -22,7 +22,7 @@ export function makeTree() {
 
   v.draw = (u, dt) => {
     t.begin(dt); const { W, H, tall, safe } = u, c = u.ctx(), sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#1b2a36'); sky.addColorStop(1, '#0b121a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
-    const th = tall ? 62 : 48, foot = th + safe.bottom, top = safe.top + (tall ? 50 : 34), s = v.chosen && step(v.chosen), sw = tall ? W - safe.left - safe.right : Math.min(380, W * 0.43), sh = tall ? Math.min(292, H * 0.42) : H - top - foot - 4; sheet = s ? { x: tall ? safe.left : W - safe.right - sw, y: tall ? H - foot - 8 - sh : top, w: sw, h: sh } : null;
+    const th = tall ? 50 : 48, deep = tall ? th * 2 + 4 : th, foot = deep + safe.bottom, top = safe.top + (tall ? 50 : 34), s = v.chosen && step(v.chosen), sw = tall ? W - safe.left - safe.right : Math.min(380, W * 0.43), sh = tall ? Math.min(292, H * 0.42) : H - top - foot - 4; sheet = s ? { x: tall ? safe.left : W - safe.right - sw, y: tall ? H - foot - 8 - sh : top, w: sw, h: sh } : null;
     area = { x: tall ? 0 : safe.left - 8, y: top, w: tall ? W : (s ? W - sw - safe.right - 6 : W - safe.right) - safe.left + 8, h: H - top - foot - 6 - (tall && s ? sh + 6 : 0) };
     // Which path, and the way out.
     const path = PATHS.find(p => p.id === v.tab), own = path && STEPS.filter(q => q.path === path.id), title = path ? path.name : 'Within reach', ty = safe.top + (tall ? 20 : 12); u.title(title, safe.left + 8, ty); u.text(path ? `${own.filter(q => g.own(q.id)).length} of ${own.length} are yours` : 'Learn or make next', safe.left + 18 + u.wide(title, 21, 600), ty + 1, { size: 14, tone: 'dim' });
@@ -30,8 +30,8 @@ export function makeTree() {
     c.save(); c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip(); place = new Map(); if (path) tiles(u, c, own); else rows(u, c); c.restore();
     if (t.most > 1) { c.fillStyle = '#ffffff30'; const k = t.most + (t.axis === 'y' ? area.h : area.w); if (t.axis === 'y') c.fillRect(area.x + area.w - 5, area.y + area.h * t.at / k, 3, area.h * area.h / k); else c.fillRect(area.x + area.w * t.at / k, area.y + area.h - 4, area.w * area.w / k, 3); }
     // The paths, under the thumb.
-    const tabs = [{ id: READY, name: 'Next', icon: 'ready' }, ...PATHS.map(p => ({ id: p.id, name: p.name, icon: LOOK[p.id] }))], tw = (W - safe.left - safe.right) / tabs.length, y = H - safe.bottom - th; u.panel(safe.left, y, W - safe.left - safe.right, th, 16);
-    tabs.forEach((q, i) => { const n = (q.id === READY ? v.near() : v.near().filter(([k]) => k.path === q.id)).filter(([, a]) => a.ok).length, x = safe.left + i * tw; u.tab({ x, y, w: tw, h: th, text: q.name, icon: q.icon, on: v.tab === q.id, down: t.on(x, y, tw, th) }); if (n) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(x + tw / 2 + 15, y + 11, 4.5, 0, 6.3); c.fill(); } t.spot(x, y, tw, th, () => { v.go(q.id); return 'tap'; }); });
+    const tabs = [{ id: READY, name: 'Next', icon: 'ready' }, ...PATHS.map(p => ({ id: p.id, name: p.name, icon: LOOK[p.id] }))], per = tall ? 5 : tabs.length, tw = (W - safe.left - safe.right) / per, y0 = H - safe.bottom - deep; u.panel(safe.left, y0, W - safe.left - safe.right, deep, 16);
+    tabs.forEach((q, i) => { const n = (q.id === READY ? v.near() : v.near().filter(([k]) => k.path === q.id)).filter(([, a]) => a.ok).length, n1 = tabs.length - per, r = i < per ? 0 : 1, x = safe.left + (r ? (i - per + (per - n1) / 2) : i) * tw, y = y0 + (tall ? 2 : 0) + r * th; u.tab({ x, y, w: tw, h: th, text: q.name, icon: q.icon, on: v.tab === q.id, down: t.on(x, y, tw, th) }); if (n) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(x + tw / 2 + 15, y + 11, 4.5, 0, 6.3); c.fill(); } t.spot(x, y, tw, th, () => { v.go(q.id); return 'tap'; }); });
     if (s) detail(u, c, s);
   };
 
