@@ -12,8 +12,6 @@ export function makeStation() {
   v.start = (run, it) => { g = run; v.at = it; v.open = true; v.chosen = null; t.reset(); }; v.stop = () => { v.open = false; t.held = null; }; v.down = t.down; v.move = t.move; v.up = t.up;
   /** What can be cooked, the bag first and then the chests that stand nearest. */
   const raw = () => g.where(RAW, v.at), same = (a, b) => a && b && a.kind === b.kind && a.from === b.from, home = q => (q.from === 'bag' ? 'Bag' : q.from ? q.from.name : 'On deck');
-  /** Up to n of a thing, over the places it lies in: [{ from, n }]. */
-  const spread = (kind, n) => { const out = []; for (const q of g.where([kind], v.at)) { if (n <= 0) break; const k = Math.min(n, q.n); out.push({ ...q, n: k }); n -= k; } return out; };
 
   v.draw = (u, dt, foot = 0) => {
     t.begin(dt); const it = v.at, c = u.ctx(), { W, H, tall, safe } = u, p = 14, w = tall ? W - safe.left - safe.right : Math.min(400, W * 0.46), x = tall ? safe.left : W - safe.right - w, tank = TANKS[it.kind], room = w - p * 2; if (!g.raft.deck.includes(it)) return;
@@ -32,8 +30,8 @@ export function makeStation() {
       by += rows * (cs + 26); most = Math.min(n, pick?.n || 0);
     }
     // One of each makes one: what goes in, and where the timber comes from.
-    const made = it.kind === 'hearth' ? 'meal' : 'water', raws = it.kind === 'hearth' && v.chosen ? v.chosen.kind : null, wood = spread('timber', Math.max(1, most)), my = by + 24; let q = x + p; const put = (kind, tone) => { c.fillStyle = tone ? '#f0927c24' : GROUND.field; c.beginPath(); c.roundRect(q, my - 20, 40, 40, ROUND.mark); c.fill(); u.find(kind, q + 20, my, 30); q += 40; }, sign = s => { u.icon(s, q + 13, my, 16, 'dim'); q += 26; };
-    if (raws) { put(raws); sign('plus'); } put('timber', !n); sign('next'); put(made); u.text(n ? `${n} timber` : 'No timber aboard', q + 12, n ? my - 8 : my + 1, { size: 14, weight: 600, tone: n ? 'ink' : 'bad' }); if (n) u.text(wood.map(home).join(', '), q + 12, my + 10, { size: 12.5, tone: 'dim' });
+    const made = it.kind === 'hearth' ? 'meal' : 'water', raws = it.kind === 'hearth' && v.chosen ? v.chosen.kind : null, my = by + 24; let q = x + p; const put = (kind, tone) => { c.fillStyle = tone ? '#f0927c24' : GROUND.field; c.beginPath(); c.roundRect(q, my - 20, 40, 40, ROUND.mark); c.fill(); u.find(kind, q + 20, my, 30); q += 40; }, sign = s => { u.icon(s, q + 13, my, 16, 'dim'); q += 26; };
+    if (raws) { put(raws); sign('plus'); } put('timber', !n); sign('next'); put(made); u.text(n ? `${n} timber` : 'No timber aboard', q + 12, n ? my - 8 : my + 1, { size: 14, weight: 600, tone: n ? 'ink' : 'bad' }); if (n) u.text(g.where(['timber'], it).map(home).join(', '), q + 12, my + 10, { size: 12.5, tone: 'dim' });
     const go = k => did(() => (it.kind === 'hearth' ? v.chosen && g.cook(v.chosen.kind, v.chosen.from, k, it) : g.boil(k, it))), bw = (room - gap) / 2, yy = y + h - 58, some = Math.min(most, it.kind === 'hearth' ? 9 : 4), verb = it.kind === 'hearth' ? 'Cook' : 'Boil', icon = it.kind === 'hearth' ? 'cook' : 'drink';
     if (some < 2) button(x + p, yy, room, 'one', verb, most < 1, go(1), 'main', icon); else { button(x + p, yy, bw, 'one', `${verb} 1`, false, go(1), 'plain', icon); button(x + p + bw + gap, yy, bw, 'all', `${verb} ${some}`, false, go(some), 'main', icon); }
   };
