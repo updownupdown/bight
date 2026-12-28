@@ -51,7 +51,7 @@ export const HINTS = [
   { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: s => (s.iso ? 'A heavy raft sails slower. More deck carries more.' : 'A heavy raft sails slower. Build it longer, or lash floats under it.') },
   { id: 'stroll', when: s => deck(s) && s.iso && !s.watch, text: () => 'Slide a thumb to walk, or tap what you want to use.' },
   { id: 'lookout', when: s => deck(s) && s.iso && !s.watch && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Look out from the mast to read the sky.' },
-  { id: 'dive', when: s => deck(s) && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
+  { id: 'dive', when: s => deck(s) && !s.watch && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
   { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },
   { id: 'hand', when: s => s.panel === 'chest' && s.g.fits('hand').length > 1, text: () => 'One hand, one tool: a spear for hunters, a bar for locked chests.' },
   { id: 'rock', when: s => s.panel === 'chest' && s.g.dives && s.g.raft.count('rock') && !s.g.gear.belt, text: () => 'A rock at your belt sinks you fast. Each dive leaves it below.' },

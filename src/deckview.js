@@ -27,17 +27,17 @@ export function makeDeckView(makeIso) {
   v.kept = new WeakMap(); v.spot = spotOf;
   v.draw = (cx, g, ui, dt) => {
     v.clock += dt; const F = v.frame = v.want(g, ui), w = g.wind(), s = g.sail, rel = (w.to - (s ? s.heading : g.look)) * Math.PI / 180, wind = { x: Math.sin(rel), y: -Math.cos(rel), force: w.force }, things = list(g, ui);
-    if (v.iso === undefined) { try { v.iso = makeIso?.() || null; } catch { v.iso = null; } }
-    const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { to: spotOf(g, s.hook.it), t: s.hook.t } : null };
+    if (v.iso === undefined) { try { v.iso = makeIso?.() || null; } catch (e) { console.warn('no full look on deck', e); v.why = String(e?.message || e); v.iso = null; } }
+    const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s && p.speed < 0.1 ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { from: { x: p.x, y: p.y }, to: spotOf(g, s.hook.it), t: s.hook.t } : null };
     const now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind, blow: s ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: s ? null : g.place, speed: s?.speed || 0, travel: s ? [0, -(s.gone || 0) * 90] : null, shallow: g.place && !s ? 0.4 : 0 };
-    if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; if (v.iso.draw(cx, D, now, dt) !== false) return true; }
+    if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; let drawn = false; try { drawn = v.iso.draw(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the deck stopped', e); v.why = String(e?.message || e); v.iso = null; v.cam = makeCamera(); eye.s = 0; } if (drawn) return true; }
     aim(F, dt); plain(cx, v, D, now); return true;
   };
   return v;
 }
 /** Things adrift, seen from the raft: ahead is up the screen to the right. */
 export function spotOf(g, it) { const [a, b, c, d] = g.raft.box(), side = (it.off ?? 1) < 0 ? -1 : 1; return [(a + c) / 2 + side * ((c - a) / 2 + 0.9 + Math.abs(it.off || 0) * 0.35), (b + d) / 2 - it.x]; }
-const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); return { kind: lookOf(it.kind), find: it.kind, x, y, bob: it.bob, it }; });
+const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); return { kind: it.kind, x, y, bob: it.bob }; });
 
 /** Everything on deck that does something, and where its name stands: { id, x, y, z, text, goal }. */
 export function deckMarks(g) {
@@ -89,7 +89,7 @@ function plain(c, v, D, now) {
     if (q.kind === 'mast') { const fade = D.person && k.near(q.x, q.y) > k.near(D.person.x, D.person.y) && Math.abs(P(D.person.x, D.person.y)[0] - x) < s * 1.4 ? 0.3 : 1; c.strokeStyle = shade('#6f5a3f', day); c.lineWidth = s * 0.12; c.beginPath(); c.moveTo(x, y); c.lineTo(...P(q.x, q.y, UP + 3.4)); c.stroke(); const a = q.sheet || 0, ux = Math.cos(a) * 1.5, uy = Math.sin(a) * 1.5, z1 = UP + 3.1, z0 = lerp(UP + 1.2, UP + 2.8, q.furled ?? 1); c.globalAlpha = fade * 0.95; quad([P(q.x - ux, q.y - uy, z1), P(q.x + ux, q.y + uy, z1), P(q.x + ux, q.y + uy, z0), P(q.x - ux, q.y - uy, z0)], shade('#dccfb2', day)); c.globalAlpha = 1; }
     if (q.kind === 'pole') { c.strokeStyle = shade('#d9c79c', day); c.lineWidth = Math.max(2, s * 0.05); const e = [Math.sign(q.x) * 0.3, 1.2]; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(...P(q.x + e[0] * 0.4, q.y + 0.4, UP + 1.4), ...P(q.x + e[0], q.y + e[1], UP + 1.5)); c.stroke(); }
   }
-  for (const f of D.drift || []) { const [x, y] = P(f.x, f.y, -0.1 + 0.05 * Math.sin(v.clock * 1.6 + f.bob)); if (x > -40 && x < W + 40 && y > -40 && y < H + 40) v.item?.(f.find, x, y, k.s * 0.8); }
+  for (const f of D.drift || []) { const [x, y] = P(f.x, f.y, -0.1 + 0.05 * Math.sin(v.clock * 1.6 + f.bob)); if (x > -40 && x < W + 40 && y > -40 && y < H + 40) v.item?.(f.kind, x, y, k.s * 0.8); }
   if (D.hook) { const [x0, y0] = D.person ? P(D.person.x, D.person.y, UP + 1) : [W / 2, H / 2], [x1, y1] = P(...D.hook.to, 0), q = Math.min(1, D.hook.t / 0.35); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 30 * (1 - q), lerp(x0, x1, q), lerp(y0, y1, q)); c.stroke(); }
   if (now.rain) { c.strokeStyle = '#c9d6d655'; c.lineWidth = 1; for (let i = 0; i < 50; i++) { const a = (i * 97.3 + v.clock * 640) % (H + 40), b = (i * 61.7 + a * 0.16) % W; c.beginPath(); c.moveTo(b, a - 14); c.lineTo(b - 2.5, a); c.stroke(); } }
 }

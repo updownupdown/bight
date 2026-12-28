@@ -33,7 +33,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -137,10 +137,11 @@ function after(did) { if (!did) return; if (did === 'close') return sheet() ? cl
 function beside(id, x, y) { const q = panel(), a = q.area; if (a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return q.down(id, x, y); if (q === devs) { away = id; return; } if (onDeck()) { if (q === build) return deckDown(id, x, y); away = id; return; } if (piecesAt(id, x, y)) return; if (q !== build) { away = id; return; } if (Math.abs(local(x, y)[0]) < g.raft.width / 2 + 1.5) { aim = id; build.aim(local(x, y)[0]); } }
 
 // ---- on the raft you walk on. One finger walks, steers or carries, a tap goes to what it lands on, two fingers zoom.
-const fingers = new Map(); let tick = 0, strode = 0, pinch = null, lifted = null, helm = null;
+const fingers = new Map(); let jump = 0, tick = 0, strode = 0, pinch = null, lifted = null, helm = null;
 /** What stands under a finger, or as near as makes no difference. */
 function thingAt(x, y, wide = Math.max(30, deckv.cam.s * 0.6)) { let best = null, bd = wide; const [fx, fy] = deckv.floor(x, y); for (const it of g.raft.deck) if (g.raft.gap(it, fx, fy) < 0.05) return it; for (const it of g.raft.deck) { const [a, b] = deckv.at(it.x, it.y, 0.24 + (it.kind === 'mast' ? 1 : 0.35)), [c, d] = deckv.at(it.x, it.y), q = Math.min(Math.hypot(a - x, b - y), Math.hypot(c - x, d - y) * 1.1) - (it.kind === 'bedroll' ? -8 : 0); if (q < bd) { bd = q; best = it; } } return best; }
 function deckDown(id, x, y) {
+  if (jump) return;
   fingers.set(id, { x, y, x0: x, y0: y, t: tick, far: 0 }); if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch = { d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)), k: deckv.pinch }; input.clear(); lifted = helm = trim = null; return; } if (fingers.size > 2) return;
   if (build.open) { const it = thingAt(x, y, build.squares() || build.tile ? 16 : 26); if (it) { lifted = { id, it, at: null }; build.touchPiece(it); sound.play({ type: 'select' }); return; } const [fx, fy] = deckv.floor(x, y), all = build.squares(), e = all && deckv.cam.pick(x, y, all, 0.1), i = Math.floor(fx), j = Math.floor(fy); if (e && !g.raft.has(fx, fy)) { build.aimAt(e[0] + 0.5, e[1] + 0.5); sound.play({ type: 'select' }); } else if (g.raft.has(fx, fy) && (all || build.tile)) { build.touchTile(i, j); sound.play({ type: 'select' }); } else build.aimAt(fx, fy); return; }
   if (g.phase === 'sail') { if (y > H - chart.strip()) trim = { id, x, from: g.sail.trim }; else helm = id; return; } input.down(id, x, y);
@@ -162,7 +163,7 @@ function go(goal) { const n = g.raft.near, here = n && (goal.it === n || (goal.i
 function perform(act, it) {
   if (!act) return; const r = g.raft; if (act === 'open') return openPanel(chest, it?.kind === 'box' ? it : null);
   if (act === 'cook') { const raw = ['fish', 'mussels'].find(k => r.count(k)); if (!raw) return tell('Nothing to cook.', 1.6); if (g.cook(raw)) r.busy('cook', 1.6); else if (r.count('timber')) tell('Too late today.', 1.6); return; }
-  if (act === 'boil') { if (g.boil()) { r.busy('work', 1.6); it.busy = 1.6; } else if (r.count('timber')) tell('Too late today.', 1.6); return; } if (act === 'dive' && !g.canDive()) return; press(act, { done: true });
+  if (act === 'boil') { if (g.boil()) { r.busy('work', 1.6); it.busy = 1.6; } else if (r.count('timber')) tell('Too late today.', 1.6); return; } if (act === 'dive') { if (!g.canDive() || jump) return; if (r.near?.kind === 'edge') r.person.face = Math.atan2(r.near.dy, r.near.dx); jump = deckv.iso ? 1.3 : 0.3; r.busy('jump', 3); fingers.clear(); input.clear(); return; } press(act, { done: true });
 }
 
 // ---- above water: what a thumb lands on
@@ -212,7 +213,7 @@ function stow(all) { for (const it of all) g.raft.stow(it); sound.play({ type: '
 
 // ---- buttons and words
 function press(id, m = {}) {
-  if (m.goal && !m.done && onDeck()) return go(m.goal); if (id === 'here') { const a = deckAct(g); if (a) perform(a.id, g.raft.near); return; } if (id === 'watch') { watch = true; hints.learn('lookout'); view.flash = 0.6; view.cam.ready = false; input.clear(); return; }
+  if (jump && !m.done) return; if (m.goal && !m.done && onDeck()) return go(m.goal); if (id === 'here') { const a = deckAct(g); if (a) perform(a.id, g.raft.near); return; } if (id === 'watch') { watch = true; hints.learn('lookout'); view.flash = 0.6; view.cam.ready = false; input.clear(); return; }
   if (id === 'play') { menu = false; if (!begun) { begun = true; const el = document.documentElement; if (!matchMedia('(display-mode: fullscreen)').matches && navigator.maxTouchPoints) el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } }
   if (id === 'menu') { menu = !menu; asking = false; } if (id === 'ask') asking = true; if (id === 'unask') asking = false; if (id === 'lastsea') lastSea(); if (id === 'back') { if (g.phase === 'fish') { g.stopFish(); save(); view.cam.ready = false; view.flash = 0.8; } else if (watch && !sheet()) { watch = false; view.flash = 0.6; deckv.reset(); } else if (g.phase === 'ashore' && g.walk.chop) { g.walk.leave(); view.flash = 0.6; } else close(); } if (id.startsWith('wear:')) { if (!g.swap(id.slice(5))) sound.play({ type: 'no' }); else save(); } if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') hints.again(); if (id === 'dev') switchDev();
   if (g.phase === 'dive') { const d = g.dive; if (id === 'act' && (d.aim || !d.near || d.near.kind === 'chest')) d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', stacks(d.held)[+id.slice(3)]?.items.at(-1)); }
@@ -284,7 +285,7 @@ export function frame(now) {
   if (sheet() && !menu) { sound.tick(dt, g, 0, true); hear(); if (note && (note.t -= dt) <= 0) note = null; toPicture(); kit.use(cx, { W, H, tall: view.tall }); const foot = barHeight(kit), s = sheet(); buttons = []; if (s === tree) tree.draw(kit, dt, foot); else { chart.foot = foot; chart.draw(cx, dt); kit.use(cx, { W, H, tall: view.tall }); buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] })); } lowBar(true); words(dt, true); return count(t0); }
   if (!menu) {
     bank += dt; while (bank >= STEP) {
-      bank -= STEP; if (shade > 0) shade -= STEP; tick += STEP; if (!pinch) deckv.pinch += (1 - deckv.pinch) * STEP * 2.5; input.read(STEP, ask); ask.way = onDeck() && g.phase === 'deck' ? deckv.cam.way(ask.x, ask.y) : null; ask.hold = !!pressed?.[2] && pressed[1] === 'act'; if (drag) drag.t += STEP; ask.want = ask.trim = undefined; { const u = Math.min(W, H) / 4; ask.thumb = thumb ? { down: true, out: -thumb.x / u, up: -thumb.y / u } : null; }
+      bank -= STEP; if (shade > 0) shade -= STEP; tick += STEP; if (jump && (jump -= STEP) <= 0) { jump = 0; if (g.phase === 'deck' && !panel()) { g.raft.person.doing = null; view.flash = 0.5; press('dive', { done: true }); } } if (!pinch) deckv.pinch += (1 - deckv.pinch) * STEP * 2.5; input.read(STEP, ask); ask.way = onDeck() && g.phase === 'deck' ? deckv.cam.way(ask.x, ask.y) : null; ask.hold = !!pressed?.[2] && pressed[1] === 'act'; if (drag) drag.t += STEP; ask.want = ask.trim = undefined; { const u = Math.min(W, H) / 4; ask.thumb = thumb ? { down: true, out: -thumb.x / u, up: -thumb.y / u } : null; }
       if (g.phase === 'sail') { if (Math.abs(((g.sail.want - g.sail.heading + 540) % 360) - 180) > 25) hints.learn('steer'); ask.lean = lean ? clamp((lean.x - lean.x0) / 46, -1, 1) : 0; if (ask.x) g.sail.want = (g.sail.want + ask.x * 0.7 + 360) % 360; if (ask.y) g.trim = g.sail.trim = clamp(g.sail.trim + ask.y * 0.02, -1, 1); } else if (g.phase === 'deck' && ask.x && !onDeck()) g.look = (g.look + ask.x + 360) % 360;
       if (g.phase === 'sail' && helm != null && fingers.has(helm)) { const f = fingers.get(helm), [a, b, c, d] = g.raft.box(), [fx, fy] = deckv.floor(f.x, f.y), dx = fx - (a + c) / 2, dy = fy - (b + d) / 2; if (Math.hypot(dx, dy) > 1.2 && f.far + (tick - f.t) * 40 > 9) ask.want = (g.sail.heading + clamp(Math.atan2(dx, -dy) * 57.3, -80, 80) + 360) % 360; }
       if (g.phase === 'sail' && chart.open) { chart.ask(ask); ask.lean = -clamp(g.raft.tilt * 7, -1, 1); }
