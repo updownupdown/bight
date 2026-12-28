@@ -53,27 +53,41 @@ export function makeIso(newCanvas, tone) {
   /** What a box of deck and all that stands on it fills on the glass, in metres across and down. */
   function bounds([x, y, w, h]) { const f = (a, b, z) => [a * cam.co - b * cam.si, (a * cam.si + b * cam.co) * cam.st - z * cam.ct], P = []; for (const a of [x + 2.6, x + w - 2.6]) for (const b of [y + 2.6, y + h - 2.6]) P.push(f(a, b, -0.5), f(a, b, 4.2)); return [Math.min(...P.map(p => p[0])) - 0.6, Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])) + 0.6, Math.max(...P.map(p => p[1])) + 0.3]; }
   /** Puts the whole on the glass, in the light of the hour. */
-  function finish(ctx, now, dt, { H, night, rain, wd, solids, lights, under, mid, R, hull, coast, bound, floor = DECK, wet }) {
+  function finish(ctx, now, dt, { H, night, rain, wd, solids, lights, under, mid, R, hull, coast, bound, floor = DECK, wet, slack }) {
     // The light of the hour.
     const sun = light(now.hour > 24 ? now.hour - 24 : now.hour), lamps = new Float32Array(32), lampC = new Float32Array(24); lights.sort((a, b) => b[5] * b[3] - a[5] * a[3]).slice(0, 8).forEach((l, i) => { lamps.set([l[0], l[1], l[2], l[3]], i * 4); lampC.set(l[4].map(c => c * l[5]), i * 3); });
     if (now.travel) run = now.travel; const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * v.res, w = Math.round(v.W * pr), h = Math.round(v.H * pr); if (glass.width !== w || glass.height !== h) { glass.width = w; glass.height = h; }
     const day = lerp(1, 0.52, night) * (1 - 0.20 * rain);
     const amb = [0, 1, 2].map(i => 1 / Math.max(0.05, lerp(H.shade[i] * 0.84, H.light[i] * 1.06, 0.45) * 0.86 * day));
-    E.draw({ w, h, W: v.W, H: v.H, cam, solids, flats, under, bound, floor, wet, cast: 0.50 * (1 - 0.45 * night) * (1 - 0.8 * rain), lift: amb, light: `${Math.round(now.hour * 14)},${rain},${Math.round(night * 12)}`, u: { t: t % 4000, C: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), day: [day, night, rain, 0.9], sun, hue: now.hue || [0.62, 0.98, 1.22], S: axes(sun), sm: [...mid, R], lamps, lampC, sea: SEA, coast, box: hull, run: [run[0] % 256, run[1] % 256, wd[0], wd[1]], ground: [now.shallow || 0, 0, 0, 0] } });
+    E.draw({ w, h, W: v.W, H: v.H, cam, solids, flats, under, bound, floor, wet, slack, cast: 0.50 * (1 - 0.45 * night) * (1 - 0.8 * rain), lift: amb, light: `${Math.round(now.hour * 14)},${rain},${Math.round(night * 12)}`, u: { t: t % 4000, C: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), day: [day, night, rain, 0.9], sun, hue: now.hue || [0.62, 0.98, 1.22], S: axes(sun), sm: [...mid, R], lamps, lampC, sea: SEA, coast, box: hull, run: [run[0] % 256, run[1] % 256, wd[0], wd[1]], ground: [now.shallow || 0, 0, 0, 0] } });
     ctx.drawImage(glass, 0, 0, v.W, v.H); v.shapes = E.corners; v.chip = E.chip; pace(dt);
   }
   /** For dev mode: how sharp the picture is, how many shapes were sent for it, and how long the graphics chip needed. */
   v.speed = () => `picture ${Math.round(v.res * 100)}%   ${E.corners / 4 | 0} shapes${E.clock ? `   chip ${E.clock.ms.toFixed(1)} ms` : ''}`;
   const isles = makeGround(E);
-  /** The island on foot. S: { L, person, bag, jar, raft: { tiles, x, y } }. The rest as for draw(). */
-  v.land = (ctx, S, now, dt) => {
-    t += dt; const night = now.night || 0, H = colours(tone(now.hour)), p = S.person, wind = now.wind || { x: 0.6, y: 0.4, force: 0.8 }, wd = [wind.x * wind.force, wind.y * wind.force], rain = now.rain || 0, solids = [], lights = moving.lights = []; moving.clear(); flats.clear(); const patch = patches(flats);
-    if (S.raft) { const sig = [...S.raft.tiles].sort().join(' '); if (sig !== was) { was = sig; deckMesh(deck, S.raft.tiles); field = hullField(S.raft.tiles); E.hull(field.N, field.bytes); } solids.push({ m: deck, still: true, at: [S.raft.x, S.raft.y, 0] }); }
-    const covers = (x, y, z, s) => { if (cam.near(x, y) < cam.near(p.x, p.y) + 0.15) return false; const [X, Y] = cam.place(x, y, z + 2.3 * s), [A, B] = cam.place(p.x, p.y, p.z + SEA + 0.8); return Math.abs(X - A) < cam.s * 1.35 * s && Math.abs(Y - B) < cam.s * 1.25 * s; };
-    isles.draw(S, { t, dt, moving, solids, night, covers, patch }); if (p) v.hand = person(moving, p, body, t, dt, { wind: wd, bag: S.bag || 0, jar: S.jar || 0, night, z: SEA }); solids.push({ m: moving }); const under = flats.n;
-    for (const l of lights) { const g = clamp(l[5], 0, 1); glow(l[0], l[1], l[2], l[3] * 0.22, l[4].map(q => q * 255), 0.32 * g); } if (rain) drizzle(rain);
-    finish(ctx, now, dt, { H, night, rain, wd, solids, lights, under, mid: [p.x, p.y, (p.z || 0) + SEA + 0.8], R: 13, coast: isles.field.box, floor: (p.z || 0) + SEA, wet: false, hull: S.raft ? [field.box[0] + S.raft.x, field.box[1] + S.raft.y, field.box[2], field.box[3]] : [-999, -999, 1, 1] }); return true;
+  /** The island on foot. D: { land, person, under, bag, jar, raft: { tiles, things } }. Heights in it are metres above the sea, so the camera goes down with the water for as long as this draws. */
+  let moor = null; const aboard = makeMesh(4096);
+  v.drawLand = (ctx, D, now, dt) => {
+    if (D.under) return false; cam.z += SEA; try { return onFoot(ctx, D, now, dt); } finally { cam.z -= SEA; }
   };
+  function onFoot(ctx, D, now, dt) {
+    t += dt; const L = D.land, night = now.night || 0, H = colours(tone(now.hour)), p = D.person, wind = now.wind || { x: 0.6, y: 0.4, force: 0.8 }, wd = [wind.x * wind.force, wind.y * wind.force], rain = now.rain || 0, solids = [], lights = moving.lights = []; moving.clear(); flats.clear(); const patch = patches(flats), R = D.raft;
+    if (R) {
+      const sig = [...R.tiles].sort().join(' '); if (sig !== was) { was = sig; deckMesh(deck, R.tiles); field = hullField(R.tiles); E.hull(field.N, field.bytes); } if (moor?.L !== L || moor.sig !== sig) moor = { L, sig, at: berth(L, squares(R.tiles)) }; const at = [...moor.at, 0.04 * Math.sin(t * 0.8)], o = { night, wind: [wind.x, wind.y], blow: 0.15 }; at[2] = 0; solids.push({ m: deck, still: true, at }); aboard.clear(); const own = aboard.lights = [];
+      for (const q of R.things) { const M = MODELS[q.kind]; if (!M) continue; if (M.still) solids.push({ m: model(stills, q, 'still'), still: true, at }); let fade = 1; if (TALL[q.kind]) { const f = fades.get(q.id) ?? 1, to = covers2(q, p, at) ? 0.24 : 1; fade = f + (to - f) * Math.min(1, dt * 7); if (Math.abs(fade - to) < 0.02) fade = to; fades.set(q.id, fade); } if (M.tall) solids.push({ m: model(talls, q, 'tall'), still: true, at, fade }); if (M.alive && fade < 1) { const m = (q.own ||= makeMesh(1024)).clear(); m.lights = null; m.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => M.alive(m, t, { ...q, ...o, turn: q.sheet ?? 0 })); solids.push({ m, fade, at }); } else if (M.alive) { const n = own.length; aboard.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => M.alive(m, t, { ...q, ...o, turn: q.sheet ?? 0 })); const a = (q.turn || 0) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); for (let i = n; i < own.length; i++) { const l = own[i], x = l[0], y = l[1]; l[0] = at[0] + q.x + x * c - y * s; l[1] = at[1] + q.y + x * s + y * c; l[2] += DECK; } } } lights.push(...own); solids.push({ m: aboard, at });
+    }
+    const covers = (x, y, z, s) => { if (cam.near(x, y) < cam.near(p.x, p.y) + 0.15) return false; const [X, Y] = cam.place(x, y, z + 2.3 * s), [A, B] = cam.place(p.x, p.y, p.z + SEA + 0.8); return Math.abs(X - A) < cam.s * 1.35 * s && Math.abs(Y - B) < cam.s * 1.9 * s; };
+    isles.draw(D, { t, dt, moving, solids, night, covers, patch }); const you = { ...p, lift: p.chop?.lift ?? 0 };
+    // At a tree you step to its side, so that the swing can be seen.
+    { const c = p.chop; if (c) { const q = c.tree, x = q.x - c.way * 0.74 + 0.12, y = q.y + c.way * 0.74 + 0.12, z = L.ground(x, y); body.beside = [x, y, z != null && Math.abs(z - p.z) < 0.7 ? z : p.z, Math.atan2(q.y - y, q.x - x)]; } body.stay = c ? 0.9 : p.speed > 0.3 || p.doing ? 0 : Math.max(0, (body.stay || 0) - dt); const go = body.go = clamp((body.go || 0) + (body.stay > 0 ? dt : -dt) * 6, 0, 1), e = go * go * (3 - 2 * go), b = body.beside; if (e > 0 && b) { you.x = lerp(p.x, b[0], e); you.y = lerp(p.y, b[1], e); you.z = lerp(p.z, b[2], e); you.face = p.face + Math.atan2(Math.sin(b[3] - p.face), Math.cos(b[3] - p.face)) * e; } } v.hand = person(moving, you, body, t, dt, { wind: wd, bag: D.bag || 0, jar: D.jar || 0, night, z: SEA }); solids.push({ m: moving }); const under = flats.n;
+    for (const l of lights) { const g = clamp(l[5], 0, 1); glow(l[0], l[1], l[2], l[3] * 0.22, l[4].map(q => q * 255), 0.32 * g); } if (rain) drizzle(rain);
+    finish(ctx, now, dt, { H, night, rain, wd, solids, lights, under, mid: [p.x, p.y, (p.z || 0) + SEA + 0.8], R: 15, coast: isles.field.box, floor: (p.z || 0) + SEA, slack: 0.4, wet: false, hull: R ? [field.box[0] + moor.at[0], field.box[1] + moor.at[1], field.box[2], field.box[3]] : [-999, -999, 1, 1] }); return true;
+  }
+  const covers2 = (q, p, at) => covers({ ...q, x: q.x + at[0], y: q.y + at[1] }, p);
+  /** Where the raft lies: as close to the beach before you as its own shape lets it, but never over the sand. */
+  function berth(L, T) {
+    const xs = T.map(q => q[0]), ys = T.map(q => q[1]), mx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, my = (Math.min(...ys) + Math.max(...ys) + 1) / 2, dry = (x, y) => (L.ground(x, y) ?? -1) > 0.02; let s = 0; const hits = d => T.some(([i, j]) => [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].some(([a, b]) => dry(L.raft.x + d + i + a - mx, L.raft.y + d + j + b - my))); while (s < 24 && hits(s)) s += 0.25; return [L.raft.x + s - mx, L.raft.y + s - my];
+  }
   /** The island you lie at. It comes in from ahead and stays behind when you leave. Returns where it has got to. */
   function shore(D, now, dt) {
     const p = now.place?.kind === 'island' && !(now.speed > 0.05) ? now.place : null, x0 = Math.min(...squares(D.tiles).map(q => q[0])), id = p && `${p.key || p.seed},${p.trait},${x0}`; if (p && isle?.id !== id) { const again = isle && isle.key === `${p.key || p.seed}`; E.free(land); isle = { id, key: `${p.key || p.seed}`, I: shoreMesh(land, p.trait || 'green', p.seed || 1, x0) }; const f = shoreField(isle.I); E.coast(f.N, f.bytes); if (!again) slid = v.fresh === false ? 1 : 0; } v.fresh = false;

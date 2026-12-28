@@ -7,6 +7,8 @@ import { shape, shoreField, shoreMesh } from '../src/iso/land.js';
 import { MODELS } from '../src/iso/models.js';
 import { makeBody, person } from '../src/iso/person.js';
 import { FOOT } from '../src/deck.js';
+import { makeGround } from '../src/iso/ground.js';
+import { makeLand } from '../src/land.js';
 
 const camera = (s = 44) => { const k = makeCamera(); k.x = 1; k.y = -2; k.z = 0.6; k.s = s; return k.aim(); };
 const sound = m => { const d = m.bytes(), f = new Float32Array(d.buffer, 0, d.length / 4 | 0); for (let i = 0; i < m.n; i++) for (let q = 0; q < 3; q++) assert.ok(Math.abs(f[i * 9 + q]) < 200, 'a corner far outside'); return m.n; };
@@ -22,3 +24,10 @@ test('the deck, everything that can stand on it, and you, are whole shapes', () 
 });
 test('everything the rules put on deck has a shape', () => { const NAME = { box: 'chest', pile: 'crate' }; for (const kind of Object.keys(FOOT)) assert.ok(MODELS[NAME[kind] || kind], kind); });
 test('an island never reaches the raft', () => { for (const trait of ['green', 'rocky', 'clay', 'sandy']) for (let seed = 1; seed < 12; seed++) { const I = shape(trait, seed * 131, -2); for (let y = -30; y < 30; y += 0.5) assert.ok(I.height(-3.2, y) < SEA, `${trait} ${seed} ${y}`); assert.ok(I.height(I.cx, I.cy) > 1); } const m = makeMesh(64), I = shoreMesh(m, 'green', 5, -2); assert.ok(sound(m) > 5000); assert.equal(shoreField(I).bytes.length, 128 * 128); });
+test('an island to walk on is whole shapes, by every seed, and a tree under the axe and falling too', () => {
+  for (let s = 1; s < 9; s++) {
+    const L = makeLand(s * 37, s % 4), E = { free() {}, coast(n, b) { assert.equal(b.length, n * n); } }, G = makeGround(E), moving = makeMesh(256), tree = L.spots.find(q => q.kind === 'tree'), p = { x: tree.x + 0.6, y: tree.y + 0.6, z: L.ground(tree.x, tree.y), face: 0, speed: 0 }, draw = () => { const solids = []; moving.clear(); G.draw({ land: L, person: p }, { t: 1, dt: 0.1, moving, solids, night: 0, covers: () => false, patch() {} }); for (const q of solids) sound(q.m); return solids; };
+    assert.ok(draw()[0].m.n > 5000); const [x0, y0, w, h] = G.field.box; for (const c of L.cells.values()) if (!L.below(c.i, c.j)) assert.ok(c.i > x0 && c.j > y0 && c.i < x0 + w && c.j < y0 + h);
+    p.chop = { tree, way: 1, lift: 0.5, hits: [[0, 'deep']], cut: 0.4, last: 'deep' }; assert.ok(draw().some(q => q.unseen)); p.chop = null; tree.left = 0; tree.falls = { way: 1, late: 0 }; for (let i = 0; i < 40; i++) draw(); tree.left = 1;
+  }
+});
