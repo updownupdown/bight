@@ -1,10 +1,11 @@
 // The view from above. Open over the still raft it is your chart; under sail it runs, and you steer by it.
 // v.paint does the drawing, in plain shapes. To give it another look, set v.paint to something else that takes the same.
+import { FONT } from './type.js';
 import { clamp, seeded } from './util.js';
 import { above } from './above.js';
 import { TRAITS } from './places.js';
 import { PLACES, bearing, turn, METRES as M } from './sea.js';
-const FONT = 'system-ui, sans-serif', KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6', squall: '#9fb0ba' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf', squall: 'squall' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' }, LONG = { land: 160, pale: 240, birds: 400, cloud: 520, glow: 400, surf: 240, squall: 300 };
+const KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6', squall: '#9fb0ba' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf', squall: 'squall' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' }, LONG = { land: 160, pale: 240, birds: 400, cloud: 520, glow: 400, surf: 240, squall: 300 };
 const rad = a => a * Math.PI / 180;
 
 export function makeAboveView() {

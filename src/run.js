@@ -4,7 +4,7 @@ import { clamp, ramp, seeded } from './util.js';
 import { THINGS } from './things.js';
 import { step as techStep, STEPS } from './tech.js';
 import { piece } from './build.js';
-import { makeSite, thing, settle } from './site.js';
+import { makeSite, rest, thing } from './site.js';
 import { makeDive, sink, BREATH, BAG } from './dive.js';
 import { makeRaft, SLIP, ONE_HULL, WIDEST, PLACES as PLACES_IN } from './raft.js';
 import { TRAITS } from './places.js';
@@ -173,11 +173,10 @@ export function makeRun(seed = 1, saved = null) {
     sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), s.fish.length, s.hunters.length]),
   });
   /** Voyages from before the sea bed was reshaped: nothing is left inside a slope, or hanging over one. */
-  const bedded = (site, k, x, y) => { const low = settle(x, y - 0.4, site.ground, site.slabs) - 0.3; return y > low ? low : THINGS[k].wet > 0 && low - y > 0.8 ? low : y; };
   function restore(d) {
     for (const k of ['day', 'hour', 'x', 'y', 'look', 'trim', 'jar', 'fed', 'drunk', 'cooked', 'well', 'hunger', 'thirst', 'rough', 'notes', 'track', 'seen', 'count']) if (d[k] !== undefined) g[k] = d[k];
     g.line.out = !!d.out; g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); g.raft = makeRaft(d.width); for (const [k, x, n, goods] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => thing(k, 0, 0, { pin: 0, n: 1 })); g.rock = !!d.rock; weigh();
-    for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, bedded(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); site.fish.length = Math.min(site.fish.length, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
+    for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, rest(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); site.fish.length = Math.min(site.fish.length, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
     luck = seeded(seed * 31 + g.day * 101 + 7);
   }
   /** The chest you set out with. A voyage from before there were chests is given as many as its goods need. */

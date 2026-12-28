@@ -13,13 +13,11 @@ export function mainAct(g) {
 /** The dive: gauge and bag at the top left, buttons at the bottom right. o: { buttons, thumb, down, t } */
 export function drawDive(u, g, o) {
   const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = safe.top, w = tall ? W - safe.left - safe.right - 58 : Math.min(330, W * 0.36);
-  const left = Math.max(0, d.air), way = d.way; u.air(x, y, w, { left, full: d.breath, way, deep: d.y, bell: d.inBell, t: o.t });
-  d.hits.forEach((h, i) => { c.globalAlpha = Math.min(1, 3 - h.t); u.pill(`−${h.n} s  ${h.by}`, x + 8, y + 62 + i * 26 - h.t * 3, 'bad'); c.globalAlpha = 1; });
+  const left = Math.max(0, d.air), way = d.way; u.air(x, y, w, { left, full: d.breath, way, deep: d.y, bell: d.inBell, hit: d.hits.at(-1) });
   // The bag. A tap on a thing lets go of that very thing.
-  const n = d.room, gap = 5, s = Math.min(40, (w + 58 - gap * (n - 1)) / n), by = tall ? y + 58 : y + 56, pull = d.pull(); if (!d.hits.length) {
-    for (let i = 0; i < n; i++) { const it = d.held[i], b = { id: `bag${i}`, x: x + i * (s + gap), y: by, w: s, h: s, quick: true }; u.pocket(b.x, b.y, s, it?.kind, o.down === b.id); if (it) out.push(b); }
-    const word = pull > 4.5 ? ['Heavy', 'bad'] : pull > 2 ? ['Pulls you down', 'gold'] : pull < -4 ? ['Pulls you up', 'gold'] : null; if (word) u.pill(word[0], x, by + s + 18, word[1]);
-  }
+  const n = d.room, gap = 5, s = Math.min(40, (w + 58 - gap * (n - 1)) / n), by = tall ? y + 58 : y + 56, pull = d.pull() - (d.stone ? THINGS.stone.wet : 0);
+  for (let i = 0; i < n; i++) { const it = d.held[i], b = { id: `bag${i}`, x: x + i * (s + gap), y: by, w: s, h: s, quick: true }; u.pocket(b.x, b.y, s, it?.kind, o.down === b.id); if (it) out.push(b); }
+  const word = pull > 4.5 ? ['Heavy', 'bad'] : pull > 2 ? ['Pulls you down', 'gold'] : pull < -4 ? ['Pulls you up', 'gold'] : null; if (word) u.pill(word[0], x, by + s + 18, word[1]);
   if (!o.buttons) return out;
   if (!o.thumb) u.stick(safe.left + 74, H - safe.bottom - 84, 46);
   const a = mainAct(g), R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!a.idle) out.push({ id: a.id, x: mx - R - 6, y: my - R - 6, w: R * 2 + 12, h: R * 2 + 12, quick: true }); u.round({ x: mx, y: my, r: R, ...a, down: o.down === a.id });

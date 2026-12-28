@@ -1,7 +1,8 @@
 // Panels, buttons, tabs, slots and icons. Every screen draws through here, so the style lives in one place.
 // It only draws and measures. Which button does what is up to the screens.
 import { clamp } from './util.js';
-const FONT = 'system-ui, sans-serif';
+import { FONT } from './type.js';
+export { FONT };
 export const TONE = { ink: '#f3ead8', dim: '#a9b4b8', faint: '#6f7f87', good: '#9fd8a4', bad: '#f0927c', gold: '#f2c46d', dark: '#182028' };
 const PANEL = '#161c2af4', LIT = '#232b3df4', EDGE = '#f3ead84a', FIELD = '#2b3447', PLAIN = '#2f394e', PLAINLOW = '#242c3e', GOLDLOW = '#d99a4c';
 
@@ -61,11 +62,12 @@ export function makeUI() {
   /** A small dark label. */
   u.pill = (t, x, y, tone = 'ink', align = 'left') => { const w = u.wide(t, 13, 700) + 18, q = align === 'center' ? x - w / 2 : x; c.fillStyle = '#10182299'; box(q, y - 12, w, 24, 12); c.fill(); u.text(t, q + 9, y + 1, { size: 13, weight: 700, tone }); };
   /** Air. left and full in seconds, way: how many of them the way up takes. The mark on the bar is the last moment to turn back. */
-  u.air = (x, y, w, { left, full, way, deep, bell }) => {
+  u.air = (x, y, w, { left, full, way, deep, bell, hit }) => {
     const spare = left - way, tone = bell ? 'good' : spare < 1 ? 'bad' : spare < 9 ? 'gold' : 'ink', bx = x + 62, bw = w - 74, k = v => bx + bw * clamp(v / full, 0, 1); c.fillStyle = '#101822a6'; box(x, y, w, 46, 14); c.fill(); if (tone === 'bad') { c.strokeStyle = TONE.bad; c.lineWidth = 2; c.stroke(); }
-    u.text(String(Math.ceil(left)), x + 30, y + 18, { size: 24, weight: 700, align: 'center', tone }); u.text('air', x + 30, y + 36, { size: 11, weight: 600, align: 'center', tone: 'dim' });
+    u.text(String(Math.ceil(left)), x + 30, y + 18, { size: 24, weight: 700, align: 'center', tone }); u.text(left < 1.5 ? 'second' : 'seconds', x + 30, y + 36, { size: 11, weight: 600, align: 'center', tone: 'dim' });
     c.fillStyle = '#ffffff26'; box(bx, y + 11, bw, 12, 6); c.fill(); if (left > 0) { c.save(); box(bx, y + 11, bw, 12, 6); c.clip(); c.fillStyle = bell ? TONE.good : '#a6e3ea'; c.fillRect(bx, y + 11, k(left) - bx, 12); c.fillStyle = spare < 1 ? TONE.bad : TONE.gold; c.fillRect(bx, y + 11, Math.min(k(left), k(way)) - bx, 12); c.restore(); }
-    if (way > 0.5) { c.fillStyle = '#fff'; c.fillRect(k(way) - 1.5, y + 7, 3, 20); } u.text(bell ? 'Breathing in the barrel' : spare < 1 && way > 0.5 ? 'Go up now!' : way > 0.5 ? `${Math.ceil(way)} to get back up` : 'Full breath', bx, y + 36, { size: 12, weight: 600, tone: tone === 'ink' ? 'dim' : tone }); u.text(`${Math.round(deep)} m`, bx + bw, y + 36, { size: 12, weight: 600, align: 'right', tone: 'dim' });
+    if (hit) { c.globalAlpha = clamp(3 - hit.t, 0, 1); c.fillStyle = TONE.bad; const a = k(left), b = k(left + hit.n); c.fillRect(a, y + 11, b - a, 12); c.globalAlpha = 1; }
+    if (way > 0.5) { c.fillStyle = '#fff'; c.fillRect(k(way) - 1.5, y + 7, 3, 20); } if (hit) u.text(`${hit.by} took ${hit.n} s`, bx, y + 36, { size: 12, weight: 700, tone: 'bad' }); else u.text(bell ? 'Breathing in the barrel' : spare < 1 && way > 0.5 ? 'Go up now!' : way > 0.5 ? `${Math.ceil(way)} s to get back up` : 'Full breath', bx, y + 36, { size: 12, weight: 600, tone: tone === 'ink' ? 'dim' : tone }); u.text(`${Math.round(deep)} m`, bx + bw, y + 36, { size: 12, weight: 600, align: 'right', tone: 'dim' });
   };
   /** A place in the bag, on the glass. */
   u.pocket = (x, y, s, kind, down) => { c.fillStyle = kind ? '#101822b0' : '#10182255'; box(x, y, s, s, 10); c.fill(); c.strokeStyle = kind ? '#f3ead880' : '#f3ead840'; c.lineWidth = down ? 2.5 : 1.4; c.stroke(); if (kind) u.find(kind, x + s / 2, y + s / 2, s * 0.66); };
