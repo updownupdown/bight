@@ -11,11 +11,15 @@ import { makeSound } from './sound.js';
 import { SHOW_TREE, step as techStep } from './tech.js';
 import { makeTree } from './treeview.js';
 import { makeAboveView } from './aboveview.js';
+import { makeUI, inside } from './ui.js';
+import { drawMenu, drawTop } from './menu.js';
+import { drawBar } from './bar.js';
 
 export const VERSION = '0.4.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
 view.sea = makeSeaView(view);
+const kit = makeUI(); kit.item = (kind, x, y, size) => { const t = THINGS[kind] || THINGS.float; view.kit.use(cx); view.kit.item(kind === 'glass' ? 'float' : kind, x, y, size / Math.max(t.w, t.h)); cx.lineCap = cx.lineJoin = 'round'; };
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: play on */ } };
 const keep = read('bight-core') || {}, store = () => write('bight-core', keep), taught = keep.lessons || {}, tree = makeTree(), chart = makeAboveView(); if (view.above) chart.paint = view.above;
 let g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, menu = true, begun = false, buttons = [], pressed = null, frames = 0, spent = 0, stat = '', shade = 0;
@@ -152,27 +156,12 @@ function advice() {
   if (!taught.look) return 'Drag the sky to look round. What might mean land?'; if (!taught.note) return 'Tap a sign on the horizon to mark it.'; if (!g.place && !taught.sailed && g.canSail()) { return 'Face the way you want to go, then tap the sail.'; } return '';
 }
 function hud() {
-  buttons = []; const button = (id, text, x, y, w, h, bright) => { buttons.push({ id, x, y, w, h }); cx.fillStyle = bright ? '#d9e4dc' : '#ffffff14'; cx.strokeStyle = '#ffffff55'; cx.lineWidth = 1.5; cx.beginPath(); cx.roundRect(x, y, w, h, 14); cx.fill(); if (!bright) cx.stroke(); view.words(text, x + w / 2, y + h / 2 + 1, 18, bright ? '#0b1a1e' : '#e6efe9', 'center', 600); };
+  buttons = []; kit.use(cx, { W, H, tall: view.tall });
   if (view.flash > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, view.flash)})`; cx.fillRect(0, 0, W, H); }
   if (shade > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, shade)})`; cx.fillRect(0, 0, W, H); if (shade > 0.3) view.words(`Day ${g.day}`, W / 2, H * 0.4, 34, '#e6efe9', 'center', 600); }
-  if (menu) {
-    cx.fillStyle = '#04090ccc'; cx.fillRect(0, 0, W, H); const mid = W / 2, w = Math.min(300, W - 60), wide = !view.tall, y0 = wide ? H * 0.15 : H * 0.18;
-    view.words('Bight', mid, y0, 40, '#e6efe9', 'center', 600); view.words('An early test', mid, y0 + 36, 15, '#c9d6cf');
-    const old = g.day > 1 || g.hour > 6.2, lines = old ? [`Day ${g.day}`] : ['Read the sky, sail, dive, and work through the night.', 'What you keep tilts the raft.'], from = y0 + 72; lines.forEach((l, i) => view.words(l, mid, from + i * 23, W < 440 ? 14 : 16, '#a9bab3'));
-    const list = [['play', old ? 'Go on' : 'Play', 1], ['shape', view.tall ? 'Turn it sideways' : 'Turn it upright'], ['sound', keep.quiet ? 'Sound is off' : 'Sound is on']]; if (SHOW_TREE && g.phase === 'deck') list.push(['tree', 'Tech tree']); if (old) list.push(['again', 'Start a new sea']);
-    if (wide) { const gap = 10, cw = Math.min(170, (W - 40) / list.length - gap), tot = list.length * cw + (list.length - 1) * gap; list.forEach(([id, t, b], i) => button(id, t, mid - tot / 2 + i * (cw + gap), H * 0.62, cw, 52, b)); } else list.forEach(([id, t, b], i) => button(id, t, mid - w / 2, Math.min(H * 0.48, H - 52 - list.length * 70) + i * 70, w, 56, b));
-    if (view.why) view.words('Plain version: this browser can\'t draw the full look.', mid, H - 46, 13, '#f0c674');
-    view.words(keep.shape ? 'The shape stays as you set it.' : 'Turning the phone turns the picture too.', mid, H - 26, 13, '#8fa39b'); return;
-  }
-  if (view.why) view.words('Plain version', 10, H - 12, 11.5, '#f0c674', 'left');
-  // On the glass during play: a small way out, and by the raft the chart and the tree.
-  buttons.push({ id: 'menu', x: W - 58, y: 6, w: 52, h: 52 }); const ink = g.phase === 'deck' && g.hour < 17.5 && !g.sky.rain ? '#10252b' : '#e6efe9'; cx.fillStyle = `${ink}99`; for (const i of [0, 1, 2]) { cx.beginPath(); cx.arc(W - 38 + i * 8, 32, 2.3, 0, 6.3); cx.fill(); }
-  if ((g.phase === 'deck' || g.phase === 'sail') && !drag && shade < 0.4) {
-    let x = 8; const small = (id, text, draw) => { cx.font = '600 14px system-ui, sans-serif'; const w = 38 + cx.measureText(text).width; buttons.push({ id, x, y: 4, w, h: 54 }); cx.save(); cx.translate(x + 13, 32); cx.strokeStyle = cx.fillStyle = `${ink}cc`; cx.lineWidth = 1.8; draw(); cx.restore(); view.words(text, x + 28, 32, 14, `${ink}dd`, 'left', 600); x += w + 8; };
-    if (g.phase === 'sail') small('over', chart.open ? 'From the deck' : 'From above', () => { cx.beginPath(); cx.arc(0, 0, 8, 0, 6.3); cx.stroke(); cx.beginPath(); cx.arc(0, 0, 2.6, 0, 6.3); cx.fill(); });
-    else small('chart', 'From above', () => { cx.beginPath(); cx.arc(0, 0, 8, 0, 6.3); cx.stroke(); cx.beginPath(); cx.moveTo(4, -5); cx.lineTo(1.5, 1.5); cx.lineTo(-4, 5); cx.lineTo(-1.5, -1.5); cx.fill(); });
-    if (SHOW_TREE && g.phase === 'deck') small('tree', 'Tech tree', () => { cx.beginPath(); cx.moveTo(0, -7); cx.lineTo(-6, 6); cx.moveTo(0, -7); cx.lineTo(6, 6); cx.stroke(); for (const [a, b] of [[0, -7], [-6, 7], [6, 7]]) { cx.beginPath(); cx.arc(a, b, 3.4, 0, 6.3); cx.fill(); } });
-  }
+  if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, deck: g.phase === 'deck', quiet: keep.quiet, shape: keep.shape, why: view.why }); return; }
+  buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why }));
+  if (g.phase === 'deck' && !drag && shade < 0.4) buttons.push(...drawBar(kit, { which: SHOW_TREE ? ['tree', 'chart'] : ['chart'] }));
   const text = note?.text || (shade > 0.4 ? '' : advice()); if (text) { const size = 16, deck = g.phase !== 'dive', room = W - (view.tall ? 56 : 330), parts = []; cx.font = `500 ${size}px system-ui, sans-serif`; let row = ''; for (const w of text.split(' ')) { if (row && cx.measureText(`${row} ${w}`).width > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); const y = view.tall ? (deck ? 82 : H * 0.16) : deck && !g.haul.length && !drag && !chart.open ? H - 22 - (parts.length - 1) * 22 : 30, bw = Math.max(...parts.map(p => cx.measureText(p).width)) + 28; cx.globalAlpha = note ? Math.min(1, note.t * 2) : 1; cx.fillStyle = '#04090cb0'; cx.beginPath(); cx.roundRect(W / 2 - bw / 2, y - 17, bw, parts.length * 22 + 12, 12); cx.fill(); parts.forEach((p, i) => view.words(p, W / 2, y + i * 22, size, '#eaf2ed')); cx.globalAlpha = 1; }
 }
 
