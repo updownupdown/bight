@@ -47,7 +47,7 @@ test('the shape can be chosen by hand, and is kept', async () => { const p = awa
 
 for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`the tech tree at ${w} by ${h}: opens from the raft, shows a path, reads, and closes`, async () => {
   const p = await phone(w, h); press(p, 'play'); p.run(0.2); const { g, tree } = p.s, before = JSON.stringify([g.phase, g.hour, g.raft.used()]); press(p, 'tree'); p.run(0.3); assert.equal(tree.open, true); assert.equal(tree.tab, 'ready'); const clock = g.raft.t;
-  const tab = i => { const s = tree.touch.spots.filter(q => q.y > h - 90 && q.w < w / 8 + 4)[i]; p.tap(s.x + s.w / 2, s.y + s.h / 2); p.run(0.3); }; tab(3); assert.equal(tree.tab, 'dive'); const n = tree.peek().place.get('fins'); p.tap(n.x + 40, n.y + 30); p.run(0.8); assert.equal(tree.chosen, 'fins'); assert.equal(g.raft.t, clock, 'the game waits');
+  const tab = i => { const s = tree.touch.spots.filter(q => q.y > h - 130 && q.w < w / 5)[i]; p.tap(s.x + s.w / 2, s.y + s.h / 2); p.run(0.3); }; tab(3); assert.equal(tree.tab, 'dive'); const n = tree.peek().place.get('fins'); p.tap(n.x + 40, n.y + 30); p.run(0.8); assert.equal(tree.chosen, 'fins'); assert.equal(g.raft.t, clock, 'the game waits');
   tree.choose('hearth'); p.run(0.8); assert.equal(tree.tab, 'make'); tree.choose('kiln'); p.run(0.8); const { sheet } = tree.peek(), chip = tree.touch.spots.at(-1); assert.ok(chip.y > sheet.y); p.tap(chip.x + chip.w / 2, chip.y + chip.h / 2); assert.equal(tree.chosen, 'pots', 'what comes first can be tapped');
   p.tap(w - 26, 40); assert.equal(tree.open, false); assert.equal(JSON.stringify([g.phase, g.hour, g.raft.used()]), before);
 });

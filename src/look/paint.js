@@ -8,7 +8,7 @@ const C = {
   hair: [84, 52, 62], shirt: [228, 104, 80], belt: [46, 38, 52], trouser: [84, 98, 142], lens: [214, 244, 246], jar: [104, 150, 142], glow: [222, 255, 196], glowdim: [150, 214, 160], stone: [142, 138, 156], drift: [186, 154, 122], rust: [150, 84, 66], crust: [206, 184, 176], mussel: [84, 92, 148],
   fish: [186, 196, 204], fishfin: [140, 146, 170], paleeye: [250, 246, 208], black: [12, 12, 20], fry: [180, 196, 206], hunter: [66, 50, 78], hfin: [134, 54, 84], tooth: [248, 240, 224], heye: [255, 226, 130], jelly: [196, 104, 134], jellycore: [240, 158, 160], jellyline: [222, 140, 160], stem: [168, 176, 150], weed: [86, 116, 112], bird: [240, 230, 214],
   bottle: [150, 186, 198], cap: [212, 96, 72], coil: [168, 172, 104], linen: [206, 186, 170], clay: [176, 104, 82], sand: [220, 194, 142], jug: [158, 150, 146], wet: [92, 158, 204], cooked: [206, 134, 74], foam: [240, 246, 238], pewter: [168, 176, 186], bone: [230, 220, 200], crag: [104, 104, 122], redbank: [168, 96, 80], sandbank: [220, 194, 142], bark: [72, 58, 66], leaf: [72, 92, 88],
-  wall: [198, 172, 156], roof: [104, 90, 116], brick: [156, 104, 96], window: [40, 32, 50], land: [112, 98, 108], wreckback: [58, 52, 76], wreck: [84, 70, 82], wreckcloth: [120, 112, 126], uroof: [74, 96, 132], brickwork: [128, 84, 88],
+  wall: [198, 172, 156], roof: [104, 90, 116], brick: [156, 104, 96], window: [40, 32, 50], land: [112, 98, 108], ridge: [128, 128, 142], moss: [112, 128, 96], leaf2: [88, 114, 86], pine: [62, 88, 82], wetsand: [134, 112, 98], wreckback: [58, 52, 76], wreck: [84, 70, 82], wreckcloth: [120, 112, 126], uroof: [74, 96, 132], brickwork: [128, 84, 88],
 };
 const HOT = /^(ember|flame|glow|heye|paleeye|lens)$/, DIM = [44, 38, 74], SUN = [255, 236, 206], INK = [9, 11, 17];
 const css = (c, m = 1, a = 1) => `rgba(${c.map(v => Math.max(0, Math.min(255, v * m)) | 0)},${a})`, mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
@@ -26,18 +26,18 @@ function part(x, s) {
   if (mn > 26) { x.fillStyle = css(mix(hi, [255, 246, 228], 0.3), 1, 0.5); x.beginPath(); x.moveTo(bx - 2, by + h * 0.1); x.lineTo(bx + w * 0.34, by - 2); x.lineTo(bx + w * 0.2, by + h * 0.5); x.lineTo(bx - 2, by + h * 0.72); x.fill(); }
   if (mn > 5) { const q = Math.min(2.2, mn * 0.08); x.beginPath(); x.rect(bx - 90, by - 90, w + 180, h + 180); s.p.forEach((p, i) => (i ? x.lineTo(p[0] + q, p[1] + q) : x.moveTo(p[0] + q, p[1] + q))); x.closePath(); x.fillStyle = css(hi); x.fill('evenodd'); }
   for (const d of s.d) { x.strokeStyle = css(mix(lo, INK, 0.3), 1, 0.75); x.lineWidth = d.w * 1.1; trace(x, d.l); x.stroke(); }
-  if (/^(land|crag|redbank|wall|wreckback)$/.test(s.k)) { const [y0, y1, k] = s.k === 'land' ? [-90, 0, INK] : /crag|redbank/.test(s.k) ? [-34, 6, INK] : s.k === 'wall' ? [by + h - 26, by + h - 6, mix(C.land, DIM, 0.5)] : [-200, 0, INK], g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, css(k, 1, 0)); g.addColorStop(1, css(k, 1, s.k === 'wreckback' ? 0.6 : 1)); x.fillStyle = g; x.fillRect(bx, by, w, h); }
+  if (/^(land|crag|redbank|wall|wreckback|ridge)$/.test(s.k)) { const [y0, y1, k] = s.k === 'land' ? [-90, 0, INK] : /crag|redbank/.test(s.k) ? [-30, 14, mix(INK, DIM, 0.7)] : s.k === 'ridge' ? [-120, 10, [150, 160, 168]] : s.k === 'wall' ? [by + h - 26, by + h - 6, mix(C.land, DIM, 0.5)] : [-200, 0, INK], g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, css(k, 1, 0)); g.addColorStop(1, css(k, 1, s.k === 'wreckback' ? 0.6 : s.k === 'ridge' ? 0.55 : /crag|redbank/.test(s.k) ? 0.6 : 1)); x.fillStyle = g; x.fillRect(bx, by, w, h); }
   x.restore();
 }
 /** The parts that shine by themselves, as a second layer, with whatever lies over them cut away. */
 function shine(x, S) { for (const s of S) { const hot = HOT.test(s.k); if (hot) { x.globalCompositeOperation = 'source-over'; part(x, s); if (s.k !== 'lens' && !s.line) { const [a, b, w, h] = box(s.p), g = x.createRadialGradient(a + w / 2, b + h * 0.45, 0, a + w / 2, b + h * 0.45, Math.max(w, h) * 0.6); g.addColorStop(0, 'rgba(255,255,242,.8)'); g.addColorStop(1, 'rgba(255,255,240,0)'); x.save(); trace(x, s.p, 1); x.clip(); x.fillStyle = g; x.fillRect(a, b, w, h); x.restore(); } } else { x.globalCompositeOperation = 'destination-out'; x.fillStyle = x.strokeStyle = '#000'; trace(x, s.p, !s.line); if (s.line) { x.lineWidth = s.line; x.stroke(); } else x.fill(); } } x.globalCompositeOperation = 'source-over'; }
 
 export const UNIT = 0.02;                        // metres to one unit of shapes.js
-const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 0.9, houseRoof: 1.1, island: 1.3, isle: 1.3, isleRock: 1.3, isleClay: 1.3, isleSand: 1.3 }, SIZE = 2048;
+const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 0.9, houseRoof: 1.1, island: 1.5, isle: 1.5, isleRock: 1.4, isleClay: 1.4, isleSand: 1.4 }, SIZE = 2048;
 /** Everything on one sheet. Each entry: where it is on the sheet (u,v) and where it sits about its own middle (x,y,w,h, in metres). */
 export function makeSheet(newCanvas) {
-  const sheet = newCanvas(SIZE, SIZE), x = sheet.getContext('2d'), at = {}, list = []; x.lineCap = x.lineJoin = 'round'; let px = 2, py = 2, row = 0;
-  const place = (name, a, b, w, h, d, paint) => { const W = Math.ceil(w * d) + 2, H = Math.ceil(h * d) + 2; if (px + W + 2 > SIZE) { px = 2; py += row + 2; row = 0; } if (py + H > SIZE) return null; x.save(); x.beginPath(); x.rect(px, py, W, H); x.clip(); x.translate(px + 1, py + 1); x.scale(d, d); x.translate(-a, -b); paint(x); x.restore(); at[name] = { u0: (px + 1) / SIZE, v0: (py + 1) / SIZE, u1: (px + 1 + w * d) / SIZE, v1: (py + 1 + h * d) / SIZE, x: a * UNIT, y: b * UNIT, w: w * UNIT, h: h * UNIT }; px += W + 2; row = Math.max(row, H); return at[name]; };
+  const sheet = newCanvas(SIZE, SIZE), x = sheet.getContext('2d'), at = {}, list = []; x.lineCap = x.lineJoin = 'round'; const rows = []; let low = 2;
+  const place = (name, a, b, w, h, d, paint) => { const W = Math.ceil(w * d) + 2, H = Math.ceil(h * d) + 2; let R = rows.find(r => r.h >= H && r.x + W + 2 <= SIZE); if (!R) { if (low + H > SIZE) return null; R = { x: 2, y: low, h: H }; rows.push(R); low += H + 2; } const px = R.x, py = R.y; x.save(); x.beginPath(); x.rect(px, py, W, H); x.clip(); x.translate(px + 1, py + 1); x.scale(d, d); x.translate(-a, -b); paint(x); x.restore(); at[name] = { u0: (px + 1) / SIZE, v0: (py + 1) / SIZE, u1: (px + 1 + w * d) / SIZE, v1: (py + 1 + h * d) / SIZE, x: a * UNIT, y: b * UNIT, w: w * UNIT, h: h * UNIT }; R.x += W + 2; return at[name]; };
   for (const name of Object.keys(make)) { const S = make[name](), [a, b, w, h] = box(S.flatMap(s => s.p.map(([u, v]) => [u, v]))); list.push([name, S, a - 4, b - 4, w + 8, h + 8]); }
   list.sort((p, q) => q[5] * (COARSE[q[0]] || DENSE) - p[5] * (COARSE[p[0]] || DENSE));
   for (const [name, S, a, b, w, h] of list) { const d = COARSE[name] || DENSE; place(name, a, b, w, h, d, k => S.forEach(s => part(k, s))); if (S.some(s => HOT.test(s.k))) place(name + '*', a, b, w, h, d, k => shine(k, S)); }
@@ -55,7 +55,7 @@ export function makeSheet(newCanvas) {
   puff('bankA', 200, 190, [[-50, -70, 50], [44, -90, 54], [-6, -110, 58], [10, -48, 52], [-34, -104, 42], [56, -56, 36]], 1); puff('bankB', 220, 120, [[-70, -50, 36], [-22, -62, 42], [30, -52, 40], [76, -66, 30], [4, -36, 30]], 1);
   /** Anything the game knows and this look doesn't yet: drawn plainly, once. */
   const add = (name, w, h, paint) => place(name, -w / 2 / UNIT, -h / 2 / UNIT, w / UNIT, h / UNIT, DENSE, k => { k.scale(1 / UNIT, 1 / UNIT); paint(k); });
-  return { canvas: sheet, at, add };
+  return { canvas: sheet, at, add, full: () => low / SIZE };
 }
 
 /** Soft noise that repeats, so the shaders can look clouds and currents up instead of working them out. */
