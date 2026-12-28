@@ -43,6 +43,8 @@ export function scene(v, c, g, t, k) {
   c.strokeStyle = '#e8f3ec'; c.lineWidth = 2; c.globalAlpha = 1 - n * 0.5; c.beginPath(); for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, wave(x)); c.stroke(); c.globalAlpha = 1;
 }
 /** The reel's wheel on the glass: { x, y, r }, and a finger may land a little outside it. Null on the wooden pole. */
+/** Upright, the tension and the words stand at the very bottom, since the rod needs all the sky. How wide they may be there, beside the wheel of a reel. */
+export const roomLow = (f, W, safe) => W - safe.left - safe.right - (f.pole === 'reel' ? 148 : 0);
 export const wheelAt = (f, W, H, safe) => (f.pole === 'reel' ? { x: W - safe.right - 74, y: H - safe.bottom - 82, r: 54, grab: 82 } : null);
 /** What to do with the rod, shown at its tip: raise it, or lower it. And how far it goes, while a thumb is on it. */
 function cues(c, g, t, k, idle, thumb, rod) {
@@ -62,6 +64,6 @@ function drawWheel(c, f, q, t) {
 export function drawFishing(v, u, c, g, o) {
   const f = g.fishing, { W, H, tall, safe } = u, k = frame(f, W, H, tall, 0), t = o.t; f.idle = o.thumb || f.wheel != null ? 0 : (f.idle || 0) + o.dt; cues(c, g, t, k, f.idle > (f.stage === 'ready' ? 0.8 : 1.1), o.thumb, o.drawn && v.rod); const q = wheelAt(f, W, H, safe); if (q) drawWheel(c, f, q, t);
   const back = { id: 'back', x: safe.left, y: u.top, w: 92, h: 42 }; u.button({ ...back, text: 'Raft', icon: 'back', down: o.press === 'back' });
-  if (f.stage === 'fight') { const w = tall ? Math.min(300, W - 60) : 300, bx = tall ? (W - w) / 2 : Math.max((W - w) / 2, safe.left + topWide(u) + 16), by = tall ? u.top + 52 : safe.top + 4, T = f.strain; u.card(bx, by, w, 40, false); if (f.fray > 0.02) { c.globalAlpha = Math.min(1, 0.35 + f.fray) * (T > 0.88 ? 0.7 + 0.3 * Math.sin(t * 26) : 1); c.strokeStyle = '#ec8d74'; c.lineWidth = 3; c.beginPath(); c.roundRect(bx, by, w, 40, 8); c.stroke(); c.globalAlpha = 1; c.fillStyle = '#ec8d74'; c.fillRect(bx + 42, by + 31, (w - 56) * Math.min(1, f.fray), 4); } u.icon('handline', bx + 21, by + 20, 22, T > 0.8 ? 'bad' : 'ink'); const x0 = bx + 42, bw = w - 56, bar = (x, n, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, by + 13, n, 14, 4); c.fill(); }; bar(x0, bw, '#060a1288'); bar(x0 + bw * 0.8, bw * 0.2, '#ec8d7440'); bar(x0, Math.max(3, bw * T), T > 0.8 ? '#ec8d74' : T > 0.55 ? '#f2c46d' : '#a9d3a0'); }
+  if (f.stage === 'fight') { const free = roomLow(f, W, safe), w = tall ? Math.min(300, free) : 300, bx = tall ? safe.left + (free - w) / 2 : Math.max((W - w) / 2, safe.left + topWide(u) + 16), by = tall ? H - safe.bottom - 46 : safe.top + 4, T = f.strain; u.card(bx, by, w, 40, false); if (f.fray > 0.02) { c.globalAlpha = Math.min(1, 0.35 + f.fray) * (T > 0.88 ? 0.7 + 0.3 * Math.sin(t * 26) : 1); c.strokeStyle = '#ec8d74'; c.lineWidth = 3; c.beginPath(); c.roundRect(bx, by, w, 40, 8); c.stroke(); c.globalAlpha = 1; c.fillStyle = '#ec8d74'; c.fillRect(bx + 42, by + 31, (w - 56) * Math.min(1, f.fray), 4); } u.icon('handline', bx + 21, by + 20, 22, T > 0.8 ? 'bad' : 'ink'); const x0 = bx + 42, bw = w - 56, bar = (x, n, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, by + 13, n, 14, 4); c.fill(); }; bar(x0, bw, '#060a1288'); bar(x0 + bw * 0.8, bw * 0.2, '#ec8d7440'); bar(x0, Math.max(3, bw * T), T > 0.8 ? '#ec8d74' : T > 0.55 ? '#f2c46d' : '#a9d3a0'); }
   return [back];
 }

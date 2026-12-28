@@ -28,7 +28,7 @@ import { drawDive, drawSail } from './divehud.js';
 import { makeHand } from './spearhand.js';
 import { drawKnob, drawSpear, drawWarnings } from './spearview.js';
 import { WAYS } from './spear.js';
-import { drawFishing, frame as fishFrame, scene as fishScene, wheelAt } from './fishview.js';
+import { drawFishing, roomLow, frame as fishFrame, scene as fishScene, wheelAt } from './fishview.js';
 import { makeHints } from './hints.js';
 import { comeBack } from './life.js';
 import { makeDev } from './devview.js';
@@ -39,7 +39,7 @@ import { makePictures } from './iso/portrait.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.24.1';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -317,9 +317,9 @@ const holding = () => (drag ? { eat: 'Eat', drink: 'Drink', cook: 'Cook' }[feedi
 function words(dt, over = false) {
   const beside = over ? null : panel(), dive = g.phase === 'dive', tall = view.tall, say = menu ? '' : note?.text || holding() || (g.asleep ? (g.asleep.faint ? 'You passed out.' : 'Tap to wake up') : ''), hint = menu || g.asleep ? null : hints.now(dt, scene(), !!say), text = say || hint?.text, e = hint ? 28 : 0;
   // Under the top bar, clear of what stands there. On its side, beside the bar. Where a panel fills all of that, at the bottom.
-  const l = tall || beside ? kit.safe.left : kit.safe.left + topWide(kit) + 14, r = beside && !tall ? W - beside.size - 8 : W - kit.safe.right, full = tall && !build.open && beside?.area?.y < kit.top + 40, low = full || (build.open && !tall), mid = (l + r) / 2, room = r - l - 34 - e; let y = tall || beside ? kit.top + 24 : kit.safe.top + 22;
-  if (over && tree.open) y = kit.safe.top + (tall ? 122 : 72); else if (chart.open) y += 46; else if (tall) y += g.phase === 'fish' ? 48 : dive ? 26 : build.open ? 48 : 0; if (low) y = H - (full ? kit.safe.bottom + 32 : 46);
-  if (text) { const size = 16, parts = []; let row = ''; for (const w of text.split(' ')) { if (row && kit.wide(`${row} ${w}`, size, 600) > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); if (low && parts.length > 1) y -= 14; kit.toast(parts, mid, y, { a: say ? (note ? Math.min(1, note.t * 2) : 1) : hint.a, hint: !!hint }); y += parts.length * 22 + 26; }
+  const l = tall || beside ? kit.safe.left : kit.safe.left + topWide(kit) + 14, r = beside && !tall ? W - beside.size - 8 : W - kit.safe.right, full = tall && !build.open && beside?.area?.y < kit.top + 40, low = full || (build.open && !tall), sunk = tall && g.phase === 'fish' && !over && !beside ? roomLow(g.fishing, W, kit.safe) : 0, mid = sunk ? l + sunk / 2 : (l + r) / 2, room = (sunk || r - l) - 34 - e; let y = tall || beside ? kit.top + 24 : kit.safe.top + 22;
+  if (over && tree.open) y = kit.safe.top + (tall ? 122 : 72); else if (chart.open) y += 46; else if (tall) y += dive ? 26 : build.open ? 48 : 0; if (low) y = H - (full ? kit.safe.bottom + 32 : 46);
+  if (text) { const size = 16, parts = []; let row = ''; for (const w of text.split(' ')) { if (row && kit.wide(`${row} ${w}`, size, 600) > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); if (sunk) y = H - kit.safe.bottom - 24 - (parts.length - 1) * 22 - (g.fishing.stage === 'fight' ? 54 : 0); if (low && parts.length > 1) y -= 14; kit.toast(parts, mid, y, { a: say ? (note ? Math.min(1, note.t * 2) : 1) : hint.a, hint: !!hint }); y += parts.length * 22 + 26; }
   if (beside || over) gains = []; gains = gains.filter(q => (q.t -= dt) > 0); let x = mid - (gains.length - 1) * 44; for (const q of gains) { kit.gain(q, x, y - Math.max(0, 0.4 - q.t) * 30, Math.min(1, q.t * 2.5, (1.8 - q.t) * 8 + 0.2)); x += 88; }
 }
 /** The bar at the bottom. It stays under the tree and the map, where time stands still. */
