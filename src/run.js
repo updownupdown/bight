@@ -19,7 +19,7 @@ import { DAWN, DUSK, RESTING, hang } from './clock.js';
 import { makeSea, squallAt, signsAt, windOver, sail as sailOn, adrift, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
 
 export { DAWN, DUSK }; export const DIVING = 0.04, FISHING = 1 / 20;      // hours that pass in a second
-export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5, HURTS = { sting: 0.1, bitten: 0.25 };
+export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5, HURTS = { sting: 0.1, rammed: 0.1, bitten: 0.25 };
 export const FOUND = k => (k === 'glass' ? 'float' : k);  // what a step calls it, and what it is on deck
 export const hookReach = raft => raft.width / 2 + 4.4;   // metres from the middle of the raft
 const DRIFT = [8, 14];   // how long between things adrift: at a fair speed, about as many seconds

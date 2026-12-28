@@ -34,7 +34,7 @@ import { makePictures } from './iso/portrait.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -289,7 +289,7 @@ const gain = (kind, n = 1, icon = null) => { const q = gains.find(q => q.kind ==
 function hear() {
   for (const e of g.events.splice(0)) {
     if (e.type === 'anchored') chart.stop(); sound.play(e.type === 'chop' ? { ...e, type: `chop${e.how}` } : e, g); const kind = e.it?.kind, T = e.type; if (T === 'chop') buzz(e.how === 'deep' ? 22 : 8); if (T === 'falling') buzz(45);
-    if (T === 'take') hints.learn('hold'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save();  hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'climb') hints.learn('vine'); if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (T === 'hunted') hints.poke('hunted');
+    if (T === 'take') hints.learn('hold'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save();  hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'climb') hints.learn('vine'); if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (['hunted', 'flare', 'rear'].includes(T)) hints.poke(T);
     if (T === 'aboard') { fingers.clear(); pinch = null; input.clear(); deckv.reset(); view.cam.ready = false; view.flash = 0.8; } if (T === 'looked') { if (e.n) gain(null, e.n, 'map'); hints.poke('looked'); } if (T === 'tools' && e.id) { tell(techStep(e.id).name, 2.6, true); gain(null, 1, iconOf(e.id)); } if (T === 'newday' || T === 'dawn') { dawn = 1; save(); } if (['take', 'felled', 'looked', 'tools', 'opened', 'drop'].includes(T) && g.phase === 'ashore') save();
     if ((T === 'home' || T === 'aboard') && e.n) { openPanel(chest); unpack = 0.35; } if (T === 'blackout') { tell(e.lay ? 'You blacked out. Your finds are waiting down there.' : 'You blacked out.', 5, true); view.flash = 1; }
     if (T === 'hooked') gain(kind); if (T === 'nibble') buzz(12); if (T === 'bite') buzz([45, 40, 45]); if (T === 'run') buzz(60); if (T === 'strain') buzz(30); if (T === 'landed') { buzz(35); gain('fish', e.n); if (e.bones) gain('bone', e.bones); hints.learn('cast', 'bob', 'strike', g.fishing.pole === 'reel' ? 'reel' : 'lift'); save(); } if (T === 'snapped') tell('The line snapped.', 1.8); if (T === 'slipped') tell('It got away.', 1.5); if (T === 'early') tell('Too early.', 1.3); if (T === 'fled') tell('Too wild. It fled.', 1.5); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', e.n); if (T === 'toss' && kind && !chest.open) gain(kind, -1);

@@ -2,7 +2,9 @@
 export const EVENTS = {
   // on foot
   ashore: [['board', -7]], aboard: [['board', -7]], stand: [['stow', -14]], chopplain: [['chop', -3]], chopdeep: [['chopwell', 1]], falling: [['cracking', -3]], felled: [['felled', 1]], dig: [['dig', -6]], reach: [['gather', -10]], looked: [['write', -14]], tools: [['pry', -8]], hop: [['stow', -15]], climb: [['climb', -11]], land: [['board', -13]], flutter: [['flutter', -13]],
-  // under water
+  // under water: what lives there. Stand-ins, until each has a sound of its own.
+  scatter: [['dart', -12]], flare: [['groan', -9, { wet: 0.6 }]], rear: [['growl', -2, { pitch: 1.25 }]], lunge: [['swirl', -4]], rammed: [['bitten', -2, { wet: 0.4 }], ['burst', -9, { wait: 0.1 }]], eaten: [['thrash', -12, { wet: 0.8 }]],
+  // under water: you
   gear: [['stow', -8]], rock: [['stone', -5], ['leak', -14, { wait: 0.1 }]], drop: [['wood', -7], ['leak', -13, { wait: 0.1 }]], pry: [['pry', -6]], locked: [['latch', -6]], opened: [['breakopen', -2]], full: [['no', -8]], glow: [['found', -10, { wet: 0.7 }], ['leak', -14]], sting: [['sting', -4]], hunted: [['growl', 1, { wet: 0.8 }]], bitten: [['bitten', 3, { wet: 0.4 }], ['burst', -5, { wait: 0.1 }]], driven: [['flee', -2, { wet: 0.6 }], ['growl', -9, { wait: 0.2, pitch: 1.2, wet: 0.7 }]], speared: [['spear', -3]], killed: [['kill', 1, { wet: 0.5 }]],
   breathe: [['surface', -8], ['gasp', -6, { wait: 0.3 }]], barrel: [['gasp', -9, { wet: 0.4 }], ['leak', -10, { wait: 0.7 }]], home: [['surface', -4], ['gasp', -5, { wait: 0.35 }], ['slap', -10, { wait: 1.3 }]], blackout: [['burst', 0], ['dark', 3, { wait: 0.2 }]], lost: [['wood', -10]], gone: [['groan', -18, { wet: 0.9 }]],
   // the raft
@@ -18,7 +20,7 @@ export const EVENTS = {
 export const BUILD = { widen: [['wood', -4], ['lash', -7, { wait: 0.18 }]], under: [['over', -7], ['lash', -7, { wait: 0.6 }]], deck: [['wood', -5], ['hammer', -7, { wait: 0.15 }]], gear: [['hammer', -7], ['made', -12, { wait: 0.75 }]] };
 /** What a thing is made of, by ear. Everything else is wood. */
 export const FEEL = { iron: 'metal', copper: 'metal', pewter: 'metal', float: 'clink', glass: 'clink', rock: 'stone', stone: 'stone', mussels: 'stone', sand: 'soft', clay: 'soft', cloth: 'soft', cord: 'soft', plastic: 'soft', bundle: 'soft', skin: 'soft', meal: 'soft', fish: 'fishy', water: 'bottle' };
-export const BUZZ = { take: 18, locked: [12, 40, 12], opened: 50, killed: [40, 30, 120], squall: [30, 50, 60], sting: [30, 30, 30], hunted: [20, 60, 40], bitten: [60, 30, 90], blackout: 300, place: 12, overboard: 40, bite: [20, 40, 20], build: 25, stow: 10, open: 14 };
+export const BUZZ = { take: 18, locked: [12, 40, 12], opened: 50, killed: [40, 30, 120], squall: [30, 50, 60], sting: [30, 30, 30], hunted: [20, 60, 40], bitten: [60, 30, 90], rammed: [50, 30, 60], flare: [14, 60, 14], rear: [25, 40, 25, 40, 25], blackout: 300, place: 12, overboard: 40, bite: [20, 40, 20], build: 25, stow: 10, open: 14 };
 
 /** The sounds of one event. diving: whether you are under water. */
 export function heard(e, diving) {
