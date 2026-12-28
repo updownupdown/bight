@@ -45,7 +45,7 @@ export function makeAboveView() {
 
 /** What stands over the map: the wind in the middle at the top, north, and the way back to the raft once you have moved the map. */
 export function drawMapHud(u, v, { down } = {}) {
-  const { W, safe } = u, out = [], y = u.top, A = v.data; if (!A) return out; windrose(u, u.tall ? W / 2 : (safe.left + topWide(u) + W - safe.right) / 2, u.tall ? y : safe.top, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, u.tall ? y + 30 : safe.top + 34, 17);
+  const { W, safe } = u, out = [], y = u.top, A = v.data; if (!A) return out; windrose(u, u.tall ? (safe.left + 150 + W - safe.right - 46) / 2 : (safe.left + topWide(u) + W - safe.right) / 2, u.tall ? y : safe.top, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, u.tall ? y + 30 : safe.top + 34, 17);
   if (v.astray()) { const b = { id: 'centre', x: W - safe.right - 48, y: (u.tall ? y : safe.top) + 74, w: 48, h: 44 }; out.push(b); u.button({ ...b, icon: 'raft', down: down === 'centre' }); } return out;
 }
 const say = (c, t, x, y, size, color, weight = 500, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); }, dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.3); c.fill(); }, line = (c, x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
