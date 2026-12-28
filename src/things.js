@@ -37,6 +37,12 @@ export const THINGS = {
   hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5, stays: true },
   kiln:    { name: 'Kiln', wet: 7, dry: 4.4, w: 1.2, h: 1, stays: true },
   still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8, stays: true },
+  // What the raft has from the first day, and what catches rain and sun. They only stand on the deck seen from above.
+  mast:    { name: 'Mast', wet: 0, dry: 0, w: 0.4, h: 3, stays: true, fixed: true },
+  pole:    { name: 'Fishing pole', wet: 0, dry: 0, w: 0.4, h: 1.4, stays: true, fixed: true },
+  bedroll: { name: 'Bedroll', wet: 0, dry: 0, w: 0.8, h: 0.1, stays: true, fixed: true },
+  solar:   { name: 'Glass still', wet: 1, dry: 0.6, w: 0.8, h: 0.6, stays: true },
+  rain:    { name: 'Rain catcher', wet: 1, dry: 0.6, w: 0.9, h: 1.2, stays: true },
 };
 
 /** How many of a kind one place holds, in the bag and in a chest alike. */
