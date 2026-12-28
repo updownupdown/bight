@@ -4,7 +4,7 @@ import { clamp, lerp, ramp } from '../util.js';
 import { hour as colours } from '../look/hours.js';
 import { makeNoise } from '../look/paint.js';
 import { makeCamera } from './camera.js';
-import { DECK, deckMesh, hullField, SEA, squares } from './deckmesh.js';
+import { coats, DECK, deckMesh, hullField, SEA, squares } from './deckmesh.js';
 import { makeIsoGL } from './gl.js';
 import { C, hash, makeMesh } from './mesh.js';
 import { makeGround } from './ground.js';
@@ -19,14 +19,14 @@ export function makeIso(newCanvas, tone) {
   const cam = makeCamera(), deck = makeMesh(16384), flats = makeMesh(2048), moving = makeMesh(16384), ghost = makeMesh(2048), body = makeBody(), stills = new Map(), talls = new Map(), fades = new Map(), eye = { x: 0, y: 0, s: 0 }, land = makeMesh(8192); let was = '', field = null, t = 0, run = [0, 0], isle = null, slid = 1, splash = null, slow = 0;
   const v = { cam, glass, E, W: 412, H: 915, res: 1, body };
   /** What never moves is built once for each kind, turn and look, and laid down where it stands. */
-  const model = (map, q, part, k = '') => { const id = `${q.id}`, sig = `${q.kind},${q.x},${q.y},${q.turn || 0},${k}`; let o = map.get(id); if (!o || o.sig !== sig) { if (o) E.free(o.m); o = { sig, m: makeMesh(512), seen: 0 }; o.m.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => MODELS[q.kind][part](m, q)); map.set(id, o); } o.seen = t; return o.m; };
+  const model = (map, q, part, k = '') => { const id = `${q.id}`, sig = `${q.kind},${q.x},${q.y},${q.turn || 0},${q.jugs ?? ''},${k}`; let o = map.get(id); if (!o || o.sig !== sig) { if (o) E.free(o.m); o = { sig, m: makeMesh(512), seen: 0 }; o.m.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => MODELS[q.kind][part](m, q)); map.set(id, o); } o.seen = t; return o.m; };
   const drop = map => { for (const [id, o] of map) if (o.seen !== t) { E.free(o.m); map.delete(id); } };
   /** Where the camera should stand. frame: { box: [x0, y0, x1, y1], tall, near, far, room: [left, top, right, bottom] px kept free, still }. */
   v.aim = (frame, dt) => { cam.swing(frame.top || 0, dt); const [l, a, r, b] = frame.room || [0, 0, 0, 0], w = v.W - l - r, h = v.H - a - b, [x0, y0, x1, y1] = frame.box, s = clamp(cam.fit(frame.box, w, h, frame.tall ?? 1.8), frame.far ?? 14, frame.near ?? 62), k = eye.s ? 1 - Math.exp(-dt * (frame.quick || 3.2)) : 1; eye.x += ((x0 + x1) / 2 - eye.x) * k; eye.y += ((y0 + y1) / 2 - eye.y) * k; eye.s += (s - eye.s) * k; cam.x = eye.x; cam.y = eye.y; eye.z = eye.z == null ? frame.z ?? DECK : eye.z + ((frame.z ?? DECK) - eye.z) * k; cam.z = eye.z + (frame.tall ?? 1.8) * 0.34; cam.s = eye.s; const cx = l + w / 2, cy = a + h / 2; cam.cx = v.cx = v.cx == null ? cx : v.cx + (cx - v.cx) * k; cam.cy = v.cy = v.cy == null ? cy : v.cy + (cy - v.cy) * k; return cam.aim(); };
   /** Lays one picture on the glass. */
   v.draw = (ctx, D, now, dt) => {
-    t += dt; const night = now.night || 0, H = colours(tone(now.hour)), p = D.person, wind = now.wind || { x: 0.6, y: 0.4, force: 0.8 }, wd = [wind.x * wind.force, wind.y * wind.force], rain = now.rain || 0, sig = [...D.tiles].sort().join(' ');
-    if (sig !== was) { was = sig; deckMesh(deck, D.tiles); field = hullField(D.tiles); E.hull(field.N, field.bytes); }
+    t += dt; const night = now.night || 0, H = colours(tone(now.hour)), p = D.person, wind = now.wind || { x: 0.6, y: 0.4, force: 0.8 }, wd = [wind.x * wind.force, wind.y * wind.force], rain = now.rain || 0, sig = [...D.tiles].sort().join(' ') + coats(D.skin);
+    if (sig !== was) { was = sig; deckMesh(deck, D.tiles, D.skin); field = hullField(D.tiles); E.hull(field.N, field.bytes); }
     const coast = shore(D, now, dt), solids = [{ m: deck, still: true }, ...(coast ? [{ m: land, still: true, at: coast, noshade: true, slides: coast[1] !== 0 }] : [])], lights = moving.lights = []; moving.clear(); const o = { night, wind: [wind.x, wind.y], blow: now.blow ?? 0.35 };
     for (const q of D.things) { const M = MODELS[q.kind]; if (!M) continue; if (M.still) solids.push({ m: model(stills, q, 'still'), still: true });
       // Tall parts in front of you, or of what you can use, turn thin.
@@ -73,7 +73,7 @@ export function makeIso(newCanvas, tone) {
   function onFoot(ctx, D, now, dt) {
     t += dt; const L = D.land, night = now.night || 0, H = colours(tone(now.hour)), p = D.person, wind = now.wind || { x: 0.6, y: 0.4, force: 0.8 }, wd = [wind.x * wind.force, wind.y * wind.force], rain = now.rain || 0, solids = [], lights = moving.lights = []; moving.clear(); flats.clear(); const patch = patches(flats), R = D.raft;
     if (R) {
-      const sig = [...R.tiles].sort().join(' '); if (sig !== was) { was = sig; deckMesh(deck, R.tiles); field = hullField(R.tiles); E.hull(field.N, field.bytes); } if (moor?.L !== L || moor.sig !== sig) moor = { L, sig, at: berth(L, squares(R.tiles)) }; const at = [...moor.at, 0.04 * Math.sin(t * 0.8)], o = { night, wind: [wind.x, wind.y], blow: 0.15 }; at[2] = 0; solids.push({ m: deck, still: true, at }); aboard.clear(); const own = aboard.lights = [];
+      const sig = [...R.tiles].sort().join(' ') + coats(R.skin); if (sig !== was) { was = sig; deckMesh(deck, R.tiles, R.skin); field = hullField(R.tiles); E.hull(field.N, field.bytes); } if (moor?.L !== L || moor.sig !== sig) moor = { L, sig, at: berth(L, squares(R.tiles)) }; const at = [...moor.at, 0.04 * Math.sin(t * 0.8)], o = { night, wind: [wind.x, wind.y], blow: 0.15 }; at[2] = 0; solids.push({ m: deck, still: true, at }); aboard.clear(); const own = aboard.lights = [];
       for (const q of R.things) { const M = MODELS[q.kind]; if (!M) continue; if (M.still) solids.push({ m: model(stills, q, 'still'), still: true, at }); let fade = 1; if (TALL[q.kind]) { const f = fades.get(q.id) ?? 1, to = covers2(q, p, at) ? 0.24 : 1; fade = f + (to - f) * Math.min(1, dt * 7); if (Math.abs(fade - to) < 0.02) fade = to; fades.set(q.id, fade); } if (M.tall) solids.push({ m: model(talls, q, 'tall'), still: true, at, fade }); if (M.alive && fade < 1) { const m = (q.own ||= makeMesh(1024)).clear(); m.lights = null; m.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => M.alive(m, t, { ...q, ...o, turn: q.sheet ?? 0 })); solids.push({ m, fade, at }); } else if (M.alive) { const n = own.length; aboard.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => M.alive(m, t, { ...q, ...o, turn: q.sheet ?? 0 })); const a = (q.turn || 0) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); for (let i = n; i < own.length; i++) { const l = own[i], x = l[0], y = l[1]; l[0] = at[0] + q.x + x * c - y * s; l[1] = at[1] + q.y + x * s + y * c; l[2] += DECK; } } } lights.push(...own); solids.push({ m: aboard, at });
     }
     const covers = (x, y, z, s) => { if (cam.near(x, y) < cam.near(p.x, p.y) + 0.15) return false; const [X, Y] = cam.place(x, y, z + 2.3 * s), [A, B] = cam.place(p.x, p.y, p.z + SEA + 0.8); return Math.abs(X - A) < cam.s * 1.35 * s && Math.abs(Y - B) < cam.s * 1.9 * s; };

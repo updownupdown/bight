@@ -47,7 +47,7 @@ function make(R) {
 /** The rim of the wheel, and the board in the middle. The handles stand out from the rim as far as R. */
 const dims = R => ({ w1: R - 27, w0: R - 50, p: 41 });
 
-/** o: { spin, held: 'rim' | 'sail', set: how well the sail stands, 0 to 1, raft(c, x, y) }. */
+/** o: { spin, held: 'rim' | 'sail', set: how well the sail stands, 0 to 1, up: false when it is rolled up, raft(c, x, y) }. */
 export function wheel(u, o) {
   const c = u.ctx(), { W, H } = u, { x, y, R } = wheelAt(W, H), D = dims(R), P = make(R), sy = Math.min(H - 27, y - R + 91), show = (p, a, px = x, py = y) => { c.save(); c.translate(px, py); c.rotate(a * Math.PI / 180); c.drawImage(p.e, -p.r, -p.r, p.r * 2, p.r * 2); c.restore(); }, arc = (r, w, col, half = Math.PI) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, -Math.PI / 2 - half, -Math.PI / 2 + half); c.stroke(); };
   const sh = c.createRadialGradient(x, y, R - 40, x, y, R + 46); sh.addColorStop(0, 'rgba(6,10,15,.60)'); sh.addColorStop(1, 'rgba(6,10,15,0)'); c.fillStyle = sh; c.beginPath(); c.arc(x, y, R + 46, 0, TAU); c.fill(); c.fillStyle = 'rgba(12,14,20,.58)'; c.beginPath(); c.arc(x, y, D.w0 + 4, 0, TAU); c.fill(); c.lineCap = 'butt';
@@ -55,5 +55,5 @@ export function wheel(u, o) {
   show(P.helm, o.spin); const g = c.createLinearGradient(0, y - R, 0, H); g.addColorStop(0, 'rgba(255,232,190,.20)'); g.addColorStop(0.45, 'rgba(255,232,190,0)'); g.addColorStop(1, 'rgba(8,8,14,.42)'); arc((D.w0 + D.w1) / 2, D.w1 - D.w0, g); if (o.held === 'rim') arc(D.w1 - 0.5, 2, '#f2c46dd0', 1.2);
   show(P.plate, 0, x, sy); c.strokeStyle = '#1a100c'; c.lineWidth = 6.4; c.beginPath(); c.arc(x, sy, D.p, 0, TAU); c.stroke(); c.strokeStyle = o.held === 'sail' ? TONE.gold : '#d9bd8c'; c.lineWidth = 4.2; c.beginPath(); c.arc(x, sy, D.p, 0, TAU); c.stroke(); c.strokeStyle = 'rgba(96,66,42,.75)'; c.lineWidth = 1; for (let i = 0; i < 52; i++) { const a = i / 52 * TAU; c.beginPath(); c.moveTo(x + Math.cos(a) * (D.p - 2), sy + Math.sin(a) * (D.p - 2)); c.lineTo(x + Math.cos(a + 0.05) * (D.p + 2), sy + Math.sin(a + 0.05) * (D.p + 2)); c.stroke(); }
   // The sail, seen from above, with your hand on it from side to side.
-  o.raft?.(c, x, sy); for (const [col, lw] of [['rgba(14,9,8,.8)', 5], [o.set > 0.85 ? '#ffffff60' : '#fffffff0', 2.4]]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; for (const q of [-1, 1]) { const X = x + q * (D.p - 11); c.beginPath(); c.moveTo(X, sy - 6); c.lineTo(X + q * 6, sy); c.lineTo(X, sy + 6); c.stroke(); } }
+  o.raft?.(c, x, sy); if (o.up !== false) for (const [col, lw] of [['rgba(14,9,8,.8)', 5], [o.set > 0.85 ? '#ffffff60' : '#fffffff0', 2.4]]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; for (const q of [-1, 1]) { const X = x + q * (D.p - 11); c.beginPath(); c.moveTo(X, sy - 6); c.lineTo(X + q * 6, sy); c.lineTo(X, sy + 6); c.stroke(); } }
 }
