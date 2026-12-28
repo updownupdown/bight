@@ -137,3 +137,11 @@ def torn():
 @shot('spent', 'dive', 'It gives up', 'The fish stops fighting')
 def spent():
     for k in range(2): yield wet(mix((even(rush('389621', 0.2, 1.4, 0.55, 600)), 0, 0), (even(speed(bubbles(k + 1, 1.0), 0.75)), -5, 0.7)), 900, 0.5, 650 + k)
+@shot('popped', 'dive', 'Jellyfish bursting', 'Your spear goes through it')
+def popped():
+    for k, (i, a, b) in enumerate([('148972', 0, 0.6), ('402402', 0, 0.45), ('159663', 0, 0.45), ('361030', 0, 0.35)]): yield wet(mix((even(lp(np.tanh(2 * even(thud(k, 1.05, 700))), 620)), -5, 0), (even(fade(die(lp(speed(snap(cut(i, a, b)), 0.72), 1500), 0.13, 0.05), 0.002, 0.15)), 0, 0.004), (even(speed(bubbles(k + 2, 0.55), 1.05)), -7, 0.07)), 1500, 0.5, 660 + k)
+@shot('cloud', 'dive', 'Silt jar breaking', 'Clay cracks, and mud spreads in the water')
+def cloud():
+    for k, (i, j) in enumerate([('214186', '166510'), ('51161', '401346'), ('214191', '166510')]):
+        shard = mix(*[(even(clank(q, r, 0.03)), -3 * n - 2, 0.03 * n + 0.012 * k) for n, (q, r) in enumerate([(i, 0.62), ('214190', 0.7), ('51161', 0.8)])]); puff = curve(lp(hp(speed(cut('403764', 170 + k, 171.2 + k), 0.45), 70), 480), (0, 0), (0.25, 1), (1.0, 0.6), (2.3, 0))
+        yield wet(mix((even(lp(shard, 2100)), -1, 0), (even(thud(k, 0.6, 500)), -2, 0), (even(fade(lp(speed(snap(cut(j, 0, 0.4)), 0.6), 1200), 0.002, 0.2)), -7, 0.02), (even(puff), -7, 0.1), (even(speed(bubbles(k + 5, 0.9), 0.85)), -13, 0.25)), 1500, 0.6, 670 + k)

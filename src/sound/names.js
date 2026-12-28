@@ -124,6 +124,8 @@ export const NAMES = {
   tow: ["dive", "Cord running out", "The fish runs with your spear"],
   torn: ["dive", "Torn free", "It gets away with the spear out"],
   spent: ["dive", "It gives up", "The fish stops fighting"],
+  popped: ["dive", "Jellyfish bursting", "Your spear goes through it"],
+  cloud: ["dive", "Silt jar breaking", "Clay cracks, and mud spreads in the water"],
   press: ["ui", "Button", "You press a button"],
   pick: ["ui", "Picking", "You choose something"],
   no: ["ui", "Not possible", "That does not work here"],
