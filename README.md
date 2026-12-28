@@ -6,19 +6,20 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 
 ## How it plays
 
-- **Morning: read and choose.** Drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
-- **Sail.** Tap the sail. A raft runs before the wind, and goes well only when the sail is set to it. From the deck you drag the sky to steer and the sail to set it. **From above** you hold a thumb where you want to go and slide along the bottom for the sail. Long, bright streaks on the water are stronger wind. Two fingers zoom.
+- **The raft.** You see it from above and walk about on it: slide a thumb to walk, further out to run, or tap what you want to use. Dive from any edge. Two fingers zoom, and pinching far out opens the map.
+- **Morning: read and choose.** Press Look out and drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
+- **Sail.** Tap Sail at the mast. A raft runs before the wind, and goes well only when the sail is set to it. Hold a thumb where you want to go and slide along the bottom for the sail. On the map, long, bright streaks on the water are stronger wind.
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better.
-- **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a stack in the bag to put it away, or a find in a chest to eat, cook, drink, throw it out or take it to the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one. What you wear is always in the same place, near the bag.
-- **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Tap the raft to place it. Tap a placed piece to take it apart.
+- **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a thing to see what it is and what you can do with it. Hold it and drag to move it between bag, chests and belt; the place it would land lights up. The arrow empties the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one.
+- **Build.** The build menu shows every piece, what it takes and what you have, and where it would go. The raft grows square by square. Tap a square or a piece to move it, turn it or take it apart.
 - **Dive.** Press the round buttons, or steer with one thumb and hold the other down: **Buttons on screen** in the menu switches between the two. To take something, hold until its ring closes. Your bag holds six stacks. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. If the air runs out, what you carried lies below until you fetch it. Back on the raft, the inventory opens, and the arrow moves everything over. A new voyage begins over a wreck.
-- **Fish.** Tap Fish at the rod. You see the sea from the side, and who is down there. Draw your thumb back and flick to cast: the further back, the further out. With the **wooden pole**, bob the bait gently until one bites, flick up when the float goes under, then flick up each time the fish turns toward you. The **reel pole**, a step of the tech tree, casts twice as far and sinks to the big ones: circle your thumb to reel, lift it while the fish runs. The big ones come up at dawn and dusk.
-- **Trees.** On a green island, press Chop at a tree and pick the side it falls to: it takes along any tree it falls against. Then swing when the axe is at the gold. Three clean swings give one more log.
+- **Fish.** Tap Fish at the rod. Your thumb tips the rod and nothing else: bring it back and swing it forward to cast, raise and lower it to move the bait, raise it quickly when it bends hard. In a fight, lower it while the fish runs and raise it when it turns. The **reel pole**, a step of the tech tree, casts twice as far, sinks to the big ones, and has a wheel for a second finger. The big ones come up at dawn and dusk.
+- **Trees.** Hold Chop, and the axe swings by itself. Let go as the ring turns gold and it bites deeper: a good rhythm fells a tree in about half the swings.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
 - **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
-- **The raft carries it all.** A heavy load slows it, and that is all: it never sinks and never loses a thing. It starts small and can grow to nearly three times its length.
+- **The raft carries it all.** A heavy load slows it, and that is all: it never sinks and never loses a thing. More deck carries more, and is a little slower.
 
 Going hungry or thirsty costs breath the next day. It never kills you.
 
@@ -40,7 +41,9 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | `src/sea.js` | Where things lie, wind and weather, signs, how the raft sails |
 | `src/places.js` | What each kind of place gives and risks, as data |
 | `src/site.js`, `src/dive.js` | A place to dive, and one dive in it |
-| `src/raft.js`, `src/things.js` | Balance and cargo, and what everything weighs |
+| `src/deck.js`, `store.js`, `things.js` | The raft as squares you walk on, what stands on it, the chests, and what everything weighs |
+| `src/deckview.js`, `src/iso/` | Where you look at it from, and the full look from above |
+| `src/raft.js` | The raft of older voyages, seen from the side. `fromSide` in `deck.js` moves them over |
 | `src/tech.js` | The tech tree, as data |
 | `src/above.js` | The sea from above as plain data, in metres and true to scale |
 | `src/draw.js`, `seaview.js`, `aboveview.js` | Plain drawings of the dive, the deck and the view from above |
@@ -66,6 +69,7 @@ Every sound is made by code in `src/sound/bank.js` when the game starts, away fr
 
 - **Gear** (`g.gear` in `src/run.js`): four slots that take no room in the bag: hand (spear, harpoon or iron bar, one at a time), face, feet and belt. `g.fits(slot)` lists what could go there, `g.swap(slot)` takes the next. A dive has only what is in its slot.
 - **Islands on foot**: `src/isle.js` lays one out as plain data, `src/walk.js` is going about on it, `src/isleview.js` draws it and `src/walkhud.js` is what is on the glass. Nothing there hurts you: daylight is the limit (`WALKING` hours a second), and whoever is still ashore at `DROWSY` falls asleep there. Only green islands so far (`WALKED`), the others are still errands. Raise `LAYOUT` when the layout changes, so old voyages get a fresh island.
+- **Islands from above** (`src/land.js`, `roam.js`, `landview.js`): squares with heights, walked in every direction. In Dev mode for now.
 - `tools/walker.mjs` walks an island by itself; the tests use it to reach every single thing on many islands.
 
 ## Hints and dev mode
