@@ -24,7 +24,7 @@ export const LANDS = {
       climbs() { K.face(2.4, 5, is('wood'), c => c.kind === 'grass' && V(c) > -7 && V(c) < 4, r.range(-4, 1)); K.face(2.2, 5.5, top, is('wood'), r.range(0, 3)); K.face(1.4, 6.5, is('wood'), is('clay'), 20) || K.face(1.4, 6.5, is('wood', 'rock'), is('clay'), 8); K.face(1.2, 4, is('clay'), c => c.kind === 'sand' && V(c) > side, 10); },
       fill() {
         const { lay, spot, find } = K, beach = c => c.kind === 'sand' && V(c) < side, cove = c => c.kind === 'sand' && V(c) > side, wood = is('wood'), meadow = is('grass'); K.peak(top);
-        for (const k of ['timber', r.pick(['plastic', 'cord'])]) lay(k, find(beach)); spot('sand', find(beach, 2), 2); spot('spring', find(c => meadow(c) && K.U(c) < 21, 2), Infinity); lay('rock', find(meadow)); spot('tree', find(meadow, 2.4), 1); const at = find(camp.length ? camp.filter(c => K.L.home.far.has(c)) : wood, 1); if (at) { spot('tools', at, 1); K.marks.push({ kind: 'camp', x: at[0], y: at[1], turn: r.range(0, 6.28) }); lay('iron', find(c => wood(c) && Math.hypot(c.i - at[0], c.j - at[1]) < 3, 0.8)); }
+        for (const k of ['timber', r.pick(['plastic', 'cord'])]) lay(k, find(beach)); spot('sand', find(beach, 2), 2); spot('spring', find(c => meadow(c) && K.U(c) < 21, 2), Infinity); lay('rock', find(meadow)); spot('tree', find(meadow, 2.4), 1); const at = find(camp.length ? camp.filter(c => K.L.home.far.has(c)) : wood, 1); if (at) { spot('tools', at, 1); K.props.push({ kind: 'camp', x: at[0], y: at[1], turn: r.range(0, 6.28) }); lay('iron', find(c => wood(c) && Math.hypot(c.i - at[0], c.j - at[1]) < 3, 0.8)); }
         for (let i = 0; i < 4; i++) spot('tree', find(wood, 2.4), 1); for (let i = 0; i < 2; i++) spot('clay', find(is('clay'), 1.8), 2); lay('rock', find(top)); lay(r.pick(['copper', 'pewter']), find(top, 2)); for (const k of ['float', 'cloth', 'barrel', r.pick(['cord', 'plastic'])]) lay(k, find(cove, 1.2)); spot('sand', find(cove, 1.6), 2); locked(K, find(cove, 1.8)); lay(r.pick(['copper', 'cloth']), find(wood, 2));
       },
     };
@@ -48,13 +48,13 @@ export const LANDS = {
   clay(K) {
     const { r, wob, V, U } = K, mid = r.range(-2.5, 2.5), Z = [1.35, 2.7, 4.05, 5.3];
     K.shape(12.6, 12.2, (u, v, rim) => {
-      const bed = mid + 1.6 * Math.sin(u * 0.33 + wob(1, 1)), d = Math.abs(v - bed), low = clamp(0.1 + (1 - rim) * 3.6, 0.1, 0.95), run = clamp(0.12 + (24.5 - u) * 0.1, 0.12, 2.2); if (u > 24.2 + 0.6 * wob(v, 1)) return d < 0.9 && rim < 0.93 ? [0.1, 'stream'] : [low, 'sand']; if (u > 6.5 && d < 0.75) return [run, 'stream']; if (u > 6 && d < 2.1 + 0.3 * wob(u, 2)) return [run + 0.12, 'clay'];
+      const bed = mid + 1.6 * Math.sin(u * 0.33 + wob(1, 1)), d = Math.abs(v - bed), low = clamp(0.1 + (1 - rim) * 3.6, 0.1, 0.95), run = clamp(0.12 + (24.5 - u) * 0.1, 0.12, 2.2); if (u > 24.2 + 0.6 * wob(v, 1)) return d < 0.9 && rim < 0.93 ? [0.1, 'water'] : [low, 'sand']; if (u > 6.5 && d < 0.75) return [run, 'water']; if (u > 6 && d < 2.1 + 0.3 * wob(u, 2)) return [run + 0.12, 'clay'];
       if (rim > 0.93) return [low, 'sand']; const back = (24.6 - u) / 4.4 + (d - 2) * 0.12 + 0.16 * wob(v, 3), s = clamp(Math.floor(back), 0, 3); return [Z[s] + 0.05 * wob(u, 4), s > 1 && (back % 1 > 0.35 || s === 3) ? 'grass' : 'clay'];
     });
     return { needs: ['clay', 'spring', 'tree'], lush: 150, grows: { clay: ['stone', 'grass', 'grass'] },
       climbs() { K.face(1.6, 3.6, c => c.h > Z[2] - 0.3, c => c.kind === 'clay' && c.h < 2.6, mid - 3); K.face(1.6, 3.6, c => c.h > Z[2] - 0.3, c => c.kind === 'clay' && c.h < 2.6, mid + 3); },
       fill() {
-        const { lay, spot, find } = K, beach = is('sand'), bank = c => c.kind === 'clay' && c.h > 1, top = c => c.kind === 'grass'; K.peak(c => c.h > Z[3] - 0.4); const bed = K.all(c => c.kind === 'stream' && K.L.home.far.has(c)).sort((a, b) => U(a) - U(b)); if (bed[0]) spot('spring', find(bed.slice(0, 4), 0), Infinity);
+        const { lay, spot, find } = K, beach = is('sand'), bank = c => c.kind === 'clay' && c.h > 1, top = c => c.kind === 'grass'; K.peak(c => c.h > Z[3] - 0.4); const bed = K.all(c => c.kind === 'water' && K.L.home.far.has(c)).sort((a, b) => U(a) - U(b)); if (bed[0]) spot('spring', find(bed.slice(0, 4), 0), Infinity);
         for (let i = 0; i < 6; i++) spot('clay', find(bank, 2.4), 2); spot('sand', find(beach, 2.4), 2); lay('timber', find(beach, 2)); lay(r.pick(['plastic', 'cloth']), find(beach, 2)); lay('mussels', find(beach, 2)); spot('tree', find(top, 2.4), 1); spot('tree', find(top, 2.4), 1); lay('rock', find(c => c.kind === 'clay' && c.h < 1.2, 2)); lay('bone', find(top, 2)); lay('copper', find(c => c.h > Z[3] - 0.4, 2)); if (K.n > 0 && r.chance(0.5)) locked(K, find(top, 2.5));
       },
     };
@@ -67,8 +67,8 @@ export const LANDS = {
     return { needs: ['sand', 'tree', 'look'], lush: 170, birds: 7, grows: { grass: ['grass', 'grass', 'grass', 'bush'], sand: ['grass', 'grass', 'stone'] },
       climbs() {},
       fill() {
-        const { lay, spot, find, marks, solids } = K, sand = is('sand'), high = c => c.h > 0.9, shore = c => c.h < 0.5; K.peak(() => true); const hull = find(c => sand(c) && c.h > 0.3 && c.h < 0.9 && Math.abs(V(c)) > 4, 3); if (hull) { marks.push({ kind: 'ribs', x: hull[0], y: hull[1], turn: r.range(-0.6, 0.6) }); const near = c => Math.hypot(c.i + 0.5 - hull[0], c.j + 0.5 - hull[1]) < 4 && Math.hypot(c.i + 0.5 - hull[0], c.j + 0.5 - hull[1]) > 1.2; lay('timber', find(near, 1)); lay('iron', find(near, 1)); lay('cloth', find(near, 1)); if (K.n > 0) locked(K, find(near, 1.4)); }
-        for (let i = 0; i < 5; i++) spot('sand', find(c => sand(c) && c.h > 0.3, 2.4), 2); for (let i = 0; i < 5; i++) spot('tree', find(high, 2.4), 1); for (const k of ['float', 'float', 'plastic', 'cord', 'barrel']) lay(k, find(shore, 2)); lay('mussels', find(shore, 2)); lay('mussels', find(shore, 2)); lay('bone', find(sand, 2));
+        const { lay, spot, find, props, solids } = K, sand = is('sand'), high = c => c.h > 0.9, shore = c => c.h < 0.5; K.peak(() => true); const hull = find(c => sand(c) && c.h > 0.3 && c.h < 0.9 && Math.abs(V(c)) > 4, 3); if (hull) { props.push({ kind: r.pick(['ribs', 'ribs', 'hull']), x: hull[0], y: hull[1], turn: r.range(-0.6, 0.6) }); const near = c => Math.hypot(c.i + 0.5 - hull[0], c.j + 0.5 - hull[1]) < 4 && Math.hypot(c.i + 0.5 - hull[0], c.j + 0.5 - hull[1]) > 1.2; lay('timber', find(near, 1)); lay('iron', find(near, 1)); lay('cloth', find(near, 1)); if (K.n > 0) locked(K, find(near, 1.4)); }
+        for (let i = 0; i < 5; i++) spot('sand', find(c => sand(c) && c.h > 0.3, 2.4), 2); for (let i = 0; i < 5; i++) spot('tree', find(high, 2.4), 1); for (const q of K.L.spots) if (q.kind === 'tree') q.palm = true; const mast = r.chance(0.5) && find(shore, 3); if (mast) props.push({ kind: 'mast', x: mast[0], y: mast[1], turn: r.range(0, 6.28) }); for (const k of ['float', 'float', 'plastic', 'cord', 'barrel']) lay(k, find(shore, 2)); lay('mussels', find(shore, 2)); lay('mussels', find(shore, 2)); lay('bone', find(sand, 2));
       },
     };
   },
