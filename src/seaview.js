@@ -1,5 +1,6 @@
 // The picture above water: the horizon you read, the sail you trim, and the raft in front of it.
 // It only reads the game. To give the sea another look, or another point of view, replace this file.
+import { FONT } from './type.js';
 import { clamp, lerp, ramp, seeded } from './util.js';
 import { THINGS } from './things.js';
 import { turn } from './sea.js';
@@ -106,7 +107,7 @@ export function makeSeaView(v) {
     if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); q.hints(ctx, g, ui, t, night);
   };
   /** A word you can press, in the same dress as the buttons. */
-  const pill = (text, x, y, a = 1) => { c.font = '600 15px system-ui, sans-serif'; const w = c.measureText(text).width + 26, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = '#242c3ef2'; c.beginPath(); c.roundRect(x - w / 2, y - 16, w, 32, 14); c.fill(); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); words(text, x, y + 0.5, 15, '#f3ead8', 'center', 600); c.globalAlpha = was; };
+  const pill = (text, x, y, a = 1) => { c.font = `600 15px ${FONT}`; const w = c.measureText(text).width + 26, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = '#242c3ef2'; c.beginPath(); c.roundRect(x - w / 2, y - 16, w, 32, 14); c.fill(); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); words(text, x, y + 0.5, 15, '#f3ead8', 'center', 600); c.globalAlpha = was; };
   /** Everything on the glass above water: marks, names and what a thumb could do here. */
   q.hints = (ctx, g, ui, t, night) => {
     c = ctx; k.use(ctx); const sail = g.phase === 'sail', W = v.W, y = q.level(), e = g.raft.width / 2, marks = q.marks(g);

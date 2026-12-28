@@ -17,6 +17,7 @@ import { makeUI, inside } from './ui.js';
 import { drawMenu, drawTop } from './menu.js';
 import { drawBar, barHeight } from './bar.js';
 import { safeArea } from './safe.js';
+import { FONT, loadFont } from './type.js';
 
 export const VERSION = '0.5.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
@@ -190,7 +191,7 @@ function hud() {
   // What came up with you waits for an answer.
   if (wait) { const n = g.haul.reduce((q, h) => q + (h.n || 1), 0), w = view.tall ? 172 : 150, h = 50, y = view.tall ? H - foot - h - 10 : H - kit.safe.bottom - h * 2 - 8, x = view.tall ? W / 2 - (w + 122) / 2 : W - kit.safe.right - w, a = { id: 'stow', x, y, w, h }, b = view.tall ? { id: 'leave', x: x + w + 10, y, w: 112, h } : { id: 'leave', x, y: y + h + 8, w, h }; buttons.push(a, b); kit.button({ ...a, text: n > 1 ? `Stow all ${n}` : 'Stow it', icon: 'chest', kind: 'main', down: pressed?.[1] === 'stow' }); kit.panel(b.x, b.y, b.w, b.h, 14); kit.button({ ...b, text: 'Leave it', kind: 'quiet', down: pressed?.[1] === 'leave' }); }
   kit.W = W; if (beside) { beside.draw(kit, 1 / 60, view.tall ? foot : 0); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
-  const text = note?.text || (shade > 0.4 ? '' : advice()); if (text) { const size = 16, free = view.tall || !beside ? W : W - beside.size, room = free - (view.tall ? 56 : beside ? 90 : 330), parts = []; cx.font = `500 ${size}px system-ui, sans-serif`; let row = ''; for (const w of text.split(' ')) { if (row && cx.measureText(`${row} ${w}`).width > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); const y = view.tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22), bw = Math.max(...parts.map(p => cx.measureText(p).width)) + 28; cx.globalAlpha = note ? Math.min(1, note.t * 2) : 1; cx.fillStyle = '#04090cb0'; cx.beginPath(); cx.roundRect(free / 2 - bw / 2, y - 17, bw, parts.length * 22 + 12, 12); cx.fill(); parts.forEach((p, i) => view.words(p, free / 2, y + i * 22, size, '#eaf2ed')); cx.globalAlpha = 1; }
+  const text = note?.text || (shade > 0.4 ? '' : advice()); if (text) { const size = 16, free = view.tall || !beside ? W : W - beside.size, room = free - (view.tall ? 56 : beside ? 90 : 330), parts = []; cx.font = `500 ${size}px ${FONT}`; let row = ''; for (const w of text.split(' ')) { if (row && cx.measureText(`${row} ${w}`).width > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); const y = view.tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22), bw = Math.max(...parts.map(p => cx.measureText(p).width)) + 28; cx.globalAlpha = note ? Math.min(1, note.t * 2) : 1; cx.fillStyle = '#04090cb0'; cx.beginPath(); cx.roundRect(free / 2 - bw / 2, y - 17, bw, parts.length * 22 + 12, 12); cx.fill(); parts.forEach((p, i) => view.words(p, free / 2, y + i * 22, size, '#eaf2ed')); cx.globalAlpha = 1; }
 }
 
 // ---- the clock
@@ -214,7 +215,7 @@ export function frame(now) {
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
 function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); view.words(sound.says(), W / 2, H - 20, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
-fresh(opts.has('sea') ? null : read('bight-run')); sound.set(!keep.quiet); resize(); if (!opts.has('still')) requestAnimationFrame(loop);
+fresh(opts.has('sea') ? null : read('bight-run')); sound.set(!keep.quiet); resize(); loadFont(() => { if (!opts.has('still')) requestAnimationFrame(loop); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // A newer release takes over at once, unless a game is under way.
   const had = navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !begun) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {});

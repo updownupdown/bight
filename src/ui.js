@@ -1,7 +1,8 @@
 // Panels, buttons, tabs, slots and icons. Every screen draws through here, so the style lives in one place.
 // It only draws and measures. Which button does what is up to the screens.
 import { clamp } from './util.js';
-const FONT = 'system-ui, sans-serif';
+import { FONT } from './type.js';
+export { FONT };
 export const TONE = { ink: '#f3ead8', dim: '#a9b4b8', faint: '#6f7f87', good: '#9fd8a4', bad: '#f0927c', gold: '#f2c46d', dark: '#182028' };
 const PANEL = '#161c2af4', LIT = '#232b3df4', EDGE = '#f3ead84a', FIELD = '#2b3447', PLAIN = '#2f394e', PLAINLOW = '#242c3e', GOLDLOW = '#d99a4c';
 
