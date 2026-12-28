@@ -59,6 +59,7 @@ const lift = e => {
   if (look?.id === id) { const tap = ok && look.far <= 7; look = null; if (tap) sighted(x, y); return; } if (trim?.id === id) trim = null; if (lean?.id === id) lean = null; input.up(id, !ok);
 };
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, lift);
+addEventListener('pointerup', () => sound.start());   // on a touch screen, sound may only begin once the finger lifts
 for (const n of ['contextmenu', 'touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
   if (e.repeat) return; sound.start(); if (sheet()) { if (e.key === 'Escape') close(); return; } const deck = g.phase === 'deck' && !menu;
@@ -109,7 +110,7 @@ function feeding() {
 function drop(lost) {
   const it = drag.it, d = drag, tap = !lost && Math.hypot(d.x - d.x0, d.y - d.y0) < 9 && d.t < 0.35, feed = lost || tap ? null : feeding(), h = lost || tap ? null : hover(); drag = null; const home = () => { if (d.from === 'haul') g.haul.push(it); else if (!g.raft.put(it, d.from, d.home)) g.raft.stow(it); };
   if (feed) { home(); const on = g.raft.deck.find(a => a === it) || g.raft.deck.find(a => a.kind === it.kind); if (d.from === 'haul') { g.haul.splice(g.haul.indexOf(it), 1); g.raft.stow(it); } g[feed.how](on || it); save(); return; }
-  if (tap) { if (d.from === 'haul') { g.raft.stow(it); sound.play({ type: 'place' }); teach('stow'); } else { home(); if (it.kind === 'still') { if (!g.boil()) tell(g.raft.count('timber') ? 'Too late to boil tonight.' : 'The still needs a timber to burn.', 2); } else tell(about(it), 2.6); } save(); return; }
+  if (tap) { if (d.from === 'haul') { g.raft.stow(it); sound.play({ type: 'place', it }, g); teach('stow'); } else { home(); if (it.kind === 'still') { if (!g.boil()) tell(g.raft.count('timber') ? 'Too late to boil tonight.' : 'The still needs a timber to burn.', 2); } else tell(about(it), 2.6); } save(); return; }
   if (!h && it.kind === 'timber' && Math.abs(local(d.x, d.y)[0]) > g.raft.width / 2 - 0.1 && g.raft.width >= g.raft.most) tell(g.own('outrigger') ? 'The raft is as wide as it can be.' : 'Any wider and one hull will not hold it. An outrigger would.', 3);
   if (!h) { if (d.from !== 'haul' && Math.abs(local(d.x, d.y)[0]) > g.raft.width / 2 + 0.6) g.haul.push(it); else home(); return; }
   if (h.kind === 'bundle' && it.kind === 'plastic') { it.n -= NET; if (it.n > 0) home(); g.raft.put(thing('bundle', 0, 0, { pin: 0 }), 'under', h.x); tell('Six bottles in a net. It lifts more than a barrel.', 2.6); }
@@ -132,7 +133,7 @@ function press(id, m = {}) {
 const tell = (text, long = 3.4, hold = false) => { if (!note?.hold || hold) note = { text, t: long, hold }; }, teach = k => { if (!taught[k]) { taught[k] = 1; keep.lessons = taught; store(); } };
 function hear() {
   for (const e of g.events.splice(0)) {
-    if (e.type === 'anchored') chart.stop(); sound.play(e); const what = e.it && THINGS[e.it.kind].name.toLowerCase(), many = e.it?.n > 1 ? `${what} ×${e.it.n}` : what;
+    if (e.type === 'anchored') chart.stop(); sound.play(e, g); const what = e.it && THINGS[e.it.kind].name.toLowerCase(), many = e.it?.n > 1 ? `${what} ×${e.it.n}` : what;
     if (e.type === 'take') { teach('take'); const w = THINGS[e.it.kind].wet; if (!taught['w' + e.it.kind]) { teach('w' + e.it.kind); tell(w < -0.5 ? `${THINGS[e.it.kind].name}: it lifts you.` : w > 1 ? `${THINGS[e.it.kind].name}: it drags you down.` : `${THINGS[e.it.kind].name}.`, 2.2); } }
     if (e.type === 'drop') teach(e.it.kind === 'stone' ? 'stone' : 'drop'); if (e.type === 'full') tell('The cord is full.'); if (e.type === 'glow') tell('Your jar is brighter.', 2);
     if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your haul lies on the rocks below. You can go back for it.' : !e.lay ? 'You blacked out. Your haul went into the deep.' : 'You blacked out. Some of your haul lies on the rocks. The rest went into the deep.', 6, true); view.flash = 1; } if (e.type === 'home' && !e.n) tell('Nothing this time.');
@@ -169,7 +170,7 @@ function hud() {
 // ---- the clock
 export function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0), t0 = performance.now(); last = now;
-  if (sheet()) { sound.tick(dt, null, 0); hear(); toPicture(); sheet().draw(cx, dt); return count(t0); }
+  if (sheet()) { sound.tick(dt, g, 0, true); hear(); toPicture(); sheet().draw(cx, dt); return count(t0); }
   if (!menu) {
     bank += dt; while (bank >= STEP) {
       bank -= STEP; if (shade > 0) shade -= STEP; input.read(STEP, ask); if (drag) drag.t += STEP; ask.want = ask.trim = undefined;
@@ -178,14 +179,14 @@ export function frame(now) {
       ask.hover = g.phase === 'deck' ? hover() : null; if (ask.hover?.how === 'widen') ask.hover = null;
       g.step(STEP, ask); if (note && (note.t -= STEP) <= 0) note = null; if (view.flash > 0) view.flash -= STEP * 0.7;
     }
-    const d = g.phase === 'dive' ? g.dive : null; sound.tick(dt, d?.y ?? null, d ? view.fear : 0); hear();
-  }
+    sound.tick(dt, g, g.phase === 'dive' ? view.fear : 0); hear();
+  } else sound.tick(dt, g, 0, true);
   const h = input.hand; ui.thumb = g.phase === 'dive' ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.hold = g.dive && g.phase === 'dive' && h && g.dive.held.length ? clamp(g.dive.wait / 0.32, 0, 1) : 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover(); ui.feed = feeding()?.at || null;
   toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.draw(cx, menu ? 0 : dt); } else view.draw(cx, g, ui, menu ? 0 : dt); hud(); count(t0);
 }
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
-function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }
+function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); view.words(sound.says(), W / 2, H - 20, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fresh(opts.has('sea') ? null : read('bight-run')); sound.set(!keep.quiet); resize(); if (!opts.has('still')) requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

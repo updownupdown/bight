@@ -51,3 +51,7 @@ node tools/days.mjs        # ten days each for those who read the sky well, badl
 ```
 
 Pushing to `main` runs the tests and publishes to GitHub Pages.
+
+## Sound
+
+Every sound is made by code in `src/sound/bank.js` when the game starts, away from the game's own thread. There are no recordings, so there is nothing to credit. `src/sound.js` mixes them from the state of the game: wind, sea, place, hour, depth. `test/sound.test.mjs` measures them for gaps, clicks and loudness. Add `?stats` to the address to see how the sound is doing.

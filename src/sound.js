@@ -1,33 +1,109 @@
-// Just enough sound to feel the dive: water that dulls with depth, a heart, a breath.
-import { lerp } from './util.js';
-export function makeSound() {
-  let a = null, noise, low, vol, next = 0; const s = { on: true };
+// The sound of it all: what plays, how loud, from which side, through how much water. The sounds themselves are made in sound/bank.js.
+// Loops run all the time and only their loudness moves, so nothing starts, stops or cuts. Everything ends in one limiter.
+import { clamp, lerp, ramp } from './util.js';
+import { SR, db } from './sound/dsp.js';
+import { LOOPS, ORDER, bake, reverb } from './sound/bank.js';
+
+const MASTER = 0.9, HUSH = 0.35, OFF = -90;
+/** Straight up to 0.7, then bending, so nothing can pass 0.95 however much plays at once. */
+const CEILING = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1, v = Math.abs(x); return Math.sign(x) * (v < 0.7 ? v : 0.7 + 0.25 * Math.tanh((v - 0.7) / 0.25)); });
+/** What an event sounds like: [sound, dB, options]. wait: seconds. wet: how much of the room under water. pitch: how far takes differ. */
+const EVENTS = {
+  drop: [['tap', -4], ['leak', -12, { wait: 0.1 }]], pry: [['pry', -5]], locked: [['rattle', -3]], opened: [['burstopen', 0]], full: [['no', -6]], glow: [['glow', -5, { wet: 0.6 }], ['leak', -16]], sting: [['sting', -3]], hunted: [['growl', 0, { wet: 0.7 }]], bitten: [['bite', 3], ['burst', -4, { wait: 0.1 }]], driven: [['flee', -1], ['growl', -6, { wait: 0.1, pitch: 1.2 }]], speared: [['spear', -1]], killed: [['kill', 2]],
+  breathe: [['up', -6], ['gasp', -3, { wait: 0.12 }]], barrel: [['gasp', -6, { wet: 0.5 }], ['leak', -10, { wait: 0.7 }]], home: [['up', -3], ['gasp', -4, { wait: 0.15 }], ['slap', -8, { wait: 0.8 }]], blackout: [['burst', 2], ['dark', 2, { wait: 0.15 }]], lost: [['tap', -8]], gone: [['groan', -20, { wet: 0.9 }]],
+  hook: [['throw', -9], ['plop', -8, { wait: 0.5 }]], hooked: [['slap', -7], ['wood', -6, { wait: 0.14 }]], cast: [['throw', -12], ['plop', -11, { wait: 0.42 }]], bite: [['tug', -1], ['plop', -5, { wait: 0.18 }]], landed: [['reel', -8], ['fishy', -4, { wait: 0.45 }]], slipped: [['plop', -6], ['tug', -14]], reeled: [['reel', -9]],
+  sailing: [['sailup', -4], ['strain', -10, { wait: 0.7 }]], near: [['land', -9]], anchored: [['anchor', -4]], squall: [['thunder', 2], ['gust', -4]], caught: [['water', -6]], overboard: [['over', 1]], arrive: [['land', -9]],
+  dusk: [['dusk', -9]], dawn: [['dawn', -9]], fetched: [['soft', -6], ['wood', -8, { wait: 0.2 }]], cooked: [['sizzle', -7]], boiled: [['boil', -5]], nowood: [['no', -5]], ate: [['eat', -8]], drank: [['drink', -6]], noted: [['scratch', -12]], learned: [['learned', -6], ['scratch', -14]], made: [['hammer', -6], ['made', -7, { wait: 0.75 }]],
+  open: [['open', -5]], shut: [['shut', -5]], stow: [['stow', -7]], toss: [['toss', -4]], place: [['wood', -4]], undo: [['slideback', -9], ['wood', -11, { wait: 0.05 }]], select: [['press', -13]], no: [['no', -7]], panel: [['slide', -13]], unpanel: [['slideback', -14]], press: [['press', -13]],
+};
+const BUILD = { widen: [['wood', -3], ['lash', -5, { wait: 0.18 }]], under: [['over', -7], ['lash', -6, { wait: 0.5 }]], deck: [['wood', -4], ['hammer', -6, { wait: 0.15 }]], gear: [['hammer', -5], ['made', -9, { wait: 0.75 }]] };
+/** What a thing is made of, by ear. */
+export const FEEL = { iron: 'metal', copper: 'metal', pewter: 'metal', float: 'clink', glass: 'clink', rock: 'stone', stone: 'stone', sand: 'soft', clay: 'soft', cloth: 'soft', cord: 'soft', plastic: 'soft', bundle: 'soft', skin: 'soft', bone: 'wood', mussels: 'stone', fish: 'fishy', meal: 'soft', water: 'water' };
+const BUZZ = { take: 18, locked: [12, 40, 12], opened: 50, killed: [40, 30, 120], squall: [30, 50, 60], sting: [30, 30, 30], hunted: [20, 60, 40], bitten: [60, 30, 90], blackout: 300, place: 12, overboard: 40, bite: [20, 40, 20], build: 25, stow: 10, open: 14 };
+
+/** How loud each loop is, in dB, from the state of the game. Pure, so it can be tested. */
+export function scene(g, fear = 0) {
+  const q = Object.fromEntries(Object.keys(LOOPS).map(k => [k, OFF])); if (!g) return { ...q, sea: -10, lap: -12, wind: -16, depth: 0, below: false }; const d = g.phase === 'dive' ? g.dive : null, up = (k, v) => { q[k] = Math.max(q[k], v); };
+  if (d) {
+    const deep = clamp(d.y / 26, 0, 1), dark = Math.max(g.night || 0, g.sinking?.() || 0); up('under', lerp(-4, -17, deep) - 2 * dark); up('deep', lerp(-22, -5, Math.sqrt(deep))); if (fear > 0.03) up('dread', lerp(-26, -7, clamp(fear, 0, 1)));
+    const t = g.place?.trait, k = g.place?.kind; if (t === 'reef') up('crackle', lerp(-8, -14, deep)); else if (t === 'mussel' || t === 'rocky') up('crackle', -15); else if (k === 'shoal' || k === 'island') up('crackle', -21); return { ...q, depth: d.y, below: true };
+  }
+  const force = g.wind?.().force ?? 0.8, sq = g.squall?.() || 0, night = g.night || 0, s = g.phase === 'sail' ? g.sail : null, blow = clamp((force - 0.5) / 1.3, 0, 1), tilt = Math.abs(g.raft?.tilt || 0);
+  up('sea', lerp(-11, -5, blow) + 4 * sq - 2.5 * night); up('lap', -9 + (s ? 2 : 0) - 2 * night + 3 * sq); up('wind', lerp(-19, -8, blow) + 5 * sq - 2 * night); if (force > 0.75) up('rope', lerp(-30, -17, ramp(force, 0.75, 1.7)) + (s ? 3 : 0));
+  if (s) { up('wake', lerp(-28, -6, clamp((s.speed || 0) / 2.4, 0, 1))); const set = s.pull?.set ?? 1; if (set < 0.62) up('flap', lerp(-9, -30, clamp(set / 0.62, 0, 1)) + 5 * blow); } if (sq > 0.02) up('rain', lerp(-20, 1, clamp(sq * 1.8, 0, 1))); if (g.sky?.rain) up('rain', -9);
+  if (!s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-21, -11, night)); return { ...q, depth: 0, below: false, rock: tilt };
+}
+
+export function makeSound({ context, make } = {}) {
+  let a = null, master, limit, air, water, wet, dry, fog, clock = 0, heart = 0, lastMix = 0, was = null, away = false, still = 0, begun = false; const s = { on: true }, bank = {}, loops = {}, last = {}, wait = {}, recent = {}, ends = [], now = () => a.currentTime;
+  const aim = (p, v, t = 0.3) => p.setTargetAtTime(v, now(), t), running = () => a && a.state === 'running' && s.on;
+  const node = (kind, set, to) => { const n = a[`create${kind}`](); for (const k in set) { if (n[k]?.setValueAtTime) n[k].value = set[k]; else n[k] = set[k]; } if (to) n.connect(to); return n; };
+
   s.start = () => {
-    if (a) { a.resume?.(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; a = new AC();
-    vol = a.createGain(); vol.connect(a.destination); vol.gain.value = s.on ? 0.8 : 0; const N = a.sampleRate * 9 | 0, F = a.sampleRate * 2 | 0, b = a.createBuffer(1, N, a.sampleRate), d = b.getChannelData(0), raw = new Float32Array(N + F);
-    // The end is mixed into the beginning, so the loop has no seam: it used to fade to silence every three seconds.
-    let q = 0; for (let i = 0; i < raw.length; i++) { q = q * 0.97 + (Math.random() * 2 - 1) * 0.03; raw[i] = q * 6; } for (let i = 0; i < N; i++) { const f = i < F ? i / F : 1; d[i] = raw[i] * Math.sqrt(f) + (i < F ? raw[N + i] * Math.sqrt(1 - f) : 0); }
-    noise = a.createBufferSource(); noise.buffer = b; noise.loop = true; low = a.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 420; const g = a.createGain(); g.gain.value = 0.034; noise.connect(low).connect(g).connect(vol); noise.start();
-    // Slow swells that never line up, so it breathes instead of hissing.
-    for (const [f, k] of [[0.071, 0.012], [0.113, 0.009]]) { const o = a.createOscillator(), h = a.createGain(); o.frequency.value = f; h.gain.value = k; o.connect(h).connect(g.gain); o.start(); }
+    begun = true; if (!s.on) return; if (a) { if (!away && s.on && a.state !== 'running') a.resume?.()?.catch?.(() => {}); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!context && !AC) return; try { a = context || new AC({ latencyHint: 'interactive' }); } catch { a = null; return; }
+    // Two limits: a slow one that leans on the loud moments, and a fast one that nothing gets past.
+    // The browser's compressor adds loudness of its own (2.3 and 4.8 dB at these settings), so each is turned down again after it.
+    const top = node('WaveShaper', { curve: CEILING }, a.destination); limit = node('DynamicsCompressor', { threshold: -5, knee: 2, ratio: 20, attack: 0.001, release: 0.09 }, node('Gain', { gain: db(-2.3) }, top)); const lean = node('DynamicsCompressor', { threshold: -20, knee: 14, ratio: 2.6, attack: 0.012, release: 0.3 }, node('Gain', { gain: db(-4.8) }, limit));
+    master = node('Gain', { gain: 0 }, lean); if (s.on) aim(master.gain, MASTER, 0.7); air = node('Gain', { gain: 1 }, master); fog = node('BiquadFilter', { type: 'lowpass', frequency: 2600, Q: 0.4 }, master); water = node('Gain', { gain: 0 }, fog); dry = node('Gain', { gain: 1 }, master); wet = node('Convolver', { normalize: false }, node('Gain', { gain: 0.5 }, fog));
+    bakeAll(); a.addEventListener?.('statechange', () => { if (a.state === 'interrupted') still = 0; });
   };
-  s.set = on => { s.on = on; if (a) vol.gain.setTargetAtTime(on ? 0.8 : 0, a.currentTime, 0.05); };
-  s.sleep = off => { if (a) off ? a.suspend?.() : a.resume?.(); };
-  const tone = (f0, f1, len, loud, type = 'sine', wait = 0) => { if (!a) return; const t = a.currentTime + wait, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(vol); o.start(t); o.stop(t + len + 0.02); };
-  const gasp = () => { if (!a) return; const t = a.currentTime, n = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); n.buffer = noise.buffer; f.type = 'bandpass'; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(2200, t + 0.5); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(1.6, t + 0.25); g.gain.linearRampToValueAtTime(0.001, t + 0.6); n.connect(f).connect(g).connect(vol); n.start(t, 1, 0.7); };
-  const buzz = p => { if (s.on) try { navigator.vibrate?.(p); } catch { /* not on this phone */ } };
-  s.play = e => {
-    const metal = { iron: 1, copper: 1 }[e.it?.kind];
-    if (e.type === 'take') { tone(metal ? 520 : 190, metal ? 380 : 120, metal ? 0.5 : 0.16, 0.25, metal ? 'triangle' : 'sine'); buzz(18); }
-    if (e.type === 'drop') tone(150, 60, 0.3, 0.3); if (e.type === 'pry') tone(90, 70, 0.2, 0.25, 'triangle'); if (e.type === 'glow') { tone(660, 990, 0.5, 0.12); tone(990, 1320, 0.6, 0.08, 'sine', 0.12); }
-    if (e.type === 'locked') { tone(200, 170, 0.09, 0.3, 'triangle'); buzz([12, 40, 12]); } if (e.type === 'opened') { tone(120, 300, 0.4, 0.3, 'triangle'); buzz(50); } if (e.type === 'killed') { tone(200, 40, 0.9, 0.4, 'sawtooth'); buzz([40, 30, 120]); } if (e.type === 'squall') { tone(70, 45, 1.4, 0.35, 'sawtooth'); buzz([30, 50, 60]); }
-    if (e.type === 'sting') { tone(1400, 200, 0.25, 0.2, 'sawtooth'); buzz([30, 30, 30]); } if (e.type === 'hunted') { tone(95, 55, 1.1, 0.35, 'sawtooth'); buzz([20, 60, 40]); } if (e.type === 'bitten') { tone(260, 50, 0.4, 0.5, 'sawtooth'); buzz([60, 30, 90]); }
-    if (e.type === 'breathe' || e.type === 'home') gasp(); if (e.type === 'blackout') { tone(70, 30, 1.6, 0.6); buzz(300); }
-    if (e.type === 'place') { tone(140, 90, 0.14, 0.35); buzz(12); } if (e.type === 'overboard') { tone(240, 60, 0.35, 0.35, 'triangle'); buzz(40); } if (e.type === 'arrive') { tone(330, 330, 0.7, 0.1); tone(440, 440, 0.9, 0.1, 'sine', 0.2); }
+  /** An echo has to be at the phone's own rate; other sounds are converted by the browser. */
+  const suit = c => { const k = SR / a.sampleRate, y = new Float32Array(Math.floor((c.length - 1) / k)); for (let i = 0; i < y.length; i++) { const p = i * k, j = Math.floor(p); y[i] = (c[j] + (c[j + 1] - c[j]) * (p - j)) * Math.sqrt(k); } return y; };
+  function got({ name, take, ch, loop }) {
+    if (name === 'room') ch = ch.map(suit);
+    const b = a.createBuffer(ch.length, ch[0].length, name === 'room' ? a.sampleRate : SR); ch.forEach((c, i) => (b.copyToChannel ? b.copyToChannel(c, i) : b.getChannelData(i).set(c))); if (name === 'room') { wet.buffer = b; return; } (bank[name] ||= [])[take] = b; if (!loop) return;
+    // The same loop twice, from two places in it and a hair apart in speed, left and right: wide, and never the same twice.
+    const to = node('Gain', { gain: 0 }, ['under', 'deep', 'crackle', 'dread'].includes(name) ? water : air); loops[name] = { g: to.gain, at: 0 };
+    [-0.75, 0.75].forEach((pan, i) => { const src = node('BufferSource', { buffer: b, loop: true }, node('StereoPanner', { pan }, node('Gain', { gain: 0.75 }, to))); src.playbackRate.value = i ? 1.013 : 0.991; src.start(0, b.duration * (i ? 0.52 : 0.07)); });
+  }
+  function bakeAll() {
+    if (make) return make(got); const here = () => { got({ name: 'room', take: 0, ch: reverb() }); let i = 0; const next = () => { if (i >= ORDER.length) return; const [name, take] = ORDER[i++]; got({ name, take, ...bake(name, take) }); setTimeout(next, 30); }; setTimeout(next, 0); };
+    try { const w = new Worker(new URL('./sound/baker.js', import.meta.url), { type: 'module' }); let any = false; w.onmessage = e => { any = true; got(e.data); }; w.onerror = e => { e.preventDefault?.(); w.terminate(); if (!any) here(); }; } catch { here(); }
+  }
+
+  /** Plays one take of a sound. where: -1 left to 1 right. */
+  function shot(name, level = 0, { delay = 0, where = 0, room = 0, pitch = 1, vary = 0.05, through = null } = {}) {
+    if (!running()) return; const t0 = now(); for (let i = ends.length - 1; i >= 0; i--) if (ends[i] < t0) ends.splice(i, 1); if (ends.length > 26) return; const takes = (bank[name] || []).filter(Boolean); if (!takes.length) return; let i = Math.floor(Math.random() * takes.length); if (takes.length > 1 && i === last[name]) i = (i + 1) % takes.length; last[name] = i;
+    const t = t0 + delay, src = node('BufferSource', { buffer: takes[i] }), g = node('Gain', { gain: db(level + Math.random() * 2 - 1) }), pan = node('StereoPanner', { pan: clamp(where, -0.85, 0.85) }, through || dry); src.playbackRate.value = pitch * (1 + (Math.random() * 2 - 1) * vary); src.connect(g); g.connect(pan); let send = null; if (room > 0 && wet.buffer) { send = node('Gain', { gain: room }, wet); g.connect(send); }
+    ends.push(t + takes[i].duration); src.onended = () => { g.disconnect(); pan.disconnect(); send?.disconnect(); }; src.start(t);
+  }
+  const buzz = p => { if (s.on && p) try { navigator.vibrate?.(p); } catch { /* not on this phone */ } };
+
+  s.play = (e, g = null) => {
+    buzz(BUZZ[e.type]); if (!running()) return; const t = now(); if (t - (recent[e.type] ?? -9) < 0.05) return; recent[e.type] = t; const d = g?.phase === 'dive' ? g.dive : null, below = was?.below && !['home', 'breathe'].includes(e.type), kind = e.it?.kind, feel = FEEL[kind] || 'wood';
+    const x = e.it ? (d ? (e.it.x - d.x) / 7 : (e.it.x || 0) / 7) : 0; let list = EVENTS[e.type]; if (e.type === 'build') list = BUILD[e.how] || BUILD.deck;
+    if (e.type === 'take') list = d ? [[feel === 'metal' ? 'ring' : feel === 'clink' ? 'clink' : feel === 'stone' ? 'stone' : 'tap', -4], ['leak', -13, { wait: 0.08 }]] : [[feel, -6]];
+    if (e.type === 'stow' || e.type === 'place' || e.type === 'hooked') list = e.type === 'hooked' ? [['slap', -8], [feel, -6, { wait: 0.14 }]] : [[feel, -7], ['stow', -11]]; if (!list) return;
+    for (const [name, level, o = {}] of list) shot(name, level, { delay: o.wait || 0, where: x, room: below ? Math.max(0.35, o.wet || 0) : (o.wet || 0) * 0.3, pitch: o.pitch || 1, through: below ? water : null });
   };
-  s.tick = (dt, depth, fear) => {
-    if (a) low.frequency.setTargetAtTime(depth == null ? 420 : lerp(360, 120, Math.min(1, depth / 30)), a.currentTime, 0.2);
-    if (!(fear > 0.08)) { next = 0; return; } next -= dt; if (next <= 0) { next = lerp(1.05, 0.42, fear); const l = 0.35 + 0.6 * fear; tone(62, 40, 0.16, l); tone(54, 36, 0.18, l * 0.7, 'sine', 0.17); buzz(fear > 0.45 ? [14, 90, 10] : 9); }
+  /** Something small that happens by itself now and then. gap: seconds, from and to. */
+  const often = (name, dt, gap, level, o = {}) => { if (wait[name] == null) wait[name] = gap[0] + Math.random() * (gap[1] - gap[0]); if ((wait[name] -= dt) > 0) return false; wait[name] = gap[0] + Math.random() * (gap[1] - gap[0]); shot(o.as || name, level, { where: Math.random() * 1.6 - 0.8, ...o }); return true; };
+
+  /** Every frame. hush: something is open over the game. */
+  s.tick = (dt, g = null, fear = 0, hush = false) => {
+    if (!running()) { still = 0; return; } clock += dt; const m = scene(g, fear); if (still === 0) { still = 1; aim(master.gain, MASTER * (hush ? HUSH : 1), 0.35); }
+    const turned = !was || was.below !== m.below; if (turned && was && g) { if (m.below) shot('dive', -1); } const quick = turned ? 0.09 : 0.5;
+    if (turned || clock - lastMix > 0.12) {
+      lastMix = clock; for (const k in loops) { const v = m[k] <= -60 ? 0 : db(m[k]), l = loops[k]; if (Math.abs(v - l.at) > 0.0004) { l.at = v; aim(l.g, v, quick); } }
+      aim(air.gain, m.below ? 0 : 1, quick); aim(water.gain, m.below ? 1 : 0, quick); aim(fog.frequency, lerp(3400, 700, clamp(m.depth / 30, 0, 1)) * (1 - 0.45 * clamp(fear, 0, 1)), 0.2); aim(master.gain, MASTER * (hush ? HUSH : 1), 0.3);
+    }
+    if (m.below) { const d = g.dive; if (was?.below) { // your own body in the water
+        const v = Math.hypot(d.vx, d.vy); if ((wait.stroke = (wait.stroke ?? 0) - dt * (0.35 + v * 0.55)) <= 0 && v > 0.7) { wait.stroke = 0.75; shot('stroke', lerp(-17, -9, clamp(v / 2.6, 0, 1)), { through: water, room: 0.2, where: clamp(d.vx * 0.12, -0.3, 0.3) }); }
+        if (!hush) { often('leak', dt, d.slack < 8 ? [1.2, 2.6] : [3.5, 8], d.slack < 8 ? -8 : -14, { through: water, room: 0.3 }); const p = g.place; if (p?.kind === 'wreck' || p?.trait === 'workshop') often('groan', dt, [9, 26], -13, { through: water, room: 0.8 }); if (p?.trait === 'chapel') often('bell', dt, [13, 24], -13, { through: water, room: 0.7, vary: 0.004 }); if (d.y > 7) often('whale', dt, [24, 70], -17, { through: water, room: 0.9 });
+          if (d.work && (wait.pry = (wait.pry ?? 0) - dt) <= 0) { wait.pry = 0.55; shot('pry', -7, { through: water, room: 0.3 }); } } }
+      if (d.inBell) often('barrel', dt, [1.6, 2.4], -13, { as: 'out', through: water, room: 0.3 });
+    } else if (g && !hush) {
+      const sail = g.phase === 'sail', q = g.squall?.() || 0, force = g.wind?.().force ?? 0.8, turn = Math.abs((m.rock || 0) - (was?.rock ?? 0)) / Math.max(dt, 0.004); wait.creak = Math.min(wait.creak ?? 3, sail || m.rock > 0.05 ? 4 : 12);
+      if (wait.creak < 2.5) wait.creak -= dt * Math.min(3, turn * 14); often('creak', dt, sail ? [2.2, 5.5] : [5, 13], (sail ? -15 : -20) + Math.min(6, m.rock * 40)); often('knock', dt, sail ? [2.5, 7] : [5, 14], sail ? -18 : -21); if (sail) often('strain', dt, [4, 11], -19 + 4 * clamp(force - 0.6, 0, 1));
+      if (force > 0.9 || q) often('gust', dt, q ? [3, 6] : [9, 22], q ? -8 : -17); if (q > 0.05) often('thunder', dt, [7, 17], lerp(-12, 2, clamp(q * 1.5, 0, 1)));
+      const day = !g.night && g.hour < 18.4, p = g.place; if (day && (p?.kind === 'island' || (sail && g.sail.near))) often('gull', dt, [8, 22], -19, { vary: 0.08 }); else if (day) often('gull', dt, [50, 120], -27, { vary: 0.08 }); if (g.night > 0.5) often('whale', dt, [35, 90], -25, { pitch: 0.9 });
+    }
+    was = m; if (!(fear > 0.08) || hush) { heart = 0; return; } heart -= dt; if (heart <= 0) { heart = lerp(1.05, 0.44, clamp(fear, 0, 1)); shot('heart', lerp(-9, 3, clamp(fear, 0, 1)), { vary: 0.01 }); buzz(fear > 0.45 ? [14, 90, 10] : 9); }
   };
-  return s;
+
+  // ---- off, on and away. It fades first and stops the clock after, so nothing clicks and nothing piles up.
+  let stopping = 0; const rest = () => { clearTimeout(stopping); aim(master.gain, 0, 0.03); stopping = setTimeout(() => { if (away || !s.on) a.suspend?.()?.catch?.(() => {}); }, 160); }, wake = () => { clearTimeout(stopping); still = 0; a.resume?.()?.catch?.(() => {}); aim(master.gain, MASTER, 0.25); };
+  s.set = on => { s.on = on; if (a) on && !away ? wake() : rest(); else if (on && begun) s.start(); }; s.sleep = off => { away = off; if (a) off ? rest() : s.on && wake(); };
+  s.says = () => (a ? `sound ${a.state}, ${Object.values(bank).flat().length} of ${ORDER.length}, ${ends.length} playing${away ? ', away' : ''}${s.on ? '' : ', off'}` : 'no sound yet');
+  s.peek = () => ({ a, bank, loops, voices: ends.length, state: a?.state }); return s;
 }
