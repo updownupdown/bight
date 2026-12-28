@@ -11,7 +11,7 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
 - **Chest.** What you find goes into the chest, twelve kinds or bundles to a chest. Open it to eat, cook, drink, or throw something out. What has no room lies on deck and can slide off. Everything weighs on the raft where the chest stands.
 - **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Slide a thumb along the raft to place it. Tap a placed piece to move it or take it apart.
-- **Dive.** Press the round buttons, or steer with one thumb and tap or hold with the other: **Buttons** in the menu switches between the two. Your bag holds six things. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. Back on the raft, the chest opens and takes what is in the bag. A new voyage begins over a wreck.
+- **Dive.** Press the round buttons, or steer with one thumb and tap or hold with the other: **Buttons** in the menu switches between the two. Your bag holds six things. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. Back on the raft, the chest opens beside the bag, and the arrow between them moves everything over. A new voyage begins over a wreck.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
@@ -59,3 +59,9 @@ Pushing to `main` runs the tests and publishes to GitHub Pages.
 ## Sound
 
 Every sound is made by code in `src/sound/bank.js` when the game starts, away from the game's own thread. There are no recordings, so there is nothing to credit. `src/sound.js` mixes them from the state of the game: wind, sea, place, hour, depth. `test/sound.test.mjs` measures them for gaps, clicks and loudness. Add `?stats` to the address to see how the sound is doing.
+
+## Hints and dev mode
+
+The first time you do or meet something, one short line says what you could not guess. The words are in `src/hints.js`. **Hints** in the menu switches them off, and **Hints again** starts them over.
+
+**Dev mode** in the menu goes to a test voyage, which starts as a copy of yours and never touches it. The **Dev** button on deck adds any find to the chest or the bag, teaches or takes back any step, sets the hour, moves the raft to any kind of place, and shows the frame time.

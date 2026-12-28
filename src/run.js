@@ -168,6 +168,15 @@ export function makeRun(seed = 1, saved = null) {
     say('dawn', { hunger: g.hunger, thirst: g.thirst, fish, rain, still, did, rough: g.rough }); return true;
   };
 
+  // ---- dev mode: out of nowhere
+  /** Puts n of a kind in the chest or the bag. Says how many found a place. */
+  g.give = (kind, n = 1, to = 'chest') => { let k = 0; for (; k < n; k++) { if (to === 'bag') { if (g.bag.length >= g.room()) break; g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); } else if (!g.raft.pack(kind)) break; } weigh(); return k; };
+  g.clearOut = to => { if (to === 'bag') g.bag.length = 0; else { for (const b of g.raft.boxes()) b.goods.length = 0; for (const a of g.raft.deck.filter(a => !THINGS[a.kind].stays)) g.raft.take(a); } weigh(); };
+  /** Learns and makes a step, or takes it back. */
+  g.grant = (id, yes = true) => { const kind = { hearth: 'hearth', boil: 'still', kiln: 'kiln' }[id], there = g.raft.deck.find(a => a.kind === kind); if (yes) { g.known.add(id); g.made.add(id); if (kind && !there) g.raft.stow(thing(kind, 0, 0, { pin: 0 })); } else { g.known.delete(id); g.made.delete(id); if (there) g.raft.take(there); } fit(); };
+  /** Moves the raft to the nearest place of a sort. */
+  g.goTo = trait => { if (g.phase !== 'deck') return false; for (const far of [12, 40, 120]) { const p = g.sea.near(g.x, g.y, far).filter(q => q.trait === trait).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0]; if (p) { g.x = p.x; g.y = p.y + (p.kind === 'island' ? -SHORE : 0); here(); g.track.push([g.x, g.y]); return !!g.place; } } return false; };
+
   // ---- keeping it
   g.save = () => ({
     v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.trim, jar: g.jar, fed: g.fed, drunk: g.drunk, cooked: g.cooked, well: g.well, hunger: g.hunger, thirst: g.thirst, rough: g.rough, out: g.line.out, known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,

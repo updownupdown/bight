@@ -8,8 +8,9 @@ const STIFF = 4.5, SWING = 2.4;
 const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.08;
 
 export function makeRaft(width = 5) {
-  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, lost: [], load0: 0, t: 0, slip: SLIP, most: ONE_HULL, arm: 0, places: PLACES, wash: -8 };   // most: how wide it may be built. arm: what an outrigger steadies
-  const size = it => { const k = THINGS[it.kind]; it.n ||= 1; it.w = k.w; it.h = k.h * (1 + 0.32 * (it.n - 1)); return it; }, dry = a => THINGS[a.kind].dry * (a.n || 1), weight = a => dry(a) + (a.goods ? a.goods.reduce((m, q) => m + dry(q), 0) : 0);
+  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, lost: [], load0: 0, t: 0, slip: SLIP, most: ONE_HULL, arm: 0, places: PLACES, wash: -8, roomy: false };   // roomy: dev mode, where goods take no room and weigh nothing
+    // most: how wide it may be built. arm: what an outrigger steadies
+  const size = it => { const k = THINGS[it.kind]; it.n ||= 1; it.w = k.w; it.h = k.h * (1 + 0.32 * (it.n - 1)); return it; }, dry = a => THINGS[a.kind].dry * (a.n || 1), weight = a => dry(a) + (a.goods && !r.roomy ? a.goods.reduce((m, q) => m + dry(q), 0) : 0);
   r.put = (it, how, x) => {
     const k = THINGS[it.kind], lim = Math.max(0, r.width / 2 - k.w * 0.3);
     if (how === 'widen') { if (r.width >= r.most) return false; r.width = Math.min(r.most, r.width + 0.8); return true; }
@@ -27,12 +28,12 @@ export function makeRaft(width = 5) {
   };
   // ---- the chests. They count as one store: each kind is packed in bundles, and a bundle takes a place.
   r.boxes = () => r.deck.filter(a => a.kind === 'box');
-  r.room4 = () => r.boxes().length * r.places; r.used = () => r.boxes().reduce((n, b) => n + b.goods.length, 0);
+  r.room4 = () => (r.roomy ? Infinity : r.boxes().length * r.places); r.used = () => r.boxes().reduce((n, b) => n + b.goods.length, 0);
   /** Packs one of a kind into a chest, into whichever keeps the raft most level. Says whether it fitted. */
   r.pack = kind => pack(kind) && (stack(), true);
   const pack = kind => {
     const most = THINGS[kind].bulk || 1, turn = r.load().turn - BODY * r.body, level = (a, b) => Math.abs(turn + THINGS[kind].dry * a.x) - Math.abs(turn + THINGS[kind].dry * b.x), all = r.boxes().sort(level); for (const b of all) { const q = b.goods.find(q => q.kind === kind && q.n < most); if (q) { q.n++; return true; } }
-    const b = all.find(b => b.goods.length < r.places); if (!b) return false; b.goods.push({ kind, n: 1 }); return true;
+    const b = all.find(b => b.goods.length < r.places || r.roomy); if (!b) return false; b.goods.push({ kind, n: 1 }); return true;
   };
   /** Everything put away or lying loose, one entry for each kind: { kind, n, loose }. */
   r.stores = () => { const m = new Map(), add = (k, n, loose) => { const q = m.get(k) || { kind: k, n: 0, loose: 0 }; q.n += n; if (loose) q.loose += n; m.set(k, q); }; for (const a of r.deck) if (a.goods) a.goods.forEach(q => add(q.kind, q.n)); else if (!THINGS[a.kind].stays) add(a.kind, a.n || 1, true); return [...m.values()]; };

@@ -1,0 +1,83 @@
+// First-time hints: one short line, the first time you do or meet something, and then never again.
+// This file only holds the words and when they fit. main.js shows them, and the menu switches them off.
+//
+// when:  whether it fits just now. s: { g, d (the dive), sail, hands (buttons shown), above, panel, sheet, ready }.
+//        Without it, the hint waits for something to happen: see poke.
+// times: how often it may come back, for things that are easy to get stuck on. Once, if left out.
+import { THINGS } from './things.js';
+import { FREE } from './raft.js';
+
+const pull = d => d.held.reduce((n, h) => n + THINGS[h.kind].wet, 0), deck = s => s.g.phase === 'deck' && !s.panel && !s.sheet, night = s => s.g.hour > 17.7;
+export const HINTS = [
+  // ---- under water
+  { id: 'swim', when: s => s.d && s.d.t < 8, text: () => 'Slide a thumb to swim.' },
+  { id: 'rockdrop', when: s => s.d?.stone && s.d.y > 4, text: s => (s.hands ? 'Drop the rock when you are deep enough.' : 'Tap to drop the rock.') },
+  { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
+  { id: 'locked', text: () => 'An iron bar would open this.' },
+  { id: 'glow', text: () => 'Glowing things brighten your jar.' },
+  { id: 'take', when: s => s.d?.near && s.d.near.kind !== 'chest', text: s => (s.hands ? 'What is ringed is in reach.' : 'Tap with your other thumb to take what is ringed.') },
+  { id: 'air', when: s => s.d && s.d.way > 4, text: () => 'At the white mark, you have just enough air to get back up.' },
+  { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Hold your other thumb to drop one.') },
+  { id: 'light', when: s => s.d && pull(s.d) < -2.5, text: () => 'Barrels and floats lift you.' },
+  { id: 'climb', when: s => s.d && s.d.y > 5 && !s.d.onLine && (s.d.way > s.d.air * 0.4 || s.d.held.length > 3), text: () => 'The anchor line is the quickest way up.' },
+  { id: 'barrel', when: s => s.d?.bell && !s.d.inBell && s.d.air < s.d.breath * 0.6, text: () => 'There is air in the barrel under the raft.' },
+  // ---- under sail
+  { id: 'wind', times: 3, when: s => s.sail?.pull && s.sail.t > 0.6 && s.sail.pull.power < 0.12, text: s => (s.g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can\'t sail into the wind. Turn the way the streamer blows.') },
+  { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },
+  { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
+  { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
+  { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
+  { id: 'fish', when: s => s.sail && s.g.line.out, text: () => 'Pull the line in when it jerks.' },
+  { id: 'gusts', when: s => s.sail && s.above && s.sail.t > 14, text: () => 'Bright streaks are stronger wind.' },
+  { id: 'lean', when: s => s.sail && !s.above && Math.abs(s.g.raft.tilt) > 0.17, text: () => 'Slide a thumb across the water to lean against the tilt.' },
+  // ---- on the map
+  { id: 'turn', when: s => s.sheet === 'chart', text: () => 'Tap the map to face that way.' },
+  { id: 'cross', when: s => s.sheet === 'chart' && s.g.lines().length > 1, text: () => 'Where two of your lines cross, there may be something.' },
+  // ---- on the raft
+  { id: 'overboard', text: () => 'Too much weight: the sea washes over the deck and takes things.' },
+  { id: 'place', when: s => s.panel === 'build' && s.ghost, text: () => 'Tap the raft to choose where it goes.' },
+  { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
+  { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
+  { id: 'low', when: s => s.panel === 'chest' && s.g.raft.load().low > FREE * 0.85, text: () => 'The raft sits low. Build it longer, or lash floats under it.' },
+  { id: 'dive', when: s => deck(s) && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
+  { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },
+  { id: 'rock', when: s => deck(s) && s.g.dives && s.g.canDive() && s.g.raft.count('rock'), text: () => 'Dive with a rock to sink fast. You leave it below.' },
+  { id: 'drift', when: s => deck(s) && night(s) && !s.g.holds(), text: () => 'No anchor holds here. You will drift tonight, and dive on less breath tomorrow.' },
+  { id: 'eat', when: s => deck(s) && night(s) && ((s.g.fed < 2 && s.g.raft.food()) || (!s.g.drunk && s.g.raft.count('water'))), text: () => 'Eat and drink before you sleep: it is tomorrow\'s breath.' },
+  { id: 'learn', when: s => deck(s) && night(s) && s.ready.tree, text: () => 'The evening is for learning and making things.' },
+  { id: 'glows', when: s => deck(s) && s.g.hour > 19.6, text: () => 'At night, look for a glow on the water.' },
+  { id: 'build', when: s => deck(s) && !night(s) && s.g.dives > 1 && s.ready.build, text: () => 'You have enough to build something.' },
+  { id: 'look', when: s => deck(s) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Drag the sky to look round.' },
+  { id: 'mark', when: s => deck(s) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Tap a cloud or a bird to mark it on your map.' },
+  { id: 'sail', when: s => deck(s) && s.g.canSail() && (s.g.dives > 1 || !s.g.place), text: () => 'Face the way you want to go, then sail.' },
+];
+const byId = new Map(HINTS.map(h => [h.id, h])), LONG = 5.5, DONE = 99;
+
+/** keep: { seen, off }, which is saved with the settings. save: called when it changes. */
+export function makeHints(keep, save = () => {}) {
+  keep.seen ||= {}; let cur = null, gap = 0.8, waiting = [];
+  const over = h => (keep.seen[h.id] || 0) >= (h.times || 1), shown = h => { keep.seen[h.id] = (keep.seen[h.id] || 0) + 1; save(); };
+  const v = {
+    get on() { return !keep.off; }, set on(yes) { keep.off = !yes; cur = null; save(); }, get cur() { return cur?.h.id || null; }, get used() { return Object.keys(keep.seen).length > 0; },
+    /** You have done it, so there is nothing left to say about it. */
+    learn: (...ids) => { for (const id of ids) if (byId.has(id) && (keep.seen[id] || 0) < DONE) { keep.seen[id] = DONE; if (cur?.h.id === id) cur.t = Math.max(cur.t, LONG - 0.4); save(); } },
+    /** Something happened that has a hint of its own. */
+    poke: id => { const h = byId.get(id); if (h && v.on && !over(h) && cur?.h !== h && !waiting.includes(h)) waiting.push(h); },
+    again: () => { for (const k of Object.keys(keep.seen)) delete keep.seen[k]; waiting = []; cur = null; save(); },
+    clear: () => { cur = null; waiting = []; },
+    /** The line to show just now, or null: { id, text, a (how clear) }. busy: other words are up, so it waits. */
+    now: (dt, s, busy = false) => {
+      if (!v.on) return null;
+      if (cur) { const { h } = cur; cur.t += dt; const fits = !h.when || h.when(s); if (fits) cur.text = h.text(s); if (cur.t >= LONG || (!fits && cur.t > 1.6) || (!fits && !h.when)) { if (!over(h)) shown(h); cur = null; gap = 1.4; } else if (!fits) { cur = null; gap = 0.4; } }
+      else if (busy) gap = Math.max(gap, 0.5); else if ((gap -= dt) <= 0) { const h = waiting.shift() || HINTS.find(q => q.when && !over(q) && q.when(s)); if (h) cur = { h, t: 0, text: h.text(s) }; }
+      return cur && !busy ? { id: cur.h.id, text: cur.text, a: Math.min(1, cur.t * 4, (LONG - cur.t) * 2.5) } : null;
+    },
+    /** A voyage from before there were hints: whatever it shows you have done is known already. */
+    know: (g, old = {}) => {
+      const has = (yes, ...ids) => yes && v.learn(...ids), far = g.day > 1 || g.count.hooked > 0 || g.track.length > 1;
+      has(old.steer2 || g.day > 1, 'swim', 'dive'); has(old.take || g.day > 1, 'take', 'air', 'climb', 'heavy', 'light'); has(old.rock, 'rockdrop'); has(old.rocks, 'rock'); has(old.air, 'air'); has(old.locked, 'locked'); has(g.jar > 1, 'glow');
+      has(old.sailed || far, 'sail', 'look', 'near'); has(old.steer, 'steer'); has(old.trim, 'trim', 'wind'); has(old.hook || g.count.hooked, 'hook'); has(old.gusts, 'gusts'); has(old.note || g.notes.length, 'mark'); has(old.look, 'look'); has(g.count.fish > 0, 'fish'); has(old.chart, 'turn');
+      has(old.build || g.raft.width > 5.9 || g.raft.under.length, 'build', 'place'); has(old.tree || g.count.studied, 'learn'); has(g.day > 1, 'eat', 'glows'); has(Object.values(g.seen).some(p => p.kind === 'island'), 'errand');
+    },
+  }; return v;
+}
