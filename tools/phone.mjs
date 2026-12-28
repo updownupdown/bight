@@ -11,7 +11,7 @@ export async function phone(w = 412, h = 915, query = 'still&sea=1&adrift', kept
   globalThis.document = { hidden: false, addEventListener: on, documentElement: {}, getElementById: () => cv, createElement: mk };
   const m = await import(`../src/main.js?${Math.random()}`); let t = 0; const self = {
     get s() { return m.peek(); }, turn(a, b) { globalThis.innerWidth = a; globalThis.innerHeight = b; fire('resize', {}); },
-    run(sec, each) { for (let i = 0; i < sec * 60; i++) { t += 1000 / 60; if (each && each(i / 60) === false) break; m.frame(t); } },
+    rate: 60, run(sec, each) { const r = self.rate; for (let i = 0; i < sec * r; i++) { t += 1000 / r; if (each && each(i / r) === false) break; m.frame(t); } },
     down: (id, x, y) => fire('pointerdown', { pointerId: id, clientX: x, clientY: y }), move: (id, x, y) => fire('pointermove', { pointerId: id, clientX: x, clientY: y }), up: (id, x, y) => fire('pointerup', { pointerId: id, clientX: x, clientY: y }),
     tap(x, y, id = 9) { self.down(id, x, y); self.run(0.1); self.up(id, x, y); self.run(0.05); },
     shot(file) { if (!lib) return; mkdirSync(file.replace(/[^/]*$/, '') || '.', { recursive: true }); writeFileSync(file, cv.toBuffer('image/png')); },
