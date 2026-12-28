@@ -14,7 +14,7 @@ export function drawMenu(u, c, s) {
 }
 /** The row at the top while you play. s: { phase, above, why }. */
 export function drawTop(u, c, s) {
-  const y = u.safe.top, b = { id: 'menu', x: u.W - u.safe.right - 48, y, w: 48, h: 44 }, out = [b]; u.panel(b.x, b.y, b.w, b.h, 14); u.icon('pause', b.x + 24, b.y + 22, 22);
-  if (s.phase === 'sail') { const text = s.above ? 'From the deck' : 'From above', w = 52 + u.wide(text, 15, 600), a = { id: 'over', x: u.safe.left, y, w, h: 44 }; out.push(a); u.panel(a.x, a.y, a.w, a.h, 14); u.icon('map', a.x + 22, a.y + 22, 22); u.text(text, a.x + 40, a.y + 23, { weight: 600 }); }
-  if (s.why) u.text('Plain version', u.safe.left, u.H - 8, { size: 11, tone: 'gold' }); return out;
+  const y = u.safe.top, b = { id: 'menu', x: u.W - u.safe.right - 48, y, w: 48, h: 44 }, out = [b]; u.button({ ...b, icon: 'pause' });
+  if (s.phase === 'sail') { const text = s.above ? 'From the deck' : 'From above', w = 60 + u.wide(text, 16, 600), a = { id: 'over', x: u.safe.left, y, w, h: 44 }; out.push(a); u.button({ ...a, text, icon: s.above ? 'deck' : 'map' }); }
+  if (s.why) u.text('Plain version', u.safe.left, u.H - 9, { size: 11, tone: 'gold' }); return out;
 }

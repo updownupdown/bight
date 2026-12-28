@@ -49,12 +49,16 @@ export function makeView(newCanvas) {
   function layLamps() { E.use('lite'); m[0] = m[1] = m[2] = 0; for (const [x, y, r, c, k] of lamps) { P.set([x - r, y - r, x + r, y - r, x - r, y + r, x + r, y + r]); E.quad(P, -1, -1, 1, 1, m, [byte(c[0] * k / 2), byte(c[1] * k / 2), byte(c[2] * k / 2), 255]); } lamps.length = 0; }
   const bloom = (x, y, r, col, al) => put('soft', x, y, { sx: r / 0.4, sy: r / 0.4, col, al, shine: 1 });
 
+  const plainItem = v.kit.item;
   /** One thing from the game, about its middle. Kinds this look has no shape for are drawn plainly, once. */
   function item(kind, x, y, a = 0, s = 1, o = {}) {
-    const k = THINGS[kind]; if (!S.at[kind]) { if (!S.add('plain ' + kind, k.w * 1.2, k.h * 1.5, c => { v.kit.use(c); v.kit.item(kind, 0, 0, 1); })) return; E.gl.activeTexture(E.gl.TEXTURE0); E.gl.deleteTexture(E.T.sheet); E.T.sheet = E.tex(S.canvas, E.gl.CLAMP_TO_EDGE, true); S.at[kind] = S.at['plain ' + kind]; }
-    put(kind, x, y, { a, sx: s, sy: Math.abs(s), ...o });
+    const k = THINGS[kind]; if (!S.at[kind]) { if (!S.add('plain ' + kind, k.w * 1.2, k.h * 1.5, c => { use0(c); plainItem(kind, 0, 0, 1); })) return; E.gl.activeTexture(E.gl.TEXTURE0); E.gl.deleteTexture(E.T.sheet); E.T.sheet = E.tex(S.canvas, E.gl.CLAMP_TO_EDGE, true); S.at[kind] = S.at['plain ' + kind]; }
+    put(o.open && kind === 'box' ? 'boxOpen' : kind, x, y, { a, sx: s, sy: Math.abs(s), ...o });
     if (kind === 'hearth') { const f = 0.9 + 0.14 * Math.sin(v.clock * 11) + 0.06 * Math.sin(v.clock * 17); put('fire', x - Math.sin(a) * -0.16, y - 0.16 * Math.cos(a), { a, sx: 0.95, sy: f }); shine(x, y - 0.5, 4.6 * f, FIRE, 0.85); }
   }
+  // The same painted shapes, for the glass: buttons, panels, what is carried in the hand. s is px to the metre.
+  let glassy = null; const use0 = v.kit.use; v.kit.use = ctx => { glassy = ctx; use0(ctx); };
+  v.kit.item = (kind, x, y, s, a = 0) => { const q = S.at[kind]; if (!q || !E) return plainItem(kind, x, y, s, a); const n = S.canvas.width; glassy.save(); glassy.translate(x, y); if (a) glassy.rotate(a); glassy.drawImage(S.canvas, q.u0 * n, q.v0 * n, (q.u1 - q.u0) * n, (q.v1 - q.v0) * n, q.x * s, q.y * s, q.w * s, q.h * s); glassy.restore(); };
   const wave = v.kit.wave; let t = 0, night = 0, H = null, swell = 0.08, run = 0;
 
   // ---------------------------------------------------------------- the raft, whatever its size
@@ -75,7 +79,7 @@ export function makeView(newCanvas) {
     if (g.own('outrigger')) { rope([at(-w * 0.34, 0.5), at(0, 0.56), at(w * 0.34, 0.5)], 0.34, [128, 92, 78, 255], { tip: 0.8 }); rope([at(-w * 0.34, 0.42), at(0, 0.48), at(w * 0.34, 0.42)], 0.09, [196, 150, 116, 255]); for (const q of [-0.22, 0.22]) rope([at(w * q, 0), at(w * q, 0.6)], 0.13, [150, 108, 86, 255]); }
     // A lamp at the bow. It is lit when the day goes.
     T('pole', w / 2 - 0.35, 0, { sx: -0.62, sy: 0.62 }); { const [x, y] = at(w / 2 + 0.41, -0.74), sw = Math.sin(t * 1.3) * 0.09, lit = clamp(night * 1.6 + ramp(g.hour, 17, 18.6), 0, 1); put('lamp', x, y, { a: sw, sx: 0.8, sy: 0.8, dull: lit < 0.05, hot: lit }); if (lit > 0.05) { const f = 0.94 + 0.06 * Math.sin(t * 7); bloom(x, y + 0.3, 1.1, [255, 170, 80, 255], 0.30 * lit); shine(x, y + 0.3, 4.4 * f, FIRE, 0.95 * lit); } }
-    for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) { const [x, y] = at(a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0), -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0))); item(a.kind, x, y, tilt); } }
+    for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) { const [x, y] = at(a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0), -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0))); item(a.kind, x, y, tilt, 1, { open: a.open }); } }
     if (!dive) { const [x, y] = at(r.body, 0.03); put('person', x, y, { a: tilt * 0.3 + Math.sin(t * 0.9) * 0.012, sx: (r.body < -0.2 || !sail ? 1 : -1) * 0.86, sy: 0.86 + Math.sin(t * 1.7) * 0.008 }); }
     return at;
   }

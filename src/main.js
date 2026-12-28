@@ -14,6 +14,7 @@ import { makeAboveView } from './aboveview.js';
 import { makeUI, inside } from './ui.js';
 import { drawMenu, drawTop } from './menu.js';
 import { drawBar } from './bar.js';
+import { safeArea } from './safe.js';
 
 export const VERSION = '0.4.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
@@ -33,7 +34,7 @@ let held = null, back = false;   // the shape a dive began in, and which way rou
 function resize() {
   const w = innerWidth, h = innerHeight, want = keep.shape || (g?.phase === 'dive' && !menu && held);   // the picture never turns in the middle of a dive
   turned = !!want && (want === 'side') !== (w > h) && w !== h; back = turned && w > h && (globalThis.screen?.orientation?.angle ?? 90) === 90;   // the top of the picture stays at the top of the phone
-  [W, H] = turned ? [h, w] : [w, h]; res = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(w * res); cv.height = Math.round(h * res); view.resize(W, H); tree.resize(W, H); chart.resize(W, H); input.clear(); drag = mark = look = trim = lean = null;
+  [W, H] = turned ? [h, w] : [w, h]; kit.safe = chart.safe = safeArea(turned, back); res = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(w * res); cv.height = Math.round(h * res); view.resize(W, H); tree.resize(W, H); chart.resize(W, H); input.clear(); drag = mark = look = trim = lean = null;
 }
 const point = e => (!turned ? [e.clientX, e.clientY] : back ? [innerHeight - e.clientY, e.clientX] : [e.clientY, innerWidth - e.clientX]);
 addEventListener('resize', resize);
@@ -162,7 +163,7 @@ function hud() {
   if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, deck: g.phase === 'deck', quiet: keep.quiet, shape: keep.shape, why: view.why }); return; }
   buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why }));
   if (g.phase === 'deck' && !drag && shade < 0.4) buttons.push(...drawBar(kit, { which: SHOW_TREE ? ['tree', 'chart'] : ['chart'] }));
-  const text = note?.text || (shade > 0.4 ? '' : advice()); if (text) { const size = 16, deck = g.phase !== 'dive', room = W - (view.tall ? 56 : 330), parts = []; cx.font = `500 ${size}px system-ui, sans-serif`; let row = ''; for (const w of text.split(' ')) { if (row && cx.measureText(`${row} ${w}`).width > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); const y = view.tall ? (deck ? 82 : H * 0.16) : deck && !g.haul.length && !drag && !chart.open ? H - 22 - (parts.length - 1) * 22 : 30, bw = Math.max(...parts.map(p => cx.measureText(p).width)) + 28; cx.globalAlpha = note ? Math.min(1, note.t * 2) : 1; cx.fillStyle = '#04090cb0'; cx.beginPath(); cx.roundRect(W / 2 - bw / 2, y - 17, bw, parts.length * 22 + 12, 12); cx.fill(); parts.forEach((p, i) => view.words(p, W / 2, y + i * 22, size, '#eaf2ed')); cx.globalAlpha = 1; }
+  const text = note?.text || (shade > 0.4 ? '' : advice()); if (text) { const size = 16, deck = g.phase !== 'dive', room = W - (view.tall ? 56 : 330), parts = []; cx.font = `500 ${size}px system-ui, sans-serif`; let row = ''; for (const w of text.split(' ')) { if (row && cx.measureText(`${row} ${w}`).width > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); const y = view.tall ? kit.safe.top + 76 : kit.safe.top + 22, bw = Math.max(...parts.map(p => cx.measureText(p).width)) + 28; cx.globalAlpha = note ? Math.min(1, note.t * 2) : 1; cx.fillStyle = '#04090cb0'; cx.beginPath(); cx.roundRect(W / 2 - bw / 2, y - 17, bw, parts.length * 22 + 12, 12); cx.fill(); parts.forEach((p, i) => view.words(p, W / 2, y + i * 22, size, '#eaf2ed')); cx.globalAlpha = 1; }
 }
 
 // ---- the clock

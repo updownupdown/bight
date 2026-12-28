@@ -8,7 +8,7 @@ const FONT = 'system-ui, sans-serif', KIND = { cloud: '#e9ecdf', land: '#a9d3a0'
 const rad = a => a * Math.PI / 180;
 
 export function makeAboveView() {
-  const v = { open: false, live: false, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0, steer = null, set = null;
+  const v = { safe: { top: 12, right: 12, bottom: 14, left: 12 }, open: false, live: false, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0, steer = null, set = null;
   v.resize = (W, H) => { v.W = W; v.H = H; touch.clear(); steer = set = null; if (g && v.open && !v.live) fit(); };
   /** Metres to the screen and back. */
   v.at = (x, y) => [v.W / 2 + (x - v.x) * v.s, v.H * 0.46 - (y - v.y) * v.s]; v.back = (px, py) => [v.x + (px - v.W / 2) / v.s, v.y - (py - v.H * 0.46) / v.s];
@@ -16,7 +16,7 @@ export function makeAboveView() {
   v.start = (run, live = false) => { g = run; v.open = true; v.live = live; touch.clear(); steer = set = null; if (live) { v.s = own || (v.H > v.W ? 2.6 : 2.2); v.x = g.x * M; v.y = g.y * M; } else fit(); }; v.stop = () => { v.open = false; touch.clear(); steer = set = null; };
   /** Under sail the bottom of the screen is for the sail, and all the rest for steering. */
   v.strip = () => (v.H > v.W ? 132 : 104); const low = y => v.live && y > v.H - v.strip();
-  v.anchorAt = () => (v.H > v.W ? [v.W - 58, v.H - v.strip() - 44] : [v.W - 70, v.H - v.strip() - 34]);
+  v.anchorAt = () => (v.H > v.W ? [v.W - 58, v.H - v.strip() - 44] : [v.W - v.safe.right - 40, v.H - v.strip() - 34]);
   v.down = (id, x, y) => { touch.set(id, { x, y, x0: x, y0: y, far: 0, low: low(y) }); if (v.live && low(y) && !set) set = { id, x, from: g.trim || 0 }; const open = [...touch].filter(([, t]) => !t.low); if (open.length === 2) pinch = 0; else if (v.live && open.length === 1 && !low(y)) steer = id; };
   v.move = (id, x, y) => {
     const t = touch.get(id); if (!t) return; const dx = x - t.x, dy = y - t.y; t.x = x; t.y = y; t.far = Math.max(t.far, Math.hypot(x - t.x0, y - t.y0)); const open = [...touch.values()].filter(q => !q.low);
@@ -29,7 +29,7 @@ export function makeAboveView() {
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (steer === id) steer = null; if (set?.id === id) set = null; if (!t || lost || t.far > 9 || t.low) return null; const [rx, ry] = v.at(g.x * M, g.y * M);
     if (v.live) { const [ax, ay] = v.anchorAt(); if (Math.hypot(x - ax, y - ay) < 46) return 'anchor'; return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap'; }
-    if (x > v.W - 60 && y < 56) return 'close'; if (y < 60) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
+    if (x > v.W - v.safe.right - 60 && y < v.safe.top + 50) return 'close'; if (y < v.safe.top + 48) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
   };
   /** What the thumbs ask of the raft: where to point, and how to set the sail. */
   v.ask = ask => { const t = steer != null && touch.get(steer); if (t) { const [rx, ry] = v.at(g.x * M, g.y * M), [ax, ay] = v.anchorAt(); if (Math.hypot(t.x - rx, t.y - ry) > 34 && Math.hypot(t.x - ax, t.y - ay) > 46) ask.want = bearing(t.x - rx, ry - t.y); } if (set) { const q = touch.get(set.id); if (q) g.trim = ask.trim = clamp(set.from + (q.x - set.x) / 90, -1, 1); } return ask; };
@@ -105,11 +105,11 @@ function words(c, v, A) {
   // The way you mean to go.
   const a = rad(A.raft.want), p0 = Math.max(24, A.raft.length * 0.7 * s + 8); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([2, 7]); line(c, rx + Math.sin(a) * p0, ry - Math.cos(a) * p0, rx + Math.sin(a) * (p0 + 44), ry - Math.cos(a) * (p0 + 44)); c.setLineDash([]); c.save(); c.translate(rx + Math.sin(a) * (p0 + 52), ry - Math.cos(a) * (p0 + 52)); c.rotate(a); c.beginPath(); c.moveTo(-6, 6); c.lineTo(0, -2); c.lineTo(6, 6); c.stroke(); c.restore();
   if (v.live && v.bite) { c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.beginPath(); c.arc(rx, ry, 26 + 4 * Math.sin(v.clock * 10), 0, 6.3); c.stroke(); say(c, 'A bite. Tap the raft!', rx, ry + 46, 15, '#ffe2a6', 700, 'center'); }
-  const N = [W - 30, v.live ? 92 : 98]; say(c, 'N', N[0], N[1] - 14, 15, ink, 700, 'center'); c.strokeStyle = ink; c.lineWidth = 2; line(c, N[0], N[1] + 20, N[0], N[1]); line(c, N[0] - 5, N[1] + 6, N[0], N[1] - 1); line(c, N[0] + 5, N[1] + 6, N[0], N[1] - 1);
+  const top = v.safe.top, N = [W - v.safe.right - 22, top + 74]; say(c, 'N', N[0], N[1] - 14, 15, ink, 700, 'center'); c.strokeStyle = ink; c.lineWidth = 2; line(c, N[0], N[1] + 20, N[0], N[1]); line(c, N[0] - 5, N[1] + 6, N[0], N[1] - 1); line(c, N[0] + 5, N[1] + 6, N[0], N[1] - 1);
   if (!v.live) {
-    c.fillStyle = '#04090cd8'; c.fillRect(0, 0, W, 56); say(c, 'From above', 16, 28, 20, '#e6efe9', 600); c.strokeStyle = '#e6efe9'; c.lineWidth = 2.4; line(c, W - 37, 20, W - 21, 36); line(c, W - 21, 20, W - 37, 36);
-    const w = A.wind, wa = rad(w.to); c.fillStyle = '#04090cc0'; c.beginPath(); c.roundRect(10, H - 82, 122, 72, 14); c.fill(); c.strokeStyle = '#e2685b'; c.lineWidth = 3; c.save(); c.translate(40, H - 46); c.rotate(wa); line(c, 0, 18, 0, -18); c.beginPath(); c.moveTo(-6, -10); c.lineTo(0, -19); c.lineTo(6, -10); c.stroke(); c.restore(); say(c, 'Wind', 70, H - 55, 13, '#e6efe9', 600); say(c, w.force > 1 ? 'strong' : w.force > 0.8 ? 'steady' : 'light', 70, H - 38, 12.5, '#b3c4bd');
-    c.fillStyle = '#04090c90'; c.beginPath(); c.roundRect(W - 176, H - 40, 166, 30, 10); c.fill(); say(c, 'Tap to turn that way', W - 20, H - 25, 13.5, '#dbe6df', 500, 'right'); return;
+    const cx = W - v.safe.right - 24, cy = top + 22; c.fillStyle = '#101722e8'; c.fillRect(0, 0, W, top + 46); say(c, 'Map', v.safe.left + 6, cy, 21, '#f3ead8', 600); c.strokeStyle = '#f3ead8'; c.lineWidth = 2.6; c.lineCap = 'round'; line(c, cx - 8, cy - 8, cx + 8, cy + 8); line(c, cx + 8, cy - 8, cx - 8, cy + 8);
+    const w = A.wind, wa = rad(w.to); c.fillStyle = '#04090cc0'; c.beginPath(); c.roundRect(v.safe.left, H - 86, 122, 72, 14); c.fill(); c.strokeStyle = '#e2685b'; c.lineWidth = 3; c.save(); c.translate(v.safe.left + 30, H - 50); c.rotate(wa); line(c, 0, 18, 0, -18); c.beginPath(); c.moveTo(-6, -10); c.lineTo(0, -19); c.lineTo(6, -10); c.stroke(); c.restore(); say(c, 'Wind', v.safe.left + 60, H - 59, 13, '#e6efe9', 600); say(c, w.force > 1 ? 'strong' : w.force > 0.8 ? 'steady' : 'light', v.safe.left + 60, H - 42, 12.5, '#b3c4bd');
+    c.fillStyle = '#04090c90'; c.beginPath(); c.roundRect(W - v.safe.right - 166, H - 46, 166, 30, 10); c.fill(); say(c, 'Tap to turn that way', W - v.safe.right - 10, H - 31, 13.5, '#dbe6df', 500, 'right'); return;
   }
   // The sail to set, drawn large, with the wind going through it.
   const y = H - v.strip(), mid = W / 2, k = v.H > v.W ? 13 : 10, g = c.createLinearGradient(0, y - 40, 0, H); g.addColorStop(0, '#04090c00'); g.addColorStop(0.45, '#04090cb0'); g.addColorStop(1, '#04090ce0'); c.fillStyle = g; c.fillRect(0, y - 40, W, v.strip() + 40);

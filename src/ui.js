@@ -3,7 +3,7 @@
 import { clamp } from './util.js';
 const FONT = 'system-ui, sans-serif';
 export const TONE = { ink: '#f3ead8', dim: '#a9b4b8', faint: '#6f7f87', good: '#9fd8a4', bad: '#f0927c', gold: '#f2c46d', dark: '#182028' };
-const PANEL = '#121b24f2', EDGE = '#f3ead82e', FIELD = '#ffffff12';
+const PANEL = '#161c2af4', LIT = '#232b3df4', EDGE = '#f3ead84a', FIELD = '#2b3447', PLAIN = '#2f394e', PLAINLOW = '#242c3e', GOLDLOW = '#d99a4c';
 
 /** Icons are strokes in a box of 24 by 24. M move, L line, Q curve, C curve, O circle (x y r), Z close. A leading ! fills. */
 export const ICONS = {
@@ -23,7 +23,7 @@ export const ICONS = {
 const cut = {}; const parse = s => (cut[s] ||= (() => { const fill = s[0] === '!', out = []; for (const m of (fill ? s.slice(1) : s).matchAll(/([MLQCOZ])([^MLQCOZ]*)/g)) out.push([m[1], ...m[2].trim().split(/\s+/).filter(Boolean).map(Number)]); return { fill, out }; })());
 
 export function makeUI() {
-  let c = null; const u = { W: 412, H: 915, tall: true, safe: { top: 34, right: 10, bottom: 14, left: 10 }, item: null };
+  let c = null; const u = { W: 412, H: 915, tall: true, safe: { top: 50, right: 12, bottom: 18, left: 12 }, item: null };
   /** Call before drawing. item(kind, x, y, size) draws a find; the look sets it. */
   u.use = (ctx, o = {}) => { c = ctx; Object.assign(u, o); c.lineCap = 'round'; c.lineJoin = 'round'; return u; };
   const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
@@ -34,17 +34,22 @@ export function makeUI() {
     const rows = []; let row = ''; for (const w of String(t).split(' ')) { const next = row ? `${row} ${w}` : w; if (row && c.measureText(next).width > wide) { rows.push(row); row = w; } else row = next; } rows.push(row); rows.slice(0, most).forEach((q, i) => c.fillText(q, x, y + i * size * lead)); return Math.min(rows.length, most) * size * lead;
   };
   u.title = (t, x, y) => u.text(t, x, y, { size: 21, weight: 600 });
-  u.panel = (x, y, w, h, r = 18) => { c.fillStyle = PANEL; box(x, y, w, h, r); c.fill(); c.strokeStyle = EDGE; c.lineWidth = 1.5; c.stroke(); };
+  /** Flat planes with one straight cut from light to shade, like everything else in the picture. */
+  const planes = (x, y, w, h, r, light, shade, at = 0.56) => { c.save(); box(x, y, w, h, r); c.fillStyle = light; c.fill(); c.clip(); const k = Math.min(h * 0.45, w * 0.3); c.fillStyle = shade; c.beginPath(); c.moveTo(x + w * at + k / 2, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h); c.lineTo(x + w * at - k / 2, y + h); c.closePath(); c.fill(); c.restore(); };
+  u.panel = (x, y, w, h, r = 18) => {
+    // A big panel is dark, with its light corner at the top left. A small one is a button and has to stand out.
+    c.save(); box(x, y, w, h, r); c.fillStyle = PANEL; c.fill(); c.clip(); c.fillStyle = LIT; c.beginPath(); const k = Math.min(w * 0.7, 340), m = Math.min(h, 96); c.moveTo(x, y); c.lineTo(x + k, y); c.lineTo(x + k - m * 0.5, y + m); c.lineTo(x, y + m); c.closePath(); c.fill(); c.restore(); box(x, y, w, h, r); c.strokeStyle = EDGE; c.lineWidth = 1.5; c.stroke();
+  };
   u.card = (x, y, w, h, on) => { c.fillStyle = on ? '#f2c46d22' : FIELD; box(x, y, w, h, 13); c.fill(); if (on) { c.strokeStyle = TONE.gold; c.lineWidth = 2; c.stroke(); } };
-  u.icon = (name, x, y, size = 24, color = TONE.ink) => { const list = ICONS[name]; if (!list) return; const k = size / 24, X = v => x + (v - 12) * k, Y = v => y + (v - 12) * k; c.strokeStyle = c.fillStyle = TONE[color] || color; c.lineWidth = Math.max(1.5, 1.8 * k); for (const s of list) { const { fill, out } = parse(s); c.beginPath(); for (const [o, a, b, d, e, f, g] of out) { if (o === 'M') c.moveTo(X(a), Y(b)); if (o === 'L') c.lineTo(X(a), Y(b)); if (o === 'Q') c.quadraticCurveTo(X(a), Y(b), X(d), Y(e)); if (o === 'C') c.bezierCurveTo(X(a), Y(b), X(d), Y(e), X(f), Y(g)); if (o === 'O') { c.moveTo(X(a) + d * k, Y(b)); c.arc(X(a), Y(b), d * k, 0, 6.2832); } if (o === 'Z') c.closePath(); } if (fill) c.fill(); else c.stroke(); } };
+  u.icon = (name, x, y, size = 24, color = TONE.ink) => { const list = ICONS[name]; if (!list) return; const k = size / 24, X = v => x + (v - 12) * k, Y = v => y + (v - 12) * k; const ink = TONE[color] || color, all = c.globalAlpha; c.strokeStyle = c.fillStyle = ink; c.lineWidth = Math.max(1.5, 1.8 * k); for (const s of list) { const { fill, out } = parse(s); c.beginPath(); for (const [o, a, b, d, e, f, g] of out) { if (o === 'M') c.moveTo(X(a), Y(b)); if (o === 'L') c.lineTo(X(a), Y(b)); if (o === 'Q') c.quadraticCurveTo(X(a), Y(b), X(d), Y(e)); if (o === 'C') c.bezierCurveTo(X(a), Y(b), X(d), Y(e), X(f), Y(g)); if (o === 'O') { c.moveTo(X(a) + d * k, Y(b)); c.arc(X(a), Y(b), d * k, 0, 6.2832); } if (o === 'Z') c.closePath(); } if (fill) c.fill(); else { if (out.at(-1)[0] === 'Z' || (out.length === 1 && out[0][0] === 'O')) { c.globalAlpha = all * 0.26; c.fill(); c.globalAlpha = all; } c.stroke(); } } };
   /** A button. kind: main (the one to press), plain, quiet. off: it can't be pressed now. */
   u.button = ({ x, y, w, h, text = '', icon, kind = 'plain', off, badge, down }) => {
-    c.globalAlpha = off ? 0.45 : 1; c.fillStyle = kind === 'main' ? TONE.gold : kind === 'plain' ? '#f3ead81c' : '#00000000'; const d = down ? 1.5 : 0; box(x, y + d, w, h, Math.min(14, h / 2)); c.fill(); if (kind === 'plain') { c.strokeStyle = '#f3ead84d'; c.lineWidth = 1.5; c.stroke(); }
+    c.globalAlpha = off ? 0.45 : 1; const d = down ? 1.5 : 0, r = Math.min(14, h / 2); if (kind === 'main') planes(x, y + d, w, h, r, down ? GOLDLOW : TONE.gold, GOLDLOW, 0.72); else if (kind === 'plain') { planes(x, y + d, w, h, r, down ? PLAINLOW : PLAIN, PLAINLOW, 0.72); box(x, y + d, w, h, r); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); }
     const col = kind === 'main' ? TONE.dark : TONE.ink, size = Math.min(17, h * 0.36), tw = text ? u.wide(text, size, 600) : 0, iw = icon ? 24 : 0, gap = icon && text ? 8 : 0, x0 = x + (w - tw - iw - gap) / 2; if (icon) u.icon(icon, x0 + 12, y + h / 2 + d, 24, col); if (text) u.text(text, x0 + iw + gap, y + h / 2 + 1 + d, { size, weight: 600, tone: col }); c.globalAlpha = 1; if (badge) u.badge(badge, x + w - 6, y + 6);
   };
   u.badge = (n, x, y, tone = 'gold') => { const t = String(n), w = Math.max(20, u.wide(t, 12, 700) + 12); c.fillStyle = TONE[tone]; box(x - w / 2, y - 10, w, 20, 10); c.fill(); u.text(t, x, y + 1, { size: 12, weight: 700, align: 'center', tone: 'dark' }); };
   /** An icon over a word: the bar at the bottom, and tabs. */
-  u.tab = ({ x, y, w, h, text, icon, on, badge, down }) => { if (on || down) { c.fillStyle = on ? '#f2c46d26' : '#ffffff14'; box(x + 2, y + 2, w - 4, h - 4, 12); c.fill(); } const tone = on ? 'gold' : 'ink'; if (icon) u.icon(icon, x + w / 2, y + h * (text ? 0.37 : 0.5), Math.min(26, h * 0.46), tone); if (text) u.text(text, x + w / 2, y + h * (icon ? 0.78 : 0.52), { size: Math.min(13, h * 0.24 + 2), weight: 600, align: 'center', tone }); if (badge) u.badge(badge, x + w / 2 + 17, y + 11); };
+  u.tab = ({ x, y, w, h, text, icon, on, badge, down }) => { if (on || down) { c.fillStyle = on ? '#f2c46d2e' : '#ffffff1c'; box(x + 4, y + 4, w - 8, h - 8, 12); c.fill(); } const tone = on ? 'gold' : 'ink'; if (icon) u.icon(icon, x + w / 2, y + h * (text ? 0.37 : 0.5), Math.min(26, h * 0.46), tone); if (text) u.text(text, x + w / 2, y + h * (icon ? 0.78 : 0.52), { size: Math.min(13, h * 0.24 + 2), weight: 600, align: 'center', tone }); if (badge) u.badge(badge, x + w / 2 + 17, y + 11); };
   /** A place in a chest, with or without something in it. */
   u.slot = ({ x, y, w, h, kind, n, on, off, name }) => { u.card(x, y, w, h, on); if (!kind) return; c.globalAlpha = off ? 0.35 : 1; u.find(kind, x + w / 2, y + h * (name ? 0.4 : 0.5), Math.min(w, h) * 0.56); if (name) u.text(name, x + w / 2, y + h - 12, { size: 11.5, align: 'center', tone: 'dim' }); c.globalAlpha = 1; if (n > 1) u.badge(n, x + w - 14, y + 13); };
   u.find = (kind, x, y, size) => u.item?.(kind, x, y, size);
