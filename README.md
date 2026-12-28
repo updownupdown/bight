@@ -43,6 +43,7 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | File | What it does |
 | --- | --- |
 | `src/run.js` | The day: hours, places, sailing, errands, food, learning, sleep, saving |
+| `src/cast.js`, `src/castview.js` | The hook you throw yourself: on a switch in Dev mode, beside the plain one, until it is chosen or dropped |
 | `src/passage.js`, `src/sailview.js` | The raft on its way: anchor, sail, helm, coming in to a place, what drifts by; and what stands on the glass at the helm |
 | `src/sea.js` | Where things lie, wind and weather, signs, how the raft sails |
 | `src/places.js` | What each kind of place gives and risks, as data |

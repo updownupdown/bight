@@ -13,7 +13,7 @@ const SAME = new Set(['mast', 'hearth', 'kiln', 'pole', 'rain']);   // turned, t
 
 export function makeBuild() {
   const t = makeTouch(), v = { open: false, side: 'bottom', size: 0, top: 0, areas: [], tab: 'raft', chosen: 'section', at: null, tiles: [], picked: null, info: false, touch: t }; let g = null;
-  const has = p => !p.gone && p.how !== 'under', near = ([x, y]) => (a, b) => Math.hypot(a[0] + 0.5 - x, a[1] + 0.5 - y) - Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y);
+  const has = p => !p.gone && p.how !== 'under' && (!p.only || g.have(p.only) > 0), near = ([x, y]) => (a, b) => Math.hypot(a[0] + 0.5 - x, a[1] + 0.5 - y) - Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y);
   /** Which square a new one takes, or where a new thing stands. */
   const place = p => { const r = g.raft, q = r.person; if (p.coat) { const e = r.bare(p.coat).sort(near([v.at?.x ?? q.x, v.at?.y ?? q.y]))[0]; return e ? { x: e[0], y: e[1] } : null; } if (p.how !== 'widen') return p.kind ? r.spot(p.kind, q) : null; const e = r.edges().sort(near([q.x, q.y]))[0]; return e ? { x: e[0], y: e[1] } : null; };
   const wide = () => piece(v.chosen).how === 'widen', coat = () => piece(v.chosen).coat, free = p => { const a = g.plan(p.id); return !a.done && !a.locked && !a.full && !a.first.length; };

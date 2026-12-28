@@ -5,6 +5,7 @@ import { makeCamera } from './iso/camera.js';
 import { FOOT, foot } from './deck.js';
 import { TRAITS } from './places.js';
 import { TANKS } from './stations.js';
+import { castButton, castScene } from './castview.js';
 import { landFrame, landMarks, landScene, plainLand } from './landview.js';
 const UP = 0.24, TAU = 6.2832;
 /** What the drawing calls each thing. */
@@ -18,7 +19,7 @@ export function makeDeckView(makeIso) {
   /** The box of floor to show, and the parts of the screen that are taken. The camera does the rest by itself. */
   v.want = (g, ui) => {
     const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', P = ui.panel, free = { l: P?.side === 'left' ? P.size : ui.beside || 0, t: P?.side === 'top' ? Math.min(P.size, v.H - (ui.foot || 0) - 170) : v.tall ? 90 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
-    if (sail) { const m = v.tall ? 2.2 : 2.4; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
+    if (sail) { const m = g.casting ? (v.tall ? 3 : 2.8) : v.tall ? 2.2 : 2.4; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
     if (ui.building) return { box: [a - 1.2, b - 1.2, c + 1.2, d + 1.2], near: 70, far: 12, tall: 0.2, room: [0, ui.panel?.top || free.t, free.r, free.b], top: 1, quick: 6 };
     const near = ui.panel ? 2.1 : 3.1, m = 0.7, x0 = clamp(p.x - near, a - m, Math.max(a - m, c + m - near * 2)), y0 = clamp(p.y - near, b - m, Math.max(b - m, d + m - near * 2)); return { box: [x0, y0, Math.min(c + m, x0 + near * 2), Math.min(d + m, y0 + near * 2)], near: 74, far: 14, tall: ui.panel ? 1.2 : 2.4, room };
   };
@@ -37,7 +38,7 @@ export function makeDeckView(makeIso) {
   v.draw = (cx, g, ui, dt) => {
     v.clock += dt; const F = v.frame = v.want(g, ui), w = g.wind(), s = g.sail, rel = (w.to - (s ? s.heading : g.look)) * Math.PI / 180, wind = { x: Math.sin(rel), y: -Math.cos(rel), force: w.force }, things = list(g, ui, dt);
     if (v.iso === undefined) load();
-    const p = g.raft.person, D = { tiles: g.raft.tiles, skin: g.raft.skin, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, fins: !!g.gear.feet, goggles: !!g.gear.face, doing: g.phase === 'sail' && p.speed < 0.1 ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: ui.picked ? { ...ui.picked, foot: wide(ui.picked) } : !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { from: { x: p.x, y: p.y }, to: spotOf(g, s.hook.it), t: s.hook.t } : null };
+    const p = g.raft.person, D = { tiles: g.raft.tiles, skin: g.raft.skin, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, fins: !!g.gear.feet, goggles: !!g.gear.face, doing: g.phase === 'sail' && p.speed < 0.1 ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: ui.picked ? { ...ui.picked, foot: wide(ui.picked) } : !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { from: { x: p.x, y: p.y }, to: spotOf(g, s.hook.it), t: s.hook.t } : null }; if (s && g.casting) { const q = castScene(g); D.hook = q.hook; D.drift = [...D.drift, ...q.held]; D.foam = (s.foam || []).map(f => { const [x, y] = g.castSpot(f); return { x, y, a: Math.atan2(-1, f.a), l: f.l }; }); }
     const now = { hour: g.hour, night: g.night || 0, rain: g.rain, wind, blow: s?.up ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: g.place, speed: s?.speed || 0, travel: [0, -(g.ran || 0)], shallow: g.place ? 0.4 : 0 };
     if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; let drawn = false; try { drawn = v.iso.draw(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the deck stopped', e); v.why = String(e?.message || e); v.iso = null; v.cam = makeCamera(); eye.s = 0; } if (drawn) return true; }
     aim(F, dt); plain(cx, v, D, now); return true;
@@ -45,7 +46,7 @@ export function makeDeckView(makeIso) {
   return v;
 }
 /** Things adrift, seen from the raft: ahead is up the screen to the right. */
-export function spotOf(g, it) { const [a, b, c, d] = g.raft.box(), side = (it.off ?? 1) < 0 ? -1 : 1; return [(a + c) / 2 + side * ((c - a) / 2 + 0.9 + Math.abs(it.off || 0) * 0.35), (b + d) / 2 - it.x]; }
+export function spotOf(g, it) { if (g.casting && g.raft.iso) return g.castSpot(it); const [a, b, c, d] = g.raft.box(), side = (it.off ?? 1) < 0 ? -1 : 1; return [(a + c) / 2 + side * ((c - a) / 2 + 0.9 + Math.abs(it.off || 0) * 0.35), (b + d) / 2 - it.x]; }
 const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); return { kind: it.kind, x, y, bob: it.bob }; });
 
 /** Everything on deck that does something, and where its name stands: { id, x, y, z, text, goal }. */
@@ -80,11 +81,13 @@ export function deckActs(g) {
 /** On the raft: what the hook can reach under sail, and the round button for what you stand next to. Hands back what can be pressed. */
 export function drawDeckHud(v, u, g, o) {
   const { W, H, tall, safe } = u, out = [], c = u.ctx(), p = 0.5 + 0.5 * Math.sin(v.clock * 2.4), top = tall ? u.top + 30 : safe.top + 26;
-  if (g.phase === 'sail') { const reach = g.reach(); if (reach && !g.sail.hook) { const [x, y] = v.at(...spotOf(g, reach), 0); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, 24 + 2 * p, 0, TAU); c.stroke(); c.setLineDash([]); } return out; }
+  if (g.phase === 'sail') { const reach = !g.casting && g.reach(); if (reach && !g.sail.hook) { const [x, y] = v.at(...spotOf(g, reach), 0); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, 24 + 2 * p, 0, TAU); c.stroke(); c.setLineDash([]); } return out; }
   if (g.phase !== 'deck' || o.quiet || g.raft.person.doing === 'jump') return out;
   // Over each catcher and still, how many jugs wait in it.
   for (const it of g.raft.deck) { const n = TANKS[it.kind] ? Math.floor(it.jugs || 0) : 0; if (!n) continue; const [x, y] = v.at(it.x, it.y, 1.5); c.fillStyle = 'rgba(26,32,42,.92)'; c.beginPath(); c.roundRect(x - 20, y - 12, 40, 24, 6); c.fill(); u.icon('drop', x - 8, y, 15, '#74b0d8'); u.text(String(n), x + 9, y + 1, { size: 14, weight: 700, align: 'center' }); }
   const a = deckAct(g), R = 34, bx = W - safe.right - R - 6, by = H - o.foot - R - 26; if (a && !o.choosing) { u.round({ x: bx, y: by, r: R, ...a, down: o.press === 'here' }); out.push({ id: 'here', x: bx - R - 6, y: by - R - 6, w: R * 2 + 12, h: R * 2 + 26 }); }
+  // The hook, while the raft is under way and you are on your feet.
+  if (g.canCast?.() && o.buttons && !o.choosing) { const cy = by - R * 2 - 44; u.round({ x: bx, y: cy, r: R, ...castButton(g, o.casting) }); if (g.sail.haul?.held.length) u.badge(g.sail.haul.held.length, bx + R * 0.72, cy - R * 0.72); out.push({ id: 'cast', x: bx - R - 6, y: cy - R - 6, w: R * 2 + 12, h: R * 2 + 26 }); }
   return out;
 }
 

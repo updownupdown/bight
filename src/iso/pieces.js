@@ -2,10 +2,13 @@
 import { C, hash, mix } from './mesh.js';
 import { stone } from './land.js';
 const heap = (m, col, k) => { for (let i = 0; i < 4; i++) { const a = i * 1.7 + k; m.ball(Math.cos(a) * 0.13 * (i > 0), Math.sin(a) * 0.13 * (i > 0), 0.05, i ? 0.14 : 0.19, mix(col, C.soot, 0.12 * hash(i, k)), { n: 7, sz: 0.62 }); } };
+/** A palm leaf lying flat along x, s long: a rib, and narrow blades to both sides. wave: how it bends, where it floats. */
+export function frond(m, s = 1, z = 0.05, wave = () => 0) { const n = 9, R = u => [(u - 0.45) * s * 1.3, 0.10 * s * Math.sin(u * 2.6), z + 0.10 * s * u * (1 - u) + wave(u)]; for (let i = 0; i < n; i++) m.limb(R(i / n), R((i + 1) / n), 0.026 * (1 - i / n * 0.7), 0.026 * (1 - (i + 1) / n * 0.7), [150, 140, 84], { n: 5 }); for (let i = 1; i <= n; i++) for (const q of [-1, 1]) { const u = i / (n + 0.4), a = R(u), l = 0.34 * s * Math.sin(0.5 + u * 2.3), b = [a[0] + l * 0.62, a[1] + q * l, a[2] - 0.02], w = 0.045 * s; m.quad([a[0] - w, a[1], a[2] + 0.012], [a[0] + w, a[1], a[2] + 0.012], [b[0] + w * 0.2, b[1], b[2]], [b[0] - w * 0.2, b[1], b[2]], mix([112, 132, 74], [168, 160, 88], hash(i, q + 2)), { n: [0, 0, 1], e: 1 }); } }
 export const PIECES = {
   timber(m) { m.limb([-0.72, 0, 0.12], [0.72, 0.02, 0.12], 0.125, 0.11, C.log, { cut: C.cut, n: 9 }); m.limb([-0.1, 0.05, 0.18], [0.02, 0.2, 0.26], 0.035, 0.03, C.log, { cut: C.cut, n: 5 }); },
   plastic(m) { for (const [x, y, r] of [[-0.16, 0, 0.4], [0.14, 0.12, 2.2], [0.08, -0.18, 4]]) { const c = Math.cos(r), s = Math.sin(r); m.limb([x - c * 0.14, y - s * 0.14, 0.08], [x + c * 0.08, y + s * 0.08, 0.08], 0.075, 0.07, C.glass, { n: 7 }); m.limb([x + c * 0.08, y + s * 0.08, 0.08], [x + c * 0.18, y + s * 0.18, 0.08], 0.035, 0.03, C.patch2, { n: 6 }); } },
   cord(m) { for (let k = 0; k < 3; k++) m.rope(Array.from({ length: 11 }, (_, i) => [Math.cos(i * 0.63) * (0.24 - k * 0.045), Math.sin(i * 0.63) * (0.24 - k * 0.045), 0.03 + k * 0.045]), 0.03, C.rope); },
+  frond(m) { frond(m, 0.9, 0.06); },
   cloth(m) { m.box(-0.28, -0.2, 0.56, 0.4, 0, 0.07, C.sail); m.box(-0.26, -0.19, 0.5, 0.38, 0.07, 0.06, C.patch); m.box(-0.25, -0.17, 0.46, 0.34, 0.13, 0.05, C.linen); },
   barrel(m) { m.turned(0, 0, [[0.25, 0], [0.30, 0.18], [0.31, 0.22], [0.325, 0.40], [0.31, 0.58], [0.30, 0.62], [0.25, 0.80]], C.cask, { bands: [1, 4], staves: 1, n: 12, top: C.wood }); },
   float(m) { m.ball(0, 0, 0.2, 0.2, C.glass, { n: 11 }); m.turned(0, 0, [[0.206, 0.18], [0.206, 0.22]], C.rope, { n: 11 }); },
