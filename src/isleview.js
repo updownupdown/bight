@@ -10,7 +10,7 @@ const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 
 export function drawIsle(v, c, g, ui, dt) {
   const k = v.kit, { X, Y, circle, line } = k, w = g.walk, I = g.isle, W = v.W, H = v.H; if (!w) return; v.clock += dt; const t = v.clock, s = v.px = v.base * (v.tall ? 1 : 0.92); v.zoom = 1; k.use(c);
   // You stand low in the picture on the way up, and higher when there is a drop below you.
-  const ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); k.camera(Math.max(ahead, v.tall ? -1 : 2), w.y - 1, want, dt, 3.2);
+  const ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); k.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2);
   const [x0, y0] = v.toWorld(0, 0), [x1, y1] = v.toWorld(W, H), lit = 1 - g.night, seen = (x, m = 2) => x > x0 - m && x < x1 + m, [high, low] = skyAt(g.hour), sea = Y(0), far = Y(0) * 0.35 + H * 0.36;
   // Sky, sun, and the hills behind.
   const wash = c.createLinearGradient(0, 0, 0, Math.max(H * 0.5, far)); wash.addColorStop(0, high); wash.addColorStop(1, low); c.fillStyle = wash; c.fillRect(0, 0, W, H);

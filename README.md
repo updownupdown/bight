@@ -60,6 +60,12 @@ Pushing to `main` runs the tests and publishes to GitHub Pages.
 
 Every sound is made by code in `src/sound/bank.js` when the game starts, away from the game's own thread. There are no recordings, so there is nothing to credit. `src/sound.js` mixes them from the state of the game: wind, sea, place, hour, depth. `test/sound.test.mjs` measures them for gaps, clicks and loudness. Add `?stats` to the address to see how the sound is doing.
 
+## Gear and islands
+
+- **Gear** (`g.gear` in `src/run.js`): four slots that take no room in the bag: hand (spear, harpoon or iron bar, one at a time), face, feet and belt. `g.fits(slot)` lists what could go there, `g.swap(slot)` takes the next. A dive has only what is in its slot.
+- **Islands on foot**: `src/isle.js` lays one out as plain data, `src/walk.js` is going about on it, `src/isleview.js` draws it and `src/walkhud.js` is what is on the glass. Nothing there hurts you: daylight is the limit (`WALKING` hours a second), and whoever is still ashore at `DROWSY` falls asleep there. Only green islands so far (`WALKED`), the others are still errands. Raise `LAYOUT` when the layout changes, so old voyages get a fresh island.
+- `tools/walker.mjs` walks an island by itself; the tests use it to reach every single thing on many islands.
+
 ## Hints and dev mode
 
 The first time you do or meet something, one short line says what you could not guess. The words are in `src/hints.js`. **Hints** in the menu switches them off, and **Hints again** starts them over.

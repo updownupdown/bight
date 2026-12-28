@@ -26,7 +26,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
 view.sea = makeSeaView(view);
@@ -236,7 +236,7 @@ function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, c
 /** Dev mode's frame time: how often a picture comes, the longest wait, and how much of it is our own work. */
 function count(t0) {
   if (!opts.has('stats') && !(dev.on && dev.stats)) return; const now = performance.now(); spent += now - t0; times.push(now - (count.was || now)); count.was = now; if (times.length >= 60) { const all = times.reduce((a, b) => a + b, 0) / times.length; stat = `${Math.round(1000 / all)} fps   longest ${Math.max(...times).toFixed(0)} ms   work ${(spent / times.length).toFixed(1)} ms`; times = []; spent = 0; }
-  kit.use(cx); kit.text(stat, W / 2, H - 8, { size: 11, weight: 600, align: 'center', tone: 'gold' }); if (opts.has('stats')) { view.words(sound.says(), W / 2, H - 24, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); }
+  kit.use(cx); kit.text(view.speed ? `${stat}   ${view.speed()}` : stat, W / 2, H - 8, { size: 11, weight: 600, align: 'center', tone: 'gold' }); if (opts.has('stats')) { view.words(sound.says(), W / 2, H - 24, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); }
 }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fresh(opts.has('sea') ? null : read(log())); if (first) { hints.know(g, keep.lessons); delete keep.lessons; store(); } sound.set(!keep.quiet); resize(); loadFont(() => { if (!opts.has('still')) requestAnimationFrame(loop); });

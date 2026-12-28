@@ -1,5 +1,5 @@
 {
-  "name": "Bight core test",
+  "name": "Bight",
   "short_name": "Bight",
   "description": "A rough test of a raft and diving game.",
   "id": "./",
