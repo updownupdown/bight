@@ -17,7 +17,7 @@ export function makeSeaView(v) {
   let c; const { X, Y, words, circle, line } = k;
   q.fov = () => (v.tall ? 96 : 165); q.lift = () => (v.tall ? 2.5 : 2.2);
   /** Where the horizon is, and where a bearing falls on it. */
-  q.level = () => Y(0) - q.lift() * v.base; q.at = (b, g) => v.W / 2 + turn(b - g.look) * v.W / q.fov(); q.perDegree = () => v.W / q.fov();
+  q.level = () => v.eyes ?? Y(0) - q.lift() * v.base; q.at = (b, g) => v.W / 2 + turn(b - g.look) * v.W / q.fov(); q.perDegree = () => v.W / q.fov();
 
   /** The places on the raft and around it that do something, in metres. */
   q.marks = g => {

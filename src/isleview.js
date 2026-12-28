@@ -8,9 +8,19 @@ const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 
 
 /** Draws one picture. v: the view, for its camera and what is in v.kit. */
 export function drawIsle(v, c, g, ui, dt) {
-  const k = v.kit, { X, Y, circle, line } = k, w = g.walk, I = g.isle, W = v.W, H = v.H; if (!w) return; v.clock += dt; const t = v.clock, s = v.px = v.base * (v.tall ? 1 : 0.92); v.zoom = 1; k.use(c);
-  // You stand low in the picture on the way up, and higher when there is a drop below you.
-  const ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); k.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2);
+  const w = g.walk; if (!w) return;
+  /** You stand low in the picture on the way up, and higher when there is a drop below you. */
+  const place = () => { const s = v.px = v.base * (v.tall ? 1 : 0.92), I = g.isle, ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); v.zoom = 1; v.kit.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2); return s; };
+  if (!v.ashore?.(c, g, ui, dt, place)) plainly(v, c, g, ui, dt, place); if (!ui.menu) marks(v, c, g, ui);
+}
+/** What the button would work on, and how far along it is. */
+function marks(v, c, g, ui) {
+  const { X, Y, circle } = v.kit, w = g.walk, s = v.px, n = w.work?.it || w.near; if (n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.min(s, Math.max(q.w, q.h) * s * 0.62 + 5) : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
+  if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff40'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff40'; circle(bx, by, 16); }
+}
+/** The same in plain shapes, for a phone that can't do the full look. */
+function plainly(v, c, g, ui, dt, place) {
+  const k = v.kit, { X, Y, circle, line } = k, w = g.walk, I = g.isle, W = v.W, H = v.H; v.clock += dt; const t = v.clock, s = place(); k.use(c);
   const [x0, y0] = v.toWorld(0, 0), [x1, y1] = v.toWorld(W, H), lit = 1 - g.night, seen = (x, m = 2) => x > x0 - m && x < x1 + m, [high, low] = skyAt(g.hour), sea = Y(0), far = Y(0) * 0.35 + H * 0.36;
   // Sky, sun, and the hills behind.
   const wash = c.createLinearGradient(0, 0, 0, Math.max(H * 0.5, far)); wash.addColorStop(0, high); wash.addColorStop(1, low); c.fillStyle = wash; c.fillRect(0, 0, W, H);
@@ -56,10 +66,6 @@ export function drawIsle(v, c, g, ui, dt) {
   // Night, and the dark under the house. The jar lights a little around you.
   const inside = w.x > L.x && w.x < L.x + L.w && w.y > R.y + 0.8 ? ramp(w.y, R.y + 0.8, R.y + 2) : 0, dark = Math.max(g.night * 0.86, inside * 0.72); v.gloom = (v.gloom || 0) + (dark - (v.gloom || 0)) * Math.min(1, dt * 3); if (!inside && seen(L.x + L.w / 2, L.w)) { c.fillStyle = 'rgba(8,12,15,0.86)'; c.fillRect(X(L.x), Y(R.y) + s * 0.3, L.w * s, L.h * s); }
   if (v.gloom > 0.02) { const r = s * (3.2 + 1.4 * w.jar), px = X(w.x), py = Y(w.y - 0.8), q = c.createRadialGradient(px, py, r * 0.15, px, py, r); q.addColorStop(0, `rgba(6,10,16,${v.gloom * 0.12})`); q.addColorStop(0.6, `rgba(6,10,16,${v.gloom * 0.6})`); q.addColorStop(1, `rgba(6,10,16,${v.gloom})`); c.fillStyle = q; c.fillRect(0, 0, W, H); c.fillStyle = '#b9ffd9'; c.globalAlpha = Math.min(1, v.gloom * 1.4); circle(X(w.x + w.face * 0.28), Y(w.y - 0.72), 4); c.globalAlpha = 1; }
-  if (ui.menu) return;
-  // What the button would work on, and how far along it is.
-  const n = w.work?.it || w.near; if (n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.max(q.w, q.h) * s * 0.62 + 5 : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
-  if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff40'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff40'; circle(bx, by, 16); }
 
   function tree(q) {
     const x = X(q.x), y = Y(q.y) + 4, r = (q.id * 0.37) % 1, trunk = mix('#6b5540', '#1b1d20', g.night * 0.7), leaf = mix('#47694c', '#142019', g.night * 0.8), light = mix('#64885a', '#1a2a20', g.night * 0.8), sway = Math.sin(t * 0.7 + q.id) * 0.05; if (!(q.left > 0)) { c.fillStyle = trunk; c.fillRect(x - s * 0.2, y - s * 0.4, s * 0.4, s * 0.45); c.fillStyle = '#b79a6e'; c.beginPath(); c.ellipse(x, y - s * 0.4, s * 0.2, s * 0.07, 0, 0, 6.3); c.fill(); return; }

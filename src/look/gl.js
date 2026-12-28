@@ -3,8 +3,8 @@
 import { INK } from './hours.js';
 
 const HEAD = `precision highp float;
-uniform float uT; uniform vec4 uCam; uniform vec2 uPx; uniform vec3 uC[8]; uniform vec4 uSw,uD,uSky,uSun,uMoon,uWind; uniform vec4 uSea; uniform vec3 uHue; uniform sampler2D uTex,uLm,uNz,uFar;
-varying vec2 vU,vW,vS; varying vec4 vM,vC,vE; varying vec2 vF;
+uniform float uT; uniform vec4 uCam; uniform vec2 uPx; uniform vec3 uC[8]; uniform vec4 uSw,uD,uSky,uSun,uMoon,uWind; uniform vec4 uSea,uRoom; uniform vec3 uHue; uniform sampler2D uTex,uLm,uNz,uFar;
+varying vec2 vU,vW,vS; varying vec4 vM,vC,vE; varying vec3 vF;
 #define cTop uC[0]
 #define cLow uC[1]
 #define cSun uC[2]
@@ -21,15 +21,15 @@ float amb(float y){return exp(-max(y-1.5,0.)/uD.y)*uD.x;}
 vec3 sea(vec2 p){float y=max(p.y,0.),a=amb(y);vec3 c=mix(cWater*1.25,cDeep,sm(0.,8.,y));c=mix(c,dot(c,vec3(.3,.5,.2))*uHue*1.25,.62*sm(0.,6.,y));c=mix(INK*1.05+cDeep*uHue*.17*uD.x,c,.10+.90*sqrt(a));float b=(y-uD.z)/7.;c+=cWater*uHue*exp(-b*b)*.34*(.45+.55*uD.x);return mix(c,INK,sm(uD.z+4.,uD.z+20.,y)*.9);}
 `;
 const VS = `attribute vec4 a,m; attribute vec4 c;
-void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;vE=vec4(0.);vF=vec2(0.);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
+void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;vE=vec4(0.);vF=vec3(0.);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
 // For painted shapes, what the water does to them is worked out at their corners, not at every point: its colour, the light left, the surface over it and how much of it lies between.
 const VSPR = `attribute vec4 a,m; attribute vec4 c;
-void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;float W=wave(a.x),am=amb(a.y);vE=vec4(sea(a.xy),am);vF=vec2(W,(1.-exp(-max(a.y-W,0.)*.10))*.62*am);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
+void main(){vU=a.zw;vW=a.xy;vM=m;vC=c;vS=(a.xy-uCam.xy)/uCam.zw;float W=wave(a.x),am=amb(a.y);vE=vec4(sea(a.xy),am);vF=vec3(W,(1.-exp(-max(a.y-W,0.)*.10))*.62*am,uWind.w>0.?min(a.x-uSw.w,uWind.w-a.x):-9.);gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.);}`;
 // uSky: horizon (share of the height), stars, rain, look in turns. uSun and uMoon: place in px, height, strength. uSea: travelled x, y, wind bearing, wind force.
 const BG = `
 vec3 sky(vec2 s){float hz=uSky.x,k=clamp(1.-s.y/hz,0.,1.);vec2 q=s*uPx,S=uSun.xy;float r=length((q-S)*vec2(.8,1.)),up=uSun.w;vec3 c=mix(cLow,cTop,pow(k,.62));c+=cSun*(exp(-r/58.)*.42+exp(-r/210.)*.24)*up;
  c+=cSun*exp(-length(q-uMoon.xy)/70.)*.20*uMoon.w;
- float u=uSky.w*10.+(s.x-.5)*uWind.z,v=(1.-k)*1.35;vec2 w=vec2(u*.3+uT*.0010,v*.62);float d=texture2D(uNz,w*.6+.3).x;float n=texture2D(uNz,w+vec2(d*.10,d*.05)).x,n2=texture2D(uNz,w+vec2(d*.10-.02,d*.05-.05)).x;
+ float u=uSky.w*10.+(s.x-.5)*uWind.z,v=(1.-k)*1.35*max(1.,uSky.x*uPx.y/(uPx.x*.86));vec2 w=vec2(u*.3+uT*.0010,v*.62);float d=texture2D(uNz,w*.6+.3).x;float n=texture2D(uNz,w+vec2(d*.10,d*.05)).x,n2=texture2D(uNz,w+vec2(d*.10-.02,d*.05-.05)).x;
  float cl=sm(.44,.74,n)*sm(1.,.72,k)*sm(0.,.22,k);vec3 lit=mix(cLow,cSun,.35+.4*exp(-r/190.)*up),dk=mix(cTop,cLow,.35);c=mix(c,mix(dk,lit,clamp((n-n2)*5.+.42+.4*exp(-r/150.)*up,0.,1.)),cl*.62);
  c=mix(c,mix(cFar,cLow,.35)*mix(1.,.8,uSky.z),uSky.z*.72);c=mix(c,mix(cLow,cFar,.35),sm(.17,0.,k)*.5);
  return c;}
@@ -57,13 +57,13 @@ void main(){vec2 p=vW,s=vS;float W=wave(p.x);vec3 c;vec3 L=texture2D(uLm,vec2(s.
 const COPY = `void main(){vec3 c=texture2D(uTex,vec2(vS.x,1.-vS.y)).rgb;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)*.011,1.);}`;
 // vM: haze, shines by itself, where it stands (0 in the world, a half on the horizon, 1 in the sky).
 const SPR = `void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.003){gl_FragColor=vec4(0.);return;}vec3 c=t.rgb/t.a*vC.rgb;vec3 L=texture2D(uLm,vec2(vS.x,1.-vS.y)).rgb*2.;float lum=dot(c,vec3(.35,.5,.15));vec3 o;
- if(vM.z>.25){o=c*mix(cShade,cLight,sm(.12,.72,lum))*uD.w;o+=c*L*.6;o=mix(o,mix(cFar,cLow,.42)*(vM.z>.75?1.15:1.),vM.x);}
- else if(vW.y<vF.x){o=c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w+c*L;o=mix(o,mix(cFar,cLow,.42),vM.x);}
- else{vec3 w=vE.rgb;vec3 tint=mix(cShade,cLight,sm(.1,.7,lum));o=c*(tint*(vE.a*1.12+.05+.11*sm(.55,.80,lum))+L*.98);o=mix(o,w,vF.y);o=mix(o,w*(1.-.25*vM.x)+L*w*1.2,vM.x);}
+ if(vM.z>.25){o=c*mix(cShade,cLight,sm(.12,.72,lum))*uD.w;o+=c*L*(uWind.w>0.?.6*(1.-vM.x):.6);o=mix(o,mix(cFar,cLow,.42)*(vM.z>.75?1.15:1.),vM.x);}
+ else if(vW.y<vF.x){float in1=1.;if(uWind.w>0.)in1-=.93*sm(uRoom.y,uRoom.y+.9,vW.y)*step(vW.y,uRoom.w)*step(uRoom.x,vW.x)*step(vW.x,uRoom.z);o=c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w*in1+c*L;o=mix(o,mix(cFar,cLow,.42),vM.x);}
+ else{vec3 w=vE.rgb;vec3 tint=mix(cShade,cLight,sm(.1,.7,lum));o=c*(tint*(vE.a*1.12+.05+.11*sm(.55,.80,lum))+L*.98);o=mix(o,w,vF.y);o=mix(o,w*(1.-.25*vM.x)+L*w*1.2,vM.x);if(vF.z>-2.)o=mix(o,c*mix(cShade*.92,cLight*1.04,sm(.08,.62,lum))*uD.w+c*L,sm(-1.8,1.,vF.z));}
  o=mix(o,c,vM.y);gl_FragColor=vec4(o*a,a);}`;
 const LITE = `void main(){float d=length(vU);float f=1.-sm(.12,1.,d);gl_FragColor=vec4(vC.rgb*f*vC.a,0.);}`;
 // Last of all: the bright skin of the water, the dark that closes in at the edges, and the darker one that comes when air runs out.
-const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCam.w/uPx.y;float e=sm(1.8*w,.3*w,abs(d))*(.35+.9*texture2D(uNz,vec2(vW.x*.05-uT*.01,.3)).x);vec3 c=mix(cLow,cLight,.55)*mix(.45,1.,uD.w);vec4 o=vec4(c*e,e);vec2 v=(vS-.5)*vec2(1.12,1.);float g=sm(.36,.80,length(v))*.62*sm(-3.,1.5,vW.y);o=vec4(o.rgb*(1.-g)+INK*.5*g,o.a+(1.-o.a)*g);
+const OVER = `uniform vec4 uFear;void main(){float d=vW.y-wave(vW.x);float w=uCam.w/uPx.y;float e=(uWind.w>0.?1.-sm(uSw.w-.1,uSw.w+.1,vW.x)*(1.-sm(uWind.w-.1,uWind.w+.1,vW.x)):1.)*sm(1.8*w,.3*w,abs(d))*(.35+.9*texture2D(uNz,vec2(vW.x*.05-uT*.01,.3)).x);vec3 c=mix(cLow,cLight,.55)*mix(.45,1.,uD.w);vec4 o=vec4(c*e,e);vec2 v=(vS-.5)*vec2(1.12,1.);float g=sm(.36,.80,length(v))*.62*sm(-3.,1.5,vW.y);o=vec4(o.rgb*(1.-g)+INK*.5*g,o.a+(1.-o.a)*g);
  if(uFear.w>.01){float r=length(vW-uFear.xy)/uFear.z,q=(sm(.42,1.2,r)*.80+sm(1.1,3.4,r)*.14)*(.55+.45*uFear.w)*min(1.,uFear.w*3.);o=vec4(o.rgb*(1.-q)+vec3(.036,.010,.024)*q,o.a+(1.-o.a)*q);}gl_FragColor=o;}`;
 
 // ---------------------------------------------------------------- from above. y runs down the screen, so it is minus north.
@@ -127,7 +127,7 @@ export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
         // The dark at the edges and the skin of the water, only on the parts of the picture that have any.
         if (!S.top) { const nx = 8, ny = 16, all = S.u.uFear[3] > 0.01, sw = S.u.uSw[0] * 1.05 + 3 * H / S.u.uPx[1], q = v => { const a = (Math.abs(v[0] - 0.5) + 0.5 / nx) * 1.12, b = Math.abs(v[1] - 0.5) + 0.5 / ny; return Math.hypot(a, b) > 0.36; }; for (let j = 0; j < ny; j++) { const y0 = y + H * j / ny, y1 = y + H * (j + 1) / ny; let from = -1; for (let i = 0; i <= nx; i++) { const need = i < nx && (all || (y0 < sw && y1 > -sw) || (y1 > -3 && q([(i + 0.5) / nx, (j + 0.5) / ny]))); if (need && from < 0) from = i; if (!need && from >= 0) { const x0 = x + W * from / nx, x1 = x + W * i / nx; corner(x0, y0, 0, 0, M, C); corner(x1, y0, 0, 0, M, C); corner(x0, y1, 0, 0, M, C); corner(x1, y1, 0, 0, M, C); from = -1; } } } } }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data, 0, n * 24)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-      const seen = new Set(), on = (kind, t0) => { const p = (S.top && T2[kind]) || P[kind]; gl.useProgram(p.p); if (!seen.has(kind)) { seen.add(kind); const u = p.u; for (const [k, v] of Object.entries(S.u)) { const l = u(k); if (l == null) continue; if (v.length === undefined) gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else if (v.length === 4) gl.uniform4f(l, ...v); else if (v.length === 32) gl.uniform4fv(l, v); else gl.uniform3fv(l, v); } gl.uniform4f(u('uCam'), ...S.cam); for (const [i, k] of ['uTex', 'uLm', 'uNz', S.top ? 'uWm' : 'uFar'].entries()) if (u(k)) gl.uniform1i(u(k), i); } gl.activeTexture(gl.TEXTURE0); if (t0) gl.bindTexture(gl.TEXTURE_2D, t0); };
+      const seen = new Set(), on = (kind, t0) => { const p = (S.top && T2[kind]) || P[kind]; gl.useProgram(p.p); if (!seen.has(kind)) { seen.add(kind); const u = p.u; for (const [k, v] of Object.entries(S.top || S.u.uRoom ? S.u : { ...S.u, uRoom: [0, 0, 0, 0] })) { const l = u(k); if (l == null) continue; if (v.length === undefined) gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else if (v.length === 4) gl.uniform4f(l, ...v); else if (v.length === 32) gl.uniform4fv(l, v); else gl.uniform3fv(l, v); } gl.uniform4f(u('uCam'), ...S.cam); for (const [i, k] of ['uTex', 'uLm', 'uNz', S.top ? 'uWm' : 'uFar'].entries()) if (u(k)) gl.uniform1i(u(k), i); } gl.activeTexture(gl.TEXTURE0); if (t0) gl.bindTexture(gl.TEXTURE_2D, t0); };
       const draw = (at, m) => { for (let q = 0; q < m; q += 16000) { const from = at + q, k = Math.min(16000, m - q); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, from * 24); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 16); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, from * 24 + 20); gl.drawElements(gl.TRIANGLES, k / 4 * 6, gl.UNSIGNED_SHORT, 0); } };
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.noise); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.top ? T.wind : T.far); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, light.f); gl.viewport(0, 0, light.w, light.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE); on('lite'); for (const r of runs) if (r.kind === 'lite') draw(r.at, r.n);

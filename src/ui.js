@@ -77,6 +77,12 @@ export function makeUI() {
     if (hit) { c.globalAlpha = clamp(3 - hit.t, 0, 1); c.fillStyle = TONE.bad; c.fillRect(k(left), by, k(left + hit.n) - k(left), bh); c.globalAlpha = 1; } c.restore();
     const low = tone === 'ink' ? 'dim' : tone; if (hit) u.text(`−${hit.n} s  ${hit.by}`, bx, y + 36, { size: 12, weight: 700, tone: 'bad' }); else if (bell) u.icon('bell', bx + 7, y + 36, 14, 'good'); else if (way > 0.5) { const q = k(way), t = `${Math.ceil(way)} s`, at = clamp(q - 7, bx, bx + bw - 40); c.fillStyle = TONE.ink; c.fillRect(q - 1.2, by - 2, 2.4, bh + 4); u.icon('up', at + 6, y + 35.5, 12, low); u.text(t, at + 15, y + 36, { size: 12, weight: 600, tone: low }); }
   };
+  /** Daylight, laid out like the air: it runs out from the right, and the raft marks what the way back takes. At night, the hours until you fall asleep. */
+  u.day = (x, y, w, { left, full, way = 0, night }) => {
+    const late = !night && left < way, soon = !night && way > 2 && left < way * 1.6 + 6, h = 40, bx = x + 42, bw = w - 54, by = y + 8, bh = 12, k = v => bx + bw * clamp(v / full, 0, 1); pane(x, y, w, h, ROUND.button, late ? TONE.bad : GROUND.line); u.icon(night ? 'star' : 'sun', x + 21, y + h / 2, 24, late ? 'bad' : night ? 'dim' : 'gold');
+    box(bx, by, bw, bh, 3); c.fillStyle = '#0d1219'; c.fill(); c.save(); c.clip(); c.fillStyle = night ? '#8fa3c4' : late ? TONE.bad : TONE.gold; c.fillRect(bx, by, Math.max(2, k(left) - bx), bh); if (!night && way > 2 && !late) { c.fillStyle = 'rgba(20,24,32,.30)'; c.fillRect(bx, by, k(way) - bx, bh); } c.restore();
+    if (!night && way > 2) { const q = k(way); c.fillStyle = TONE.ink; c.fillRect(q - 1.2, by - 2, 2.4, bh + 4); u.icon('raft', clamp(q, bx + 7, bx + bw - 7), y + 30, 14, late ? 'bad' : soon ? 'gold' : 'dim'); }
+  };
   /** Depth, standing up and quiet: a thin line down the edge, a mark that sinks with you, and the sea bed under you. */
   u.depth = ({ x, y, h, deep, bed = deep, low = 20 }) => {
     const reach = Math.max(low, bed, deep), k = v => y + h * clamp(v / reach, 0, 1), at = k(deep), foot = k(bed); c.lineCap = 'round';

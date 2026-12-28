@@ -17,9 +17,9 @@ export const box = p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q
 
 /** One part: base colour, a shaded plane, a deeper one behind it, and a thin edge where the light comes from. */
 function part(x, s) {
-  const c = C[s.k] || [255, 0, 255], hot = HOT.test(s.k), m = 0.78 + s.t * 0.44, col = hot ? c : c.map(v => Math.min(250, v * m)), hi = mix(col, SUN, 0.42), lo = mix(col, DIM, 0.6);
+  const c = C[s.k] || [255, 0, 255], hot = HOT.test(s.k), m = 0.78 + s.t * 0.44, col = hot ? c : c.map(v => Math.min(250, v * m)), hi = mix(col, SUN, 0.42), lo = mix(col, DIM, s.calm ? 0.36 : 0.6);
   if (s.line) { x.strokeStyle = css(hot ? c : col); x.lineWidth = s.line * 1.15; trace(x, s.p); x.stroke(); if (!hot && s.line > 1.5) { x.save(); x.translate(-s.line * 0.22, -s.line * 0.22); x.strokeStyle = css(hi); x.lineWidth = s.line * 0.4; trace(x, s.p); x.stroke(); x.restore(); } return; }
-  const [bx, by, w, h] = box(s.p), mn = Math.min(w, h); trace(x, s.p, 1); x.fillStyle = css(col); x.fill(); x.strokeStyle = css(col); x.lineWidth = 0.5; x.stroke(); if (hot || /void|window|black|backstone/.test(s.k)) return;
+  const [bx, by, w, h] = box(s.p), mn = s.calm ? Math.min(w, h, 13) : Math.min(w, h); trace(x, s.p, 1); x.fillStyle = css(col); x.fill(); x.strokeStyle = css(col); x.lineWidth = 0.5; x.stroke(); if (hot || /void|window|black|backstone/.test(s.k)) return;
   x.save(); trace(x, s.p, 1); x.clip(); const X = bx + w * (0.5 + (s.t - 0.5) * 0.3);
   if (mn > 5) { x.fillStyle = css(lo); x.beginPath(); x.moveTo(X + w * 0.1, by - 3); x.lineTo(bx + w + 4, by - 3); x.lineTo(bx + w + 4, by + h + 4); x.lineTo(bx + w * 0.12, by + h + 4); x.lineTo(X - w * 0.06, by + h * 0.62); x.closePath(); x.fill(); }
   if (mn > 14) { x.fillStyle = css(mix(lo, INK, 0.42)); x.beginPath(); x.moveTo(bx + w + 4, by + h * 0.1); x.lineTo(bx + w * 0.8, by + h * 0.5); x.lineTo(bx + w * 0.5, by + h * 0.88); x.lineTo(bx + w * 0.3, by + h + 4); x.lineTo(bx + w + 4, by + h + 4); x.fill(); }

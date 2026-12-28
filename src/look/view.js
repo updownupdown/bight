@@ -9,6 +9,8 @@ import { hour, INK } from './hours.js';
 import { makeSheet, makeNoise, makeFar } from './paint.js';
 import { makeGround, SIDE } from './ground.js';
 import { makeGL } from './gl.js';
+import { makeLand } from './land.js';
+import { makeAshore } from './ashore.js';
 
 const WHITE = [255, 255, 255, 255], ROPE = [222, 192, 156, 255], DARK = [70, 52, 56, 255], GLOW = [0.62, 0.95, 0.60], FIRE = [1.0, 0.56, 0.22], byte = v => Math.max(0, Math.min(255, v * 255)) | 0;
 /** Where in the colours of the day an hour of the clock falls. */
@@ -22,7 +24,7 @@ export function makeView(newCanvas) {
   const v = makePlain(newCanvas), plain = { draw: v.draw, resize: v.resize }; let E = null, S = null, ground = null, lost = false, glass = null, slow = 0, res = 1;
   try {
     glass = newCanvas(4, 4); S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) });
-    glass.addEventListener?.('webglcontextlost', e => { e.preventDefault(); lost = true; }); glass.addEventListener?.('webglcontextrestored', () => { S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) }); ground = E && makeGround(newCanvas, c => E.tex(c), t => E.free(t)); lost = !E; });
+    glass.addEventListener?.('webglcontextlost', e => { e.preventDefault(); lost = true; }); glass.addEventListener?.('webglcontextrestored', () => { S = makeSheet(newCanvas); E = makeGL(glass, newCanvas, { sheet: S, noise: makeNoise(newCanvas), far: makeFar(newCanvas) }); ground = E && makeGround(newCanvas, c => E.tex(c), t => E.free(t)); lost = !E; v.renew?.(); });
     if (!E) v.why = 'no WebGL here';
   } catch (e) { E = null; v.why = String(e?.message || e).slice(0, 300); if (globalThis.console && globalThis.WebGLRenderingContext) console.warn('The full look could not start:', e); }
   if (!E) return v;
@@ -62,8 +64,8 @@ export function makeView(newCanvas) {
   const wave = v.kit.wave; let t = 0, night = 0, H = null, swell = 0.08, run = 0;
 
   // ---------------------------------------------------------------- the raft, whatever its size
-  function raft(g, low, tilt) {
-    const r = g.raft, w = r.width, c = Math.cos(tilt), s = Math.sin(tilt), oy = -FREE + low, at = (x, y) => [x * c - y * s, oy + x * s + y * c], T = (n, x, y, o = {}) => { const [a, b] = at(x, y); put(n, a, b, { ...o, a: tilt + (o.a || 0) }); }, dive = g.phase === 'dive', sail = g.phase === 'sail', logs = Math.max(4, Math.round(w / 0.8)), step = w / logs;
+  function raft(g, low, tilt, berth = 0) {
+    const r = g.raft, w = r.width, c = Math.cos(tilt), s = Math.sin(tilt), oy = -FREE + low, at = (x, y) => [berth + x * c - y * s, oy + x * s + y * c], T = (n, x, y, o = {}) => { const [a, b] = at(x, y); put(n, a, b, { ...o, a: tilt + (o.a || 0) }); }, dive = g.phase === 'dive', sail = g.phase === 'sail', logs = Math.max(4, Math.round(w / 0.8)), step = w / logs;
     if (w > 7.2) T('shelter', w / 2 - 1.75, -0.02, { sx: 1.05, sy: 1.05 });
     for (const a of r.under) { const [x, y] = at(a.x, HULL + 0.02 + a.y + a.h / 2); item(a.kind, x, y, tilt); }
     // Mast, then the sail in front of it, then the deck in front of both.
@@ -80,7 +82,7 @@ export function makeView(newCanvas) {
     // A lamp at the bow. It is lit when the day goes.
     T('pole', w / 2 - 0.35, 0, { sx: -0.62, sy: 0.62 }); { const [x, y] = at(w / 2 + 0.41, -0.74), sw = Math.sin(t * 1.3) * 0.09, lit = clamp(night * 1.6 + ramp(g.hour, 17, 18.6), 0, 1); put('lamp', x, y, { a: sw, sx: 0.8, sy: 0.8, dull: lit < 0.05, hot: lit }); if (lit > 0.05) { const f = 0.94 + 0.06 * Math.sin(t * 7); bloom(x, y + 0.3, 1.1, [255, 170, 80, 255], 0.30 * lit); shine(x, y + 0.3, 4.4 * f, FIRE, 0.95 * lit); } }
     for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) { const [x, y] = at(a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0), -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0))); item(a.kind, x, y, tilt, 1, { open: a.open }); } }
-    if (!dive) { const [x, y] = at(r.body, 0.03); put('person', x, y, { a: tilt * 0.3 + Math.sin(t * 0.9) * 0.012, sx: (r.body < -0.2 || !sail ? 1 : -1) * 0.86, sy: 0.86 + Math.sin(t * 1.7) * 0.008 }); }
+    if (!dive && !berth) { const [x, y] = at(r.body, 0.03); put('person', x, y, { a: tilt * 0.3 + Math.sin(t * 0.9) * 0.012, sx: (r.body < -0.2 || !sail ? 1 : -1) * 0.86, sy: 0.86 + Math.sin(t * 1.7) * 0.008 }); }
     return at;
   }
 
@@ -103,11 +105,11 @@ export function makeView(newCanvas) {
     const signsOn = []; for (const s of signs) {
       const x = q.at(s.bearing, g); if (s.kind === 'cloud' || s.kind === 'squall' || x < -240 || x > W + 240) continue; s.sx = x; s.sy = y; const [a, b] = M(x, y);
       if (s.kind === 'pale' || s.kind === 'glow') { const gl = s.kind === 'glow', w = (gl ? 11 : 14) * ppd * (0.35 + s.near) * mt, hh = (6 + 20 * s.near) * mt, al = gl ? (0.42 + 0.5 * s.near) * (0.8 + 0.2 * Math.sin(t * 1.7 + s.bearing)) : 0.4 + 0.5 * s.near, k = S.at.soft; m[0] = 0; m[1] = 255; m[2] = 128; E.use('spr', E.T.sheet); P.set([a - w, b, a + w, b, a - w, b + hh, a + w, b + hh]); E.quad(P, k.u0, (k.v0 + k.v1) / 2, k.u1, k.v1, m, gl ? [140, 255, 190, 255 * al] : [176, 240, 214, 255 * al]); if (gl) { P.set([a - w * 0.8, b - hh * 0.9, a + w * 0.8, b - hh * 0.9, a - w * 0.8, b, a + w * 0.8, b]); E.quad(P, k.u0, k.v0, k.u1, (k.v0 + k.v1) / 2, m, [140, 255, 190, 110 * al]); } s.sy = y + 6; }
-      if (s.kind === 'land') { const size = clamp(74 / Math.max(0.55, s.far), 16, v.tall ? 120 : 110); island(s.place, a, b + 2 * mt, size * mt / 1.95, 0.72 - 0.42 * s.near); s.sy = y - size * 0.3; }
+      if (s.kind === 'land' && !(v.foot && s.place === g.place)) { const size = clamp(74 / Math.max(0.55, s.far), 16, v.tall ? 120 : 110); island(s.place, a, b + 2 * mt, size * mt / 1.95, 0.72 - 0.42 * s.near); s.sy = y - size * 0.3; }
       if (s.kind === 'surf') { const w = 26 * (0.5 + s.near) * mt; put('crest', a, b + 2 * mt, { sx: w / 0.48, sy: 1.2 * mt / 0.02 / 2, al: 0.3 + 0.45 * Math.max(0, Math.sin(t * 1.3)), far: 1, shine: 0.5 }); }
       if (s.kind === 'birds') { const way = s.place.seed % 2 ? 1 : -1, p = (t * 0.085 + s.place.seed * 0.37) % 1, u = s.way === 'from' ? p : 1 - p, bx = q.at(s.bearing + way * u * 58, g), by = y - 12 - u * rng * 0.5, z = 2.4 + 6 * u, al = Math.min(1, u * 9, (1 - u) * 9); for (let i = 0; i < 5; i++) { const [px, py] = M(bx + (i - 2) * z * 2.6, by + Math.abs(i - 2) * z * 0.8); put('bird', px, py, { sx: z * mt / 0.3, sy: z * mt / 0.3 * (0.7 + 0.6 * Math.sin(t * 9 + i)), al, far: 1, haze: 0.1, col: h > 16.5 || h < 8 ? [96, 78, 92, 255] : [104, 112, 116, 255] }); } s.sx = bx; s.sy = by; }
     }
-    if (g.place?.kind === 'island' && g.phase !== 'sail') { const z = Math.min(W * 0.3, 190, v.H * 0.37) * mt / 1.95, [a, b] = M(W / 2, y + 15); put('soft', a, b + 1 * mt, { sx: z * 9.5, sy: 0.26 * z, col: [232, 206, 156, 255], al: 0.8, far: 1, haze: 0.3 }); island(g.place, a, b, z, 0.34); }
+    if (g.place?.kind === 'island' && (g.phase === 'deck' || g.phase === 'dive')) { const z = Math.min(W * 0.3, 190, v.H * 0.37) * mt / 1.95, [a, b] = M(W / 2, y + 15); put('soft', a, b + 1 * mt, { sx: z * 9.5, sy: 0.26 * z, col: [232, 206, 156, 255], al: 0.8, far: 1, haze: 0.3 }); island(g.place, a, b, z, 0.34); }
     const wet = g.phase === 'sail' && g.squall ? g.squall() : 0; if (wet > 0) for (let i = 0; i < 80; i++) { const a = (i * 97.3 + t * 900) % (Y(0) + 40), b = (i * 61.7 + a * 0.4) % W; rope([M(b + 8, a - 20), M(b, a)], 1.2 * mt, [206, 222, 226, 40 + 90 * Math.min(1, wet * 2)], { shine: 1 }); }
     if (rain) for (let i = 0; i < 46; i++) { const a = (i * 97.3 + t * 640) % (Y(0) + 40), b = (i * 61.7 + a * 0.16) % W, p = M(b, a - 16), r = M(b - 2.6, a); rope([p, r], 1 * mt, [206, 222, 222, 80], { shine: 1 }); }
     v.sea.signs = signs.filter(s => s.sx > -10 && s.sx < W + 10);
@@ -203,7 +205,7 @@ export function makeView(newCanvas) {
   v.resize = (W, Hh) => { plain.resize(W, Hh); v.fresh = true; };
   v.draw = (cx, g, ui, dt) => {
     if (lost || !E || !['deck', 'dive', 'sail'].includes(g.phase)) return plain.draw(cx, g, ui, dt);
-    v.clock += dt; t = v.clock; v.dt = dt; const dive = g.phase === 'dive', sail = g.phase === 'sail', d = g.dive, r = g.raft, h = g.hour, was = v.cam.ready;
+    if (v.foot) { v.foot = false; v.fresh = true; } v.clock += dt; t = v.clock; v.dt = dt; const dive = g.phase === 'dive', sail = g.phase === 'sail', d = g.dive, r = g.raft, h = g.hour, was = v.cam.ready;
     // How near we stand: the whole raft fits, however wide it gets, and a dive steps back from you.
     const near = dive ? (v.tall ? 0.90 : 0.86) : v.sea.room(g, ui); zoom += (near - zoom) * (was ? 1 - Math.exp(-dt * (ui.drag ? 9 : 4)) : 1); if (Math.abs(zoom - near) < 0.002) zoom = near; v.sea.zoom = v.zoom = zoom; v.px = v.base * zoom;
     // Near the bottom you sink lower in the picture: there is more to see above you than inside the rock.
@@ -230,6 +232,23 @@ export function makeView(newCanvas) {
     cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
     v.kit.use(cx); if (ui.menu) return; if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
   };
+  // ---------------------------------------------------------------- ashore
+  const land = makeLand(newCanvas, c => E.tex(c), t => E.free(t)), walk = makeAshore(v, { put, bend, rope, block, item, shine, bloom, curve, E, m, P }, land); E.white = [wu, wv]; v.renew = () => { E.white = [wu, wv]; walk.again(); }; let eye = 1.6;
+  /** The island on foot. The horizon stands at the height of your eyes, so it climbs with you and the sea opens up below. */
+  v.ashore = (cx, g, ui, dt, place) => {
+    if (lost || !E || !g.walk) return false; v.clock += dt; t = v.clock; v.dt = dt; if (!v.foot) v.fresh = true; v.foot = true; v.under = false; v.fear = 0; place(); [v.x0, v.y0] = v.toWorld(0, 0); [v.x1, v.y1] = v.toWorld(v.W, v.H); const h = g.hour, I = g.isle, w = g.walk, same = walk.isle === I; walk.ready(I);
+    { const to = Math.max(1.5, -(w.y - 1.25)); eye = same ? eye + (to - eye) * Math.min(1, dt * 2.6) : to; }
+    H = hour(tone(h)); night = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1); const rain = g.sky.rain && h < 20 ? 1 : 0, q = v.sea, y = Math.max(-0.2 * v.H, Y(-eye) - 0.4 * v.px), rng = v.H * (v.tall ? 0.26 : 0.32), up = Math.sin(clamp((h - 5.6) / 13, 0, 1) * Math.PI), W = v.W, light = lerp(1, 0.40, night) * (rain ? 0.8 : 1);
+    const sun = h > 5.4 && h < 18.9 && !rain ? { x: W * lerp(0.14, 0.86, clamp((h - 5.6) / 13, 0, 1)), y: y + 8 - up * rng * 1.2 } : null, moon = h > 18.8 && h < 29.8 && !rain ? { x: W * lerp(0.2, 0.8, clamp((h - 18.8) / 11, 0, 1)), y: y - Math.sin(clamp((h - 18.4) / 11.8, 0, 1) * Math.PI) * rng } : null, wd = g.wind(), a = g.look * Math.PI / 180, left = 1 - g.sun * 0.72, L = I.cellar, R = I.ruin; swell = 0.06; hue(g.place);
+    const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * res, pw = Math.round(W * pr), ph = Math.round(v.H * pr); if (glass.width !== pw || glass.height !== ph) { glass.width = pw; glass.height = ph; }
+    E.begin({ soft: v.soft || 0.42, cam: [v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0], u: {
+      uT: t, uPx: [W, v.H], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uSw: [swell, run, Y(0) / v.H, v.shore[0]], uD: [left * lerp(1, 0.35, night), 5, 12, light], uSky: [y / v.H, night, rain, g.look / 360],
+      uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, 0, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, v.shore[1]], uSea: [0, 0, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0], uRoom: [L.x - 0.35, R.y + 0.12, L.x + L.w + 0.35, L.y + 0.4],
+    } });
+    v.eyes = y; try { horizon(g, sun, moon); } finally { v.eyes = null; }
+    walk.draw(g, { t, night, day: light * (1 - night), eye: -((y - v.H * v.anchor) / v.px + v.cam.y), raft: () => { const r = g.raft, x = -(r.width / 2 + 0.75); if (v.x0 < 0.5) raft(g, r.low, Math.sin(t * 0.7) * 0.008, x); } });
+    layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
+  };
   /** The water takes the colour of the place, slowly. */
   function hue(p) { const kind = p?.kind, to = OWN[p?.trait] || HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }
   /** For dev mode: how sharp the picture is being drawn, and how many shapes and pieces of sea bed it holds. */
@@ -248,5 +267,5 @@ export function makeView(newCanvas) {
   }
   // If any of this fails while playing, the game goes on in plain shapes, and says so.
   const safe = (f, other) => (...a) => { if (E) try { return f(...a); } catch (e) { E = null; v.why = String(e?.message || e).slice(0, 300); if (globalThis.console) console.warn('The full look stopped:', e); } return other(...a); };
-  v.draw = safe(v.draw, plain.draw); v.above = safe(v.above, () => false); return v;
+  v.draw = safe(v.draw, plain.draw); v.ashore = safe(v.ashore, () => false); v.above = safe(v.above, () => false); return v;
 }

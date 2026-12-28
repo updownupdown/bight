@@ -33,7 +33,7 @@ export function scene(g, fear = 0) {
   const force = g.wind?.().force ?? 0.8, sq = g.squall?.() || 0, night = g.night || 0, s = g.phase === 'sail' ? g.sail : null, blow = clamp((force - 0.5) / 1.3, 0, 1), tilt = Math.abs(g.raft?.tilt || 0);
   up('sea', lerp(-11, -5, blow) + 4 * sq - 2.5 * night); up('lap', -9 + (s ? 2 : 0) - 2 * night + 3 * sq); up('wind', lerp(-19, -8, blow) + 5 * sq - 2 * night); if (force > 0.75) up('rope', lerp(-30, -17, ramp(force, 0.75, 1.7)) + (s ? 3 : 0));
   if (s) { up('wake', lerp(-28, -6, clamp((s.speed || 0) / 2.4, 0, 1))); const set = s.pull?.set ?? 1; if (set < 0.62) up('flap', lerp(-9, -30, clamp(set / 0.62, 0, 1)) + 5 * blow); } if (sq > 0.02) up('rain', lerp(-20, 1, clamp(sq * 1.8, 0, 1))); if (g.sky?.rain) up('rain', -9);
-  if (!s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-21, -11, night)); if (g.phase === 'ashore' && g.walk) { const in2 = clamp(Math.min(g.walk.x, g.isle.end - g.walk.x) / 24, 0, 1); q.sea -= 5 + 9 * in2; q.lap -= 24 * in2; q.rope = OFF; q.wind += 3 * clamp(-g.walk.y / 13, 0, 1); } return { ...q, depth: 0, below: false, rock: g.phase === 'ashore' ? 0 : tilt };
+  if (!s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-21, -11, night)); if (g.phase === 'ashore' && g.walk) { const in2 = clamp(Math.min(g.walk.x, g.isle.end - g.walk.x) / 24, 0, 1); q.sea -= 5 + 9 * in2; q.lap -= 24 * in2; q.rope = OFF; q.wind += 3 * clamp(-g.walk.y / 13, 0, 1) - 3 * in2; const w = g.walk, L = g.isle.cellar, low = L && w.y > g.isle.ruin.y + 1, spring = g.isle.spots.find(p => p.kind === 'spring'); up('leaves', lerp(-34, lerp(-17, -9, blow), in2) + 3 * sq); if (night > 0.3 && !sq) up('crickets', lerp(-32, -18, in2) + 4 * night - 4); if (spring) up('brook', lerp(-15, -44, clamp(Math.hypot(spring.x - w.x, spring.y - w.y) / 9, 0, 1))); if (low) for (const k of ['sea', 'lap', 'wind', 'leaves', 'crickets', 'brook', 'rain']) q[k] -= 14; } return { ...q, depth: 0, below: false, rock: g.phase === 'ashore' ? 0 : tilt };
 }
 
 export function makeSound({ context, make } = {}) {
@@ -81,6 +81,13 @@ export function makeSound({ context, make } = {}) {
   /** Something small that happens by itself now and then. gap: seconds, from and to. */
   const often = (name, dt, gap, level, o = {}) => { if (wait[name] == null) wait[name] = gap[0] + Math.random() * (gap[1] - gap[0]); if ((wait[name] -= dt) > 0) return false; wait[name] = gap[0] + Math.random() * (gap[1] - gap[0]); shot(o.as || name, level, { where: Math.random() * 1.6 - 0.8, ...o }); return true; };
 
+  /** Your feet ashore, by what is under them, and the small birds of the wood. */
+  const walked = (g, dt) => {
+    const w = g.phase === 'ashore' && g.walk; if (!w) { wait.foot = null; return; } const I = g.isle, n = Math.floor(w.stride * 2.7 / Math.PI), top = I.ground(w.x), slab = I.floors.find(f => w.x > f.x && w.x < f.x + f.w && Math.abs(f.y - w.y) < 0.15), home = I.ruin && w.x > I.ruin.x && w.x < I.ruin.x + I.ruin.w;
+    if (wait.foot != null && n !== wait.foot) { if (w.climb) shot(w.climb.kind === 'ladder' ? 'wood' : 'grass', w.climb.kind === 'ladder' ? -21 : -17, { where: 0 }); else if (w.on === 'ground') shot(slab ? (slab.kind === 'stone' ? 'stone' : 'wood') : home ? 'stone' : top > -1.05 ? 'grit' : 'grass', slab || home ? -22 : -18, { where: 0, vary: 0.06 }); } wait.foot = n;
+    if (!g.night && !g.sky?.rain && w.x > 9 && w.x < I.end - 9) often('songbird', dt, [5, 16], -23, { vary: 0.05 });
+  };
+
   /** Every frame. hush: something is open over the game. */
   s.tick = (dt, g = null, fear = 0, hush = false) => {
     if (!running()) { still = 0; return; } clock += dt; const m = scene(g, fear); if (still === 0) { still = 1; aim(master.gain, MASTER * (hush ? HUSH : 1), 0.35); }
@@ -95,8 +102,8 @@ export function makeSound({ context, make } = {}) {
           if (d.work && (wait.pry = (wait.pry ?? 0) - dt) <= 0) { wait.pry = 0.55; shot('pry', -7, { through: water, room: 0.3 }); } } }
       if (d.inBell) often('barrel', dt, [1.6, 2.4], -13, { as: 'out', through: water, room: 0.3 });
     } else if (g && !hush) {
-      const sail = g.phase === 'sail', q = g.squall?.() || 0, force = g.wind?.().force ?? 0.8, turn = Math.abs((m.rock || 0) - (was?.rock ?? 0)) / Math.max(dt, 0.004); wait.creak = Math.min(wait.creak ?? 3, sail || m.rock > 0.05 ? 4 : 12);
-      if (wait.creak < 2.5) wait.creak -= dt * Math.min(3, turn * 14); often('creak', dt, sail ? [2.2, 5.5] : [5, 13], (sail ? -15 : -20) + Math.min(6, m.rock * 40)); often('knock', dt, sail ? [2.5, 7] : [5, 14], sail ? -18 : -21); if (sail) often('strain', dt, [4, 11], -19 + 4 * clamp(force - 0.6, 0, 1));
+      const sail = g.phase === 'sail', q = g.squall?.() || 0, force = g.wind?.().force ?? 0.8, turn = Math.abs((m.rock || 0) - (was?.rock ?? 0)) / Math.max(dt, 0.004); walked(g, dt); if (g.phase !== 'ashore' || g.walk.x < 6) { wait.creak = Math.min(wait.creak ?? 3, sail || m.rock > 0.05 ? 4 : 12);
+      if (wait.creak < 2.5) wait.creak -= dt * Math.min(3, turn * 14); often('creak', dt, sail ? [2.2, 5.5] : [5, 13], (sail ? -15 : -20) + Math.min(6, m.rock * 40)); often('knock', dt, sail ? [2.5, 7] : [5, 14], sail ? -18 : -21); } if (sail) often('strain', dt, [4, 11], -19 + 4 * clamp(force - 0.6, 0, 1));
       if (force > 0.9 || q) often('gust', dt, q ? [3, 6] : [9, 22], q ? -8 : -17); if (q > 0.05) often('thunder', dt, [7, 17], lerp(-12, 2, clamp(q * 1.5, 0, 1)));
       const day = !g.night && g.hour < 18.4, p = g.place; if (day && (p?.kind === 'island' || (sail && g.sail.near))) often('gull', dt, [8, 22], -19, { vary: 0.08 }); else if (day) often('gull', dt, [50, 120], -27, { vary: 0.08 }); if (g.night > 0.5) often('whale', dt, [35, 90], -25, { pitch: 0.9 });
     }
