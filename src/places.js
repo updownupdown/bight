@@ -23,6 +23,19 @@ export const TRAITS = {
   chapel:   { kind: 'town', name: 'Chapel', from: 1, odds: 3, rare: true, sign: 'bell', deep: 1.1, hunt: 1, lay: n({ cord: 1, cloth: 2, bone: 2 }), stock: ['pewter', 'copper', 'pewter', 'float'], chest: 1, says: 'A tower, and the swell still rings its bell. Something circles it.' },
   garden:   { kind: 'shoal', name: 'Glow garden', from: 1, odds: 2, rare: true, sign: 'shimmer', glow: 16, sting: 4, lay: n({ cord: 1, bone: 2, mussels: 3, float: 2, copper: 1 }), says: 'Everything down there glows.' },
 };
+/** Rare creatures that live at a few ordinary places (life.js puts them there), and what gives each away from above.
+ *  at: the kinds of place where they can be, from: how far out they begin, sign: 'divers' birds that drop into the water by day, 'shade' a long shadow under the surface when the sun is high, 'cold' a pale light deep down at night, which goes out as you come near. */
+export const GUESTS = {
+  run:       { name: 'Needle run', at: ['shoal', 'wreck', 'town'], from: 0, sign: 'divers' },
+  oldglider: { name: 'Old glider', at: ['shoal', 'wreck', 'town'], from: 1, sign: 'shade' },
+  pale:      { name: 'Pale hunter', at: ['wreck', 'town'], from: 1, sign: 'cold' },
+};
+/** Who lives there: mostly nobody. q: a number from 0 to 1. */
+export function guestFor(kind, trait, out, q) {
+  const all = Object.keys(GUESTS).filter(id => GUESTS[id].at.includes(kind) && GUESTS[id].from <= out), odds = 0.13; return TRAITS[trait].rare || !all.length || q >= odds ? null : all[Math.floor(q / odds * all.length)];
+}
+/** Every sign of something rare: what it stands for. */
+export const RARE = Object.fromEntries([...Object.values(TRAITS).filter(t => t.rare), ...Object.values(GUESTS)].map(t => [t.sign, t.name]));
 /** Picks what a place is, by how far out it lies and a number from 0 to 1. */
 export function traitFor(kind, out, q) {
   const list = Object.entries(TRAITS).filter(([, t]) => t.kind === kind && !t.rare && t.from <= out), sum = list.reduce((s, [, t]) => s + t.odds, 0); q *= sum;

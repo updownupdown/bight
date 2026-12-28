@@ -38,7 +38,7 @@ import { makePictures } from './iso/portrait.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -180,8 +180,8 @@ function turnWheel(x, y) {
   if (g.phase !== 'sail') return; if (helm.part === 'sail') { g.trim = g.sail.trim = clamp(helm.from + (x - helm.x) / 78, -1, 1); if (Math.abs(x - helm.x) > 20) hints.learn('trim'); return; }
   const a = angle(x, y), by = ((a - helm.at + 540) % 360) - 180; helm.at = a; spun += by; helm.far += Math.abs(by); g.sail.want = (g.sail.want + by * 1.5 + 360) % 360; if (helm.far > 8) hints.learn('steer');
 }
-const SIGHT = { land: 'ashore', birds: 'ashore', cloud: 'spyglass', pale: 'goggles', glow: 'goggles', surf: 'ashore', squall: 'spyglass', rust: 'goggles', gulls: 'goggles', bell: 'goggles', shimmer: 'goggles' };
-const CLUE = { rust: 'Rust on the water.', gulls: 'Gulls, circling over open sea.', bell: 'A bell, far off.', shimmer: 'The water shimmers, far off.' }, clue = s => `${CLUE[s.kind]}${g.reads(s.kind) ? ` ${g.reads(s.kind)}.` : ''}`;
+const SIGHT = { land: 'ashore', birds: 'ashore', cloud: 'spyglass', pale: 'goggles', glow: 'goggles', surf: 'ashore', squall: 'spyglass', rust: 'goggles', gulls: 'goggles', bell: 'goggles', shimmer: 'goggles', divers: 'goggles', shade: 'goggles', cold: 'goggles' };
+const CLUE = { rust: 'Rust on the water.', gulls: 'Gulls, circling over open sea.', bell: 'A bell, far off.', shimmer: 'The water shimmers, far off.', divers: 'Birds, dropping into the sea.', shade: 'A long shadow, under the water.', cold: 'A cold light, deep down.' }, clue = s => `${CLUE[s.kind]}${g.reads(s.kind) ? ` ${g.reads(s.kind)}.` : ''}`;
 function drawWheel() {
   // Round the rim: what is in sight, and what you marked from about here within the last day.
   const s = g.sail, A = seen(g), marks = [...A.places.map(p => ({ at: Math.atan2(p.x - A.raft.x, p.y - A.raft.y) * 180 / Math.PI, icon: p.kind === 'island' ? 'ashore' : 'goggles' })), ...A.notes.filter(n => n.age < 1 && Math.hypot(n.x - A.raft.x, n.y - A.raft.y) < 80).map(n => ({ at: n.bearing, icon: SIGHT[n.kind] || 'spyglass' }))].filter((m, i, all) => !all.slice(0, i).some(q => Math.abs(((q.at - m.at + 540) % 360) - 180) < 12));

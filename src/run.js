@@ -14,7 +14,7 @@ import { makeFishing } from './fishing.js';
 import { makeDive, sink, BREATH, BAG } from './dive.js';
 import { makeRaft, ONE_HULL, WIDEST, PLACES as PLACES_IN } from './raft.js';
 import { makeDeck, settle, fromSide, MOST, WIDE } from './deck.js';
-import { TRAITS } from './places.js';
+import { TRAITS, GUESTS, RARE } from './places.js';
 import { DAWN, DUSK, RESTING, hang } from './clock.js';
 import { makeSea, squallAt, signsAt, windOver, sail as sailOn, adrift, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
 
@@ -55,8 +55,8 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   g.breath = () => BREATH + (g.well ? 4 : 0) - Math.round(10 * g.weak) - (g.rough ? ROUGH : 0) - Math.round(5 * g.tired) + Math.min(3, g.raft.pots()) * 6;
 
   // ---- places
-  const siteOf = p => { if (!g.sites.has(p.key)) g.sites.set(p.key, makeSite(p.seed, p.n, p.kind, p.trait)); return g.sites.get(p.key); };
-  const here = () => { const p = g.sea.near(g.x, g.y, NEAR)[0] || null; g.place = p; g.site = p ? siteOf(p) : null; if (p) { g.seen[p.key] ||= { kind: p.kind, x: p.x, y: p.y, trait: p.trait, left: { ...TRAITS[p.trait].give } }; stock(p); } return p; };
+  const siteOf = p => { if (!g.sites.has(p.key)) g.sites.set(p.key, makeSite(p.seed, p.n, p.kind, p.trait, p.guest)); return g.sites.get(p.key); };
+  const here = () => { const p = g.sea.near(g.x, g.y, NEAR)[0] || null; g.place = p; g.site = p ? siteOf(p) : null; if (p) { g.seen[p.key] ||= { kind: p.kind, x: p.x, y: p.y, trait: p.trait, ...(p.guest && { guest: p.guest }), left: { ...TRAITS[p.trait].give } }; stock(p); } return p; };
   /** Fish come back to a place, two for each day you leave it alone, until there are a few again. */
   const stock = p => { const s = siteOf(p), q = g.seen[p.key]; if (s.fish.length < s.roster.length) comeBack(s, Math.min(2, g.day - (q.fish ?? g.day)) * 2); q.fish = g.day; };
   /** A new voyage begins over the nearest wreck, with one rock to dive with, so there is something to do at once. */
@@ -247,12 +247,12 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   // ---- what you make of the sky
   /** Marks a sign on the chart: a line from here, the way it was seen. Whether it means anything is for you to say. */
   /** The signs of rare places, by what gives them away. */
-  const RARE = new Set(['rust', 'gulls', 'bell', 'shimmer']), told = new Map(); let ears = 0;
+  const told = new Map(); let ears = 0;
   /** Whether you have found a place that gives itself away like this before, and which it was. */
-  g.reads = kind => Object.values(g.seen).map(p => TRAITS[p.trait]).find(t => t?.sign === kind)?.name || null;
+  g.reads = kind => Object.values(g.seen).some(p => TRAITS[p.trait]?.sign === kind || GUESTS[p.guest]?.sign === kind) ? RARE[kind] : null;
   /** Now and then you look up: a sign of a rare place is told once a day, and a bell goes on tolling while you are near enough. */
   function listen(dt) {
-    if ((ears -= dt) > 0) return; ears = 1; for (const s of g.signs()) { if (!RARE.has(s.kind) || s.place === g.place) continue; const t = g.clock, bell = s.kind === 'bell', was = told.get(s.id), side = Math.sin((s.bearing - (g.sail ? g.sail.heading : g.look)) * Math.PI / 180) * 5; if (was?.day !== g.day) { told.set(s.id, { day: g.day, at: t }); say(bell ? 'tolls' : 'clue', { sign: s, first: true, it: { x: side } }); } else if (bell && t - was.at > 24 - 12 * s.near) { was.at = t; say('tolls', { sign: s, it: { x: side } }); } }
+    if ((ears -= dt) > 0) return; ears = 1; for (const s of g.signs()) { if (!RARE[s.kind] || s.place === g.place) continue; const t = g.clock, bell = s.kind === 'bell', was = told.get(s.id), side = Math.sin((s.bearing - (g.sail ? g.sail.heading : g.look)) * Math.PI / 180) * 5; if (was?.day !== g.day) { told.set(s.id, { day: g.day, at: t }); say(bell ? 'tolls' : 'clue', { sign: s, first: true, it: { x: side } }); } else if (bell && t - was.at > 24 - 12 * s.near) { was.at = t; say('tolls', { sign: s, it: { x: side } }); } }
   }
   g.marked = sign => g.notes.some(n => n.day === g.day && n.id === sign.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5);
   g.note = sign => { if (g.marked(sign)) return false; g.notes.push({ day: g.day, hour: g.hour, x: g.x, y: g.y, bearing: sign.bearing, kind: sign.kind, id: sign.id }); say('noted', { sign }); return true; };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRAITS, traitFor } from '../src/places.js';
+import { GUESTS, RARE, TRAITS, traitFor } from '../src/places.js';
 import { makeSite, thing } from '../src/site.js';
 import { makeDive } from '../src/dive.js';
 import { makeSea, signsAt, squallAt, RING } from '../src/sea.js';
@@ -37,4 +37,14 @@ test('what you found stays where it was, however the sea is laid out since', () 
 });
 test('the sign of a rare place is told once a day, and its name once you know it', () => {
   const g = makeRun(5, null, { iso: true, land: true }).begin(), q = g.sea.near(0, 0, 80).find(p => p.trait === 'steamer'); g.x = q.x + 5; g.y = q.y; g.place = g.site = null; g.hour = 11; for (let i = 0; i < 300; i++) g.step(1 / 60); assert.equal(g.events.filter(e => e.type === 'clue' && e.sign.place === q).length, 1); assert.equal(g.reads('rust'), null); g.x = q.x; g.startSail(); g.anchor(); assert.equal(g.reads('rust'), 'Steamer');
+});
+test('rare creatures live at a few ordinary places, each with a sign of its own, and never where you begin', () => {
+  let all = 0, met = 0; const kinds = new Set();
+  for (let s = 1; s < 40; s++) { const sea = makeSea(s); for (const p of sea.near(0, 0, 45)) { if (TRAITS[p.trait].rare) { assert.equal(p.guest, null); continue; } all++; if (!p.guest) continue; met++; kinds.add(p.guest); assert.ok(!['first', 'isle', 'rare'].includes(p.key)); assert.ok(GUESTS[p.guest].at.includes(p.kind) && GUESTS[p.guest].from <= p.n);
+    const { sign } = GUESTS[p.guest], at = (h, d) => signsAt(sea, p.x + d, p.y, h, { ...sea.day(1), rain: false }).some(q => q.kind === sign && q.place === p), [on, off] = { divers: [12, 23], shade: [12, 8], cold: [23, 12] }[sign]; assert.ok(at(on, 4), sign); assert.ok(!at(off, 4), sign); if (sign === 'cold') { assert.ok(!at(23, 1.2), 'it goes out when you come near'); assert.ok(!signsAt(sea, p.x + 4, p.y, 23, sea.day(1)).some(q => q.kind === 'glow' && q.place === p)); } } }
+  assert.deepEqual([...kinds].sort(), ['oldglider', 'pale', 'run']); assert.ok(met / all > 0.04 && met / all < 0.1, `${met / all}`); assert.equal(Object.keys(RARE).length, 7);
+});
+test('a rare creature is there when you dive, and an older voyage keeps the places it knows as they were', () => {
+  const o = { iso: true, land: true }, g = makeRun(5, null, o).begin(), q = g.sea.near(0, 0, 80).find(p => p.guest === 'run'); g.x = q.x; g.y = q.y; g.startSail(); g.anchor(); assert.equal(g.site.rare, 'run'); assert.equal(g.reads('divers'), 'Needle run');
+  const d = JSON.parse(JSON.stringify(g.save())), back = makeRun(5, d, o); assert.equal(back.sea.near(q.x, q.y, 0.1)[0].guest, 'run'); delete d.seen[q.key].guest; assert.equal(makeRun(5, d, o).sea.near(q.x, q.y, 0.1)[0].guest, null);
 });

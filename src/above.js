@@ -1,5 +1,6 @@
 // The sea seen from above, as plain data in metres: x east, y north, directions in degrees clockwise from north.
 // Nothing here draws. aboveview.js, or any other look, reads what above(g) returns and draws it to scale.
+import { RARE } from './places.js';
 import { clamp } from './util.js';
 import { METRES as M, SIZE, cloudsAt } from './sea.js';
 import { hookReach } from './run.js';
@@ -20,7 +21,7 @@ export function above(g) {
     clouds: light && !rain ? [...near.filter(p => p.kind === 'island').map(p => ({ id: p.key, x: p.x * M, y: p.y * M, r: 62, still: true })), ...cloudsAt(g.sky, g.x, g.y, g.hour, g.clock).map(c => ({ id: c.id, x: c.x * M, y: c.y * M, r: c.squall ? 60 : c.heap ? 58 : 48, still: false, squall: !!c.squall }))] : [],
     drift: s ? s.drift.map(it => ({ kind: it.kind, x: x + ux * it.x + uy * (it.off || 0), y: y + uy * it.x - ux * (it.off || 0), it })) : [], hook: s?.hook ? { it: s.hook.it, t: s.hook.t } : null,
     // What gives the rare places away, however far off they lie.
-    clues: g.signs().filter(k => ['rust', 'gulls', 'bell', 'shimmer'].includes(k.kind)).map(k => ({ kind: k.kind, x: k.place.x * M, y: k.place.y * M, near: k.near, bearing: k.bearing, seed: k.place.seed, to: wind.to })),
+    clues: g.signs().filter(k => RARE[k.kind]).map(k => ({ kind: k.kind, x: k.place.x * M, y: k.place.y * M, near: k.near, bearing: k.bearing, seed: k.place.seed, to: wind.to })),
     sight, far, hour: g.hour, time: g.time, night, rain, spyglass: g.own('spyglass'),
     notes: g.lines().map(n => ({ kind: n.kind, x: n.x * M, y: n.y * M, bearing: n.bearing, age: g.day - n.day })), track: [...g.track, [g.x, g.y]].map(([a, b]) => [a * M, b * M]), seen: Object.entries(g.seen).map(([key, p]) => ({ key, kind: p.kind, trait: p.trait, locked: !!p.locked, x: p.x * M, y: p.y * M, r: SIZE[p.kind] })),
   };
