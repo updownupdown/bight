@@ -318,7 +318,8 @@ function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, c
 /** Dev mode's frame time: how often a picture comes, the longest wait, and how much of it is our own work. */
 function count(t0) {
   if (!opts.has('stats') && !(dev.on && dev.stats)) return; const now = performance.now(); spent += now - t0; times.push(now - (count.was || now)); count.was = now; if (times.length >= 60) { const all = times.reduce((a, b) => a + b, 0) / times.length; stat = `${Math.round(1000 / all)} fps   longest ${Math.max(...times).toFixed(0)} ms   work ${(spent / times.length).toFixed(1)} ms`; times = []; spent = 0; }
-  kit.use(cx); kit.text(view.speed ? `${stat}   ${view.speed()}` : stat, W / 2, H - 8, { size: 11, weight: 600, align: 'center', tone: 'gold' }); if (opts.has('stats')) { view.words(sound.says(), W / 2, H - 24, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); }
+  const now3 = (onDeck() || onLand()) && deckv.iso?.speed ? deckv.iso : view;
+  kit.use(cx); kit.text(now3.speed ? `${stat}   ${now3.speed()}` : stat, W / 2, H - 8, { size: 11, weight: 600, align: 'center', tone: 'gold' }); if (opts.has('stats')) { view.words(sound.says(), W / 2, H - 24, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); }
 }
 /** How often a picture comes: 60 times a second at most, or 45. The rules run at their own pace either way. */
 let due = 0; const loop = now => { requestAnimationFrame(loop); const gap = 1000 / (keep.fps === 45 ? 45 : 60); view.goal = gap / 1000; if (deckv.iso) deckv.iso.goal = gap / 1000; if (now < due - 2) return; due = Math.max(due + gap, now - gap * 0.5); frame(now); };

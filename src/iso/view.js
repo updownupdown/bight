@@ -46,7 +46,7 @@ export function makeIso(newCanvas, tone) {
   };
   /** If this phone can't keep up, it gets lighter by itself, a step at a time: a coarser sea, fewer points in all, and at last no shadows of what moves. */
   const EASE = [() => { E.coarse = 0.4; }, () => { v.res = 0.85; }, () => { v.res = 0.72; E.coarse = 0.34; }, () => { v.res = 0.6; E.plain = true; }]; v.eased = 0;
-  function pace(dt) { if (dt > 0 && dt < 0.1) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && v.eased < EASE.length) { EASE[v.eased++](); slow = 0.1; } } }
+  function pace(dt) { if (dt > 0 && dt < 0.1) { slow += ((dt > (v.goal || 1 / 60) * 1.3 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && v.eased < EASE.length) { EASE[v.eased++](); slow = 0.1; } } }
   const patches = m => (x, y, z, w, h, a, col, al, e = 5) => { const c = Math.cos(a), s = Math.sin(a), P = (u, r) => [x + u * c - r * s, y + u * s + r * c, z]; m.quad(P(-w, -h), P(w, -h), P(w, h), P(-w, h), col, { n: [0, 0, 1], e, glow: al }); };
   function glow(x, y, z, r, col, al) { const u = [cam.co * r, -cam.si * r, 0], w = [-cam.si * cam.st * r, -cam.co * cam.st * r, cam.ct * r], P = (a, b) => [x + u[0] * a + w[0] * b, y + u[1] * a + w[1] * b, z + w[2] * b]; flats.quad(P(-1, 1), P(1, 1), P(1, -1), P(-1, -1), col, { n: [0, 0, 1], e: 4, glow: al }); }
   function drizzle(rain) { for (let i = 0; i < 60; i++) { const px = ((i * 97.3) % v.W + t * 60) % v.W, py = (i * 61.7 + t * 1100) % (v.H + 80) - 40, z = 2.2, a = cam.floorAt(px, py, z), b = cam.floorAt(px - 5, py + 26, z), w = 0.5 / cam.s, e = [cam.co * w, -cam.si * w]; flats.quad([a[0] - e[0], a[1] - e[1], z], [a[0] + e[0], a[1] + e[1], z], [b[0] + e[0], b[1] + e[1], z], [b[0] - e[0], b[1] - e[1], z], [206, 222, 226], { n: [0, 0, 1], e: 5, glow: 0.20 * rain }); } }
@@ -60,8 +60,10 @@ export function makeIso(newCanvas, tone) {
     const day = lerp(1, 0.52, night) * (1 - 0.20 * rain);
     const amb = [0, 1, 2].map(i => 1 / Math.max(0.05, lerp(H.shade[i] * 0.84, H.light[i] * 1.06, 0.45) * 0.86 * day));
     E.draw({ w, h, W: v.W, H: v.H, cam, solids, flats, under, bound, floor, wet, cast: 0.50 * (1 - 0.45 * night) * (1 - 0.8 * rain), lift: amb, light: `${Math.round(now.hour * 14)},${rain},${Math.round(night * 12)}`, u: { t: t % 4000, C: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), day: [day, night, rain, 0.9], sun, hue: now.hue || [0.62, 0.98, 1.22], S: axes(sun), sm: [...mid, R], lamps, lampC, sea: SEA, coast, box: hull, run: [run[0] % 256, run[1] % 256, wd[0], wd[1]], ground: [now.shallow || 0, 0, 0, 0] } });
-    ctx.drawImage(glass, 0, 0, v.W, v.H); v.shapes = E.corners; pace(dt);
+    ctx.drawImage(glass, 0, 0, v.W, v.H); v.shapes = E.corners; v.chip = E.chip; pace(dt);
   }
+  /** For dev mode: how sharp the picture is, how many shapes were sent for it, and how long the graphics chip needed. */
+  v.speed = () => `picture ${Math.round(v.res * 100)}%   ${E.corners / 4 | 0} shapes${E.clock ? `   chip ${E.clock.ms.toFixed(1)} ms` : ''}`;
   const isles = makeGround(E);
   /** The island on foot. S: { L, person, bag, jar, raft: { tiles, x, y } }. The rest as for draw(). */
   v.land = (ctx, S, now, dt) => {
