@@ -12,6 +12,7 @@ export function makeMesh(room = 4096) {
   const grow = k => { if ((n + k) * SIZE <= buf.byteLength) return; const old = B; buf = new ArrayBuffer(Math.max(buf.byteLength * 2, (n + k) * SIZE)); F = new Float32Array(buf); B = new Uint8Array(buf); I = new Int8Array(buf); B.set(old); };
   const m = {
     get n() { return n; }, /** Everything from corner a on gets this edge kind. */ kind(a, e) { for (let i = a; i < n; i++) I[i * SIZE + 15] = e; }, bytes: () => new Uint8Array(buf, 0, n * SIZE), clear() { n = 0; return m; },
+    room: k => grow(k),
     /** One corner. */
     v(p, N, e, col, glow, u, v, w, h) { const i = n * 9, b = n * SIZE; F[i] = p[0]; F[i + 1] = p[1]; F[i + 2] = p[2]; I[b + 12] = N[0] * 127; I[b + 13] = N[1] * 127; I[b + 14] = N[2] * 127; I[b + 15] = e; B[b + 16] = clamp(col[0], 0, 255); B[b + 17] = clamp(col[1], 0, 255); B[b + 18] = clamp(col[2], 0, 255); B[b + 19] = glow * 255; F[i + 5] = u; F[i + 6] = v; F[i + 7] = w; F[i + 8] = h; n++; },
     /** Four corners in turn. o: { n: normal, e: edges, k: lighter or darker, glow, ns: a normal for each corner }. */
@@ -50,6 +51,8 @@ export function makeMesh(room = 4096) {
     rope(P, r, col, o = {}) { for (let i = 0; i < P.length - 1; i++) m.limb(P[i], P[i + 1], r, r, col, { n: 5, ...o }); },
     /** A cloth: at(u, v) gives each knot of a net of nu by nv. col may be a function of the square. */
     cloth(nu, nv, at, col, o = {}) { const G = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) G.push(at(i / nu, j / nv)); const g = (i, j) => G[clamp(j, 0, nv) * (nu + 1) + clamp(i, 0, nu)], nn = (i, j) => unit(cross(sub(g(i + 1, j), g(i - 1, j)), sub(g(i, j + 1), g(i, j - 1)))); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) m.quad(g(i, j), g(i + 1, j), g(i + 1, j + 1), g(i, j + 1), typeof col === 'function' ? col(i, j) : col, { ns: [nn(i, j), nn(i + 1, j), nn(i + 1, j + 1), nn(i, j + 1)], ...o }); },
+    /** Tips everything from corner a on about the foot x, y, z: over towards (dx, dy) by an angle. */
+    tip(a, x, y, z, dx, dy, ang) { const c = Math.cos(ang), s = Math.sin(ang), turn = (X, Y, Z) => { const f = X * dx + Y * dy, g = f * c + Z * s - f; return [X + dx * g, Y + dy * g, Z * c - f * s]; }; for (let q = a; q < n; q++) { const i = q * 9, b = q * SIZE, P = turn(F[i] - x, F[i + 1] - y, F[i + 2] - z), N = turn(I[b + 12], I[b + 13], I[b + 14]); F[i] = x + P[0]; F[i + 1] = y + P[1]; F[i + 2] = z + P[2]; for (let k = 0; k < 3; k++) I[b + 12 + k] = N[k]; } },
     /** Everything put in by f is moved to x, y, z and turned by a. */
     put(x, y, z, a, f) { const from = n; f(m); const c = Math.cos(a), s = Math.sin(a); for (let q = from; q < n; q++) { const i = q * 9, b = q * SIZE, X = F[i], Y = F[i + 1], p = I[b + 12], r = I[b + 13]; F[i] = x + X * c - Y * s; F[i + 1] = y + X * s + Y * c; F[i + 2] += z; I[b + 12] = p * c - r * s; I[b + 13] = p * s + r * c; } },
   };

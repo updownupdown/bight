@@ -2,7 +2,7 @@
 import { clamp, lerp, ramp } from '../util.js';
 import { C, hash, mix } from './mesh.js';
 import { SEA } from './deckmesh.js';
-const G = { grass: [142, 150, 92], moss: [104, 122, 80], leaf: [74, 100, 70], leaf2: [96, 116, 72], leaf3: [58, 82, 68], sand: [226, 198, 152], wet: [176, 146, 116], bark: [104, 78, 70], stone: [150, 144, 150], dark: [104, 98, 112], clay: [188, 130, 104], clay2: [150, 98, 84], wall: [206, 186, 164], roof: [170, 98, 78], straw: [206, 182, 118] };
+export const G = { grass: [142, 150, 92], moss: [104, 122, 80], leaf: [74, 100, 70], leaf2: [96, 116, 72], leaf3: [58, 82, 68], sand: [226, 198, 152], wet: [176, 146, 116], bark: [104, 78, 70], stone: [150, 144, 150], dark: [104, 98, 112], clay: [188, 130, 104], clay2: [150, 98, 84], wall: [206, 186, 164], roof: [170, 98, 78], straw: [206, 182, 118] };
 /** Smooth hills and hollows, the same for the same seed. */
 export function noise2(seed) { const g = (i, j) => hash(i * 1.7 + seed * 0.31, j * 2.3 + seed * 0.17), s = f => f * f * (3 - 2 * f); return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = s(x - i), v = s(y - j); return lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v) * 2 - 1; }; }
 const SOIL = {
@@ -28,7 +28,8 @@ export function stone(m, x, y, z, s, k, col = G.stone) {
   const n = 7, R = (q, i) => (0.72 + 0.4 * hash(k + q, i)) * s, ring = (f, h, q) => Array.from({ length: n }, (_, i) => { const a = (i + 0.4 * hash(k, i + 30)) / n * 6.28 + k; return [x + Math.cos(a) * R(q, i) * f, y + Math.sin(a) * R(q, i) * f, z + h * s * (0.85 + 0.3 * hash(k + q, i + 9))]; }), A = ring(1, -0.25, 0), B = ring(0.98, 0.34, 0), D = ring(0.56, 0.70, 0);
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, c = col.map(v => v * (0.88 + 0.22 * hash(k, i + 50))); m.quad(B[i], B[j], A[j], A[i], c, {}); m.quad(D[i], D[j], B[j], B[i], c, {}); } m.poly(D, col.map(v => v * 1.04), { n: [0, 0, 1] });
 }
-export function grass(m, x, y, z, s, k, col = G.grass) { for (let i = 0; i < 4; i++) { const a = hash(k, i) * 6.28, r = 0.10 * s, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, h = s * (0.22 + 0.16 * hash(k, i + 7)), l = 0.10 * s * (hash(k, i + 3) - 0.5) * 2, w = 0.022 * s; m.poly([[px - w, py + w, z - 0.02], [px + w, py - w, z - 0.02], [px + l, py - l, z + h]], col, { n: [0.2, 0.2, 0.94], k: 1 + 0.25 * hash(k, i + 11) }); } }
+/** A tuft. sway: the wind moves its tips. */
+export function grass(m, x, y, z, s, k, col = G.grass, sway = false) { for (let i = 0; i < 4; i++) { const a = hash(k, i) * 6.28, r = 0.10 * s, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, h = s * (0.22 + 0.16 * hash(k, i + 7)), l = 0.10 * s * (hash(k, i + 3) - 0.5) * 2, w = 0.022 * s, P = [[px - w, py + w, z - 0.02], [px + w, py - w, z - 0.02], [px + l, py - l, z + h]], q = 1 + 0.25 * hash(k, i + 11); if (sway) { m.room(3); P.forEach((p, j) => m.v(p, [0.2, 0.2, 0.94], 8, col.map(v => v * q), 0, 0, j === 2 ? 1 : 0, 9, 9)); } else m.poly(P, col, { n: [0.2, 0.2, 0.94], k: q }); } }
 /** Four walls, what is left of them, and perhaps a roof. */
 export function house(m, x, y, z, w, d, h, k, whole = true) {
   const col = G.wall.map(v => v * (0.9 + 0.14 * hash(k, 1))), t = 0.16; if (!whole) { const hs = [1, 0.55, 0.8, 0.35].map((f, i) => h * (f * 0.8 + 0.3 * hash(k, i))); m.box(x, y, w, t, z - 0.5, 0.5 + hs[0], col, { seams: 3 }); m.box(x, y, t, d, z - 0.5, 0.5 + hs[2], col, { seams: 3 }); m.box(x + w - t, y, t, d * 0.6, z - 0.5, 0.5 + hs[1], col, { seams: 3 }); m.box(x, y + d - t, w * 0.45, t, z - 0.5, 0.5 + hs[3], col, { seams: 2 }); return; }
