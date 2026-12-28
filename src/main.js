@@ -184,10 +184,9 @@ function turnWheel(x, y) {
 const SIGHT = { land: 'ashore', birds: 'ashore', cloud: 'spyglass', pale: 'goggles', glow: 'goggles', surf: 'ashore', squall: 'spyglass', rust: 'goggles', gulls: 'goggles', bell: 'goggles', shimmer: 'goggles', divers: 'goggles', shade: 'goggles', cold: 'goggles' };
 const CLUE = { rust: 'Rust on the water.', gulls: 'Gulls, circling over open sea.', bell: 'A bell, far off.', shimmer: 'The water shimmers, far off.', divers: 'Birds, dropping into the sea.', shade: 'A long shadow, under the water.', cold: 'A cold light, deep down.' }, clue = s => `${CLUE[s.kind]}${g.reads(s.kind) ? ` ${g.reads(s.kind)}.` : ''}`;
 function drawWheel() {
-  // Round the rim: what is in sight, and what you marked from about here within the last day.
-  const s = g.sail, A = seen(g), marks = [...A.places.map(p => ({ at: Math.atan2(p.x - A.raft.x, p.y - A.raft.y) * 180 / Math.PI, icon: p.kind === 'island' ? 'ashore' : 'goggles' })), ...A.notes.filter(n => n.age < 1 && Math.hypot(n.x - A.raft.x, n.y - A.raft.y) < 80).map(n => ({ at: n.bearing, icon: SIGHT[n.kind] || 'spyglass' }))].filter((m, i, all) => !all.slice(0, i).some(q => Math.abs(((q.at - m.at + 540) % 360) - 180) < 12));
+  const s = g.sail, A = seen(g);
   const small = { ...A.raft, heading: 0, length: 5.4, beam: 3.2, speed: 0, outrigger: false, sails: 1, cargo: null };
-  wheel(kit, { course: s.heading, want: s.want, spin: spun, wind: A.wind, reach: g.own('leeboard') ? 118 : 72, held: helm?.part, set: A.raft.set, marks, raft: (c, x, y) => raftAbove(c, small, x, y, 8.4, view.clock, { to: A.wind.to - s.heading }) });
+  wheel(kit, { spin: spun, held: helm?.part, set: A.raft.set, raft: (c, x, y) => raftAbove(c, small, x, y, 8.4, view.clock, { to: A.wind.to - s.heading }) });
 }
 /** What stands under a finger, or as near as makes no difference. */
 function thingAt(x, y, wide = Math.max(30, deckv.cam.s * 0.6)) { let best = null, bd = wide; const [fx, fy] = deckv.floor(x, y); for (const it of g.raft.deck) if (g.raft.gap(it, fx, fy) < 0.05) return it; for (const it of g.raft.deck) { const [a, b] = deckv.at(it.x, it.y, 0.24 + (it.kind === 'mast' ? 1 : 0.35)), [c, d] = deckv.at(it.x, it.y), q = Math.min(Math.hypot(a - x, b - y), Math.hypot(c - x, d - y) * 1.1) - (it.kind === 'bedroll' ? -8 : 0); if (q < bd) { bd = q; best = it; } } return best; }
