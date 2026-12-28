@@ -18,17 +18,18 @@ const TALES = {
     ['No luck', 'Bringing the line in without a fish', pole, [[0, 'nibble'], [1.2, 'reeled']]],
   ],
 };
+const stats = new URLSearchParams(location.search).has('stats'), say = t => { $('count').textContent = t; };
 const lit = (b, on) => b.classList.toggle('on', on);
 function row(title, when, act, name) {
   const b = make('button', { className: 'play' }); b.innerHTML = `<i>${PLAY}</i>`; b.append(make('span', {}, title, make('small', { textContent: when }))); b.onclick = () => act(b); const r = make('div', { className: 'row' }, b);
   if (name) { const m = make('button', { className: 'bad', textContent: 'Bad' }); m.setAttribute('aria-label', `${title} sounds wrong`); const show = () => m.setAttribute('aria-pressed', bad.has(name)); show(); m.onclick = () => { bad.has(name) ? bad.delete(name) : bad.add(name); show(); keep(); }; r.append(m); } return r;
 }
-function tale(b, g, steps) { s.start(); const mine = ++run; document.querySelectorAll('.play.on').forEach(q => lit(q, false)); lit(b, true); s.ready([...new Set(Object.values(TAKES).filter(t => !t.loop).map(t => t.pack))]).then(() => { const t0 = performance.now(); const next = i => { if (mine !== run) return; if (i >= steps.length) { setTimeout(() => lit(b, false), 1500); return; } const [at, type, more] = steps[i]; setTimeout(() => { if (mine !== run) return; s.play({ type, ...more }, g); next(i + 1); }, Math.max(0, at * 1000 - (performance.now() - t0))); }; next(0); }); }
+function tale(b, g, steps) { s.start(); const mine = ++run; document.querySelectorAll('.play.on').forEach(q => lit(q, false)); lit(b, true); s.ready([...new Set(Object.values(TAKES).filter(t => !t.loop).map(t => t.pack))]).then(got => { if (got.includes(null)) say('Some sounds could not be loaded'); else if (stats) say(s.says()); const t0 = performance.now(); const next = i => { if (mine !== run) return; if (i >= steps.length) { setTimeout(() => lit(b, false), 1500); return; } const [at, type, more] = steps[i]; setTimeout(() => { if (mine !== run) return; s.play({ type, ...more }, g); next(i + 1); }, Math.max(0, at * 1000 - (performance.now() - t0))); }; next(0); }); }
 
 for (const [id, title] of Object.entries(GROUPS)) {
   const all = Object.entries(NAMES).filter(([n, [g]]) => g === id && TAKES[n]); if (!all.length) continue; list.append(make('h2', { textContent: title }));
   for (const [name, when, g, steps] of TALES[id] || []) list.append(row(name, when, b => tale(b, g, steps)));
-  for (const [n, [, name, when]] of all) { let i = 0; const k = TAKES[n].at.length; list.append(row(name, `${when}. ${k} version${k > 1 ? 's' : ''}`, async b => { run++; document.querySelectorAll('.play.on').forEach(q => lit(q, false)); lit(b, true); const mine = run, long = await s.hear(n, i++ % k); setTimeout(() => { if (mine === run) lit(b, false); }, long * 1000 + 150); }, n)); }
+  for (const [n, [, name, when]] of all) { let i = 0; const k = TAKES[n].at.length; list.append(row(name, `${when}. ${k} version${k > 1 ? 's' : ''}`, async b => { run++; document.querySelectorAll('.play.on').forEach(q => lit(q, false)); lit(b, true); const mine = run, long = await s.hear(n, i++ % k); if (!long) say('That one could not be loaded'); else if (stats) say(s.says()); setTimeout(() => { if (mine === run) lit(b, false); }, long * 1000 + 150); }, n)); }
 }
 function keep() { try { localStorage.setItem(KEY, JSON.stringify([...bad])); } catch { /* not kept on this phone */ } $('count').textContent = bad.size ? `${bad.size} marked` : 'Nothing marked yet'; $('copy').disabled = !bad.size; $('copy').textContent = 'Copy the list'; }
 $('copy').onclick = async () => {
