@@ -18,7 +18,7 @@ const TALES = {
     ['It got away', 'The line snaps', pole, [[0, 'run'], [0.5, 'strain'], [1.2, 'fraying'], [2, 'snapped']]],
     ['No luck', 'Bringing the line in without a fish', pole, [[0, 'nibble'], [1.2, 'reeled']]],
   ],
-  raft: [['Setting off', 'Anchor up, sail up, and stopping again', deck, [[0, 'sailing'], [4, 'near'], [8, 'anchored']]], ['A catch with the hook', 'Thrown, caught, put away', deck, [[0, 'hook'], [1.3, 'hooked', it('timber')], [2.4, 'stow', it('timber')]]]],
+  raft: [['Setting off', 'Sail up, land ahead, anchor down', deck, [[0, 'sailing'], [4, 'near'], [8, 'anchored']]], ['A catch with the hook', 'Thrown, caught, put away', deck, [[0, 'hook'], [1.3, 'hooked', it('timber')], [2.4, 'stow', it('timber')]]]],
   work: [['Felling a tree', 'Six good cuts in rhythm, and down it comes', isle, [...Array.from({ length: 6 }, (_, i) => [i * 0.75, i === 1 ? 'chopplain' : 'chopdeep']), [4.6, 'falling'], [6.6, 'felled']]], ['Building', 'A new piece of deck, then something new', deck, [[0, 'build', { how: 'widen' }], [2, 'build', { how: 'deck' }], [4, 'learned'], [7, 'made']]], ['Supper', 'Water boiled, food cooked and eaten', deck, [[0, 'boiled'], [2.4, 'drank'], [4.2, 'cooked'], [6.4, 'ate', it('meal')]]]],
   dive: [['Hunted', 'It sees you, bites, and is driven off', dive, [[0, 'hunted'], [3.5, 'bitten'], [5.5, 'speared'], [6, 'driven']]], ['A locked chest', 'Tried, then broken open, and up for air', dive, [[0, 'locked'], [1.4, 'pry'], [2, 'pry'], [2.7, 'opened'], [4, 'take', it('copper')], [5.6, 'home']]]],
   items: [['Moving things', 'Iron, glass, stone, cloth, water, a fish', deck, ['iron', 'glass', 'rock', 'cloth', 'water', 'fish'].map((k, i) => [0.4 + i * 0.9, 'place', it(k)])], ['The chest', 'Opened, looked through, closed', deck, [[0, 'open'], [1.5, 'select'], [2, 'fill'], [2.8, 'stow', it('timber')], [4, 'shut']]]],
@@ -43,8 +43,8 @@ function show(b, g, fear = 0, walks = false) {
 }
 function tale(b, g, steps) { s.start(); s.quiet(); const mine = only(b); s.ready(['fish', 'raft', 'items', 'work', 'sea', 'dive', 'ui']).then(got => { if (got.includes(null)) say('Some sounds could not be loaded'); else if (stats) say(s.says()); const t0 = performance.now(); const next = i => { if (mine !== run) return; if (i >= steps.length) { setTimeout(() => lit(b, false), 1500); return; } const [at, type, more] = steps[i]; setTimeout(() => { if (mine !== run) return; s.play({ type, ...more }, g); next(i + 1); }, Math.max(0, at * 1000 - (performance.now() - t0))); }; next(0); }); }
 
-list.append(make('h2', { textContent: 'Whole moments' }));
-for (const [name, when, g, fear, walks] of SCENES) list.append(row(name, `${when}. Half a minute, as the game mixes it`, b => show(b, g, fear, walks)));
+list.append(make('h2', { textContent: 'Whole moments' }), make('p', { textContent: 'Half a minute each, as the game mixes it. Tap again to stop.' }));
+for (const [name, when, g, fear, walks] of SCENES) list.append(row(name, when, b => show(b, g, fear, walks)));
 for (const [id, title] of Object.entries(GROUPS)) {
   const all = Object.entries(NAMES).filter(([n, [g]]) => g === id && TAKES[n]); if (!all.length) continue; list.append(make('h2', { textContent: title }));
   for (const [name, when, g, steps] of TALES[id] || []) list.append(row(name, when, b => tale(b, g, steps)));
