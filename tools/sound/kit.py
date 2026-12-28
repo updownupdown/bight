@@ -101,6 +101,9 @@ def fade(x, a=0.003, b=0.03):
     if n: x[:n] *= np.sin(np.linspace(0, np.pi / 2, n)) ** 2
     if m: x[-m:] *= np.cos(np.linspace(0, np.pi / 2, m)) ** 2
     return x
+def swell(x):
+    """Comes and goes, with no start and no end of its own."""
+    return x * np.hanning(len(x))
 def die(x, tau, hold=0.0):
     """Lets a sound fall away sooner than it did."""
     t = np.maximum(0, np.arange(len(x)) / SR - hold); return x * np.exp(-t / tau)
@@ -121,6 +124,11 @@ def calm(x, cut_db=10, win=2048, q=20):
     """Takes a steady hiss out from under a recording: learns the quietest moments of each band and turns the band down there."""
     f, t, S = signal.stft(x, SR, nperseg=win, noverlap=win * 3 // 4); m = np.abs(S); n = np.percentile(m, q, axis=1, keepdims=True); n = signal.medfilt(n[:, 0], 9)[:, None]
     g = np.clip(1 - (1.8 * n / (m + 1e-12)) ** 1.5, 10 ** (-cut_db / 20), 1); g = signal.convolve2d(g, np.ones((3, 5)) / 15, mode='same', boundary='symm'); y = signal.istft(S * g, SR, nperseg=win, noverlap=win * 3 // 4)[1]; return y[:len(x)]
+
+def limit(x, top, win=0.003):
+    """Turns the gain down for a few thousandths of a second round each peak above the ceiling, so a click or crackle does not keep the rest quiet."""
+    from scipy.ndimage import minimum_filter1d
+    n = int(win * SR) // 2 * 2 + 1; g = minimum_filter1d(np.minimum(1, top / (np.abs(x) + 1e-9)), n, mode='nearest'); w = np.hanning(n + 2)[1:-1]; return x * np.convolve(np.pad(g, n // 2, mode='edge'), w / w.sum(), 'valid')
 
 # ---- spaces
 def tail(s, seed, dark, body=0.24, lead=0.02):

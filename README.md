@@ -65,7 +65,11 @@ Pushing to `main` runs the tests and publishes to GitHub Pages.
 
 ## Sound
 
-The sounds are being moved from generated ones to public domain recordings. `src/sound/packs` holds the finished ones, `tools/sound` how each is put together, and [SOUNDS.md](SOUNDS.md) who made the recordings. What has no pack yet is still made by code in `src/sound/bank.js` when the game starts. `src/sound.js` mixes them from the state of the game: wind, sea, place, hour, depth. `test/sound.test.mjs` measures them. `sounds.html` plays every one by name; Dev mode, World, opens it. Add `?stats` to the address to see how the sound is doing.
+Every sound is put together from public domain recordings: [SOUNDS.md](SOUNDS.md) says who made them. `tools/sound` holds a recipe for each (`python tools/sound/make.py` builds them; it needs numpy, scipy, soundfile and ffmpeg, and fetches the recordings itself), `src/sound/packs` what comes out: one small file per part of the game, with many versions of each sound in it.
+
+- **In the game**: `src/sound/events.js` says what each event sounds like, `src/sound/scene.js` how loud each endless bed is (sea, wind, rain, trees, the deep) and which packs the moment needs, `src/sound/load.js` fetches and unpacks them, `src/sound.js` mixes. A new event needs a line in `events.js`; without one the test fails.
+- **Listening**: `sounds.html` plays every one by name, and whole moments as the game mixes them. Dev mode, World, opens it. Add `?stats` to either address to see how the sound is doing.
+- **Measuring**: `make.py` measures each version after packing (loudness, peak, sharpness, the join of a bed) into `tools/sound/made.json`, and `test/sound.test.mjs` holds it to limits.
 
 ## Gear and islands
 
