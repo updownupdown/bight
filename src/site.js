@@ -1,6 +1,6 @@
 // One place to dive: the sea bed, what stands on it, and what lies about.
 // x is metres from the raft, y is metres below the surface.
-import { clamp, lerp, seeded } from './util.js';
+import { clamp, lerp, ramp, seeded } from './util.js';
 import { THINGS } from './things.js';
 import { TRAITS, chestOf } from './places.js';
 
@@ -26,32 +26,33 @@ function house(cx, cy, flip) {
 }
 
 /** n is how many crossings have been made: each place lies deeper than the last.
- *  The raft is anchored over a shelf that steps down on one side. On the other side is a
- *  chasm, with another shelf beyond it. What falls on a shelf or a ledge can be fetched.
- *  What falls past them is gone. */
+ *  The raft is anchored over a shelf that slopes down on one side. On the other side is a
+ *  ravine, stepped with terraces, and another shelf beyond it. What falls on a shelf or a
+ *  terrace can be fetched. What rolls into the bottom of the ravine is gone. Shallows and
+ *  islands have only a gully, and nothing is lost there. By an island the bed climbs to the shore. */
 export function makeSite(seed, n = 0, kind = null, trait = null) {
-  const T = TRAITS[trait] || {}, r = seeded(seed * 7919 + n * 104729 + 13), deep = kind === 'shoal' || kind === 'island' ? Math.min(11 + n * 1.5, 24) : Math.min(15 + n * 4, 42) * (T.deep || 1), side = r.chance(0.5) || !n ? 1 : -1, abyss = deep + 60;
+  const T = TRAITS[trait] || {}, r = seeded(seed * 7919 + n * 104729 + 13), deep = kind === 'shoal' || kind === 'island' ? Math.min(11 + n * 1.5, 24) : Math.min(15 + n * 4, 42) * (T.deep || 1), side = r.chance(0.5) || !n ? 1 : -1, shore = kind === 'island';
   const waves = [0, 1, 2].map(i => [r.range(0.25, 0.4) * (i + 1), r.range(0, 6.28), 0.5 / (i + 1)]), rough = x => waves.reduce((s, [f, p, a]) => s + a * Math.sin(x * f + p), 0);
-  const gap = r.range(6, 8), shelf = deep * 0.8, far = deep * 0.9, low = deep * 1.28;
-  // Corners of the sea bed, along u: metres from the raft towards the stepped side.
-  const line = [[-36, abyss], [-29.5, abyss], [-28, far], [-3 - gap, far], [-2 - gap, abyss], [-3, abyss], [-1.8, shelf], [5, shelf], [6.6, deep], [20.6, deep], [22, low], [30, low], [31.5, abyss], [36, abyss]];
-  const bare = x => { const u = x * side; let i = 0; while (i < line.length - 2 && u > line[i + 1][0]) i++; const [u0, y0] = line[i], [u1, y1] = line[i + 1]; return lerp(y0, y1, clamp((u - u0) / (u1 - u0), 0, 1)) + (y0 === y1 ? rough(x) : 0); };
+  const mild = shore || kind === 'shoal', E = (mild ? 13 : 16) + r.range(0, 1.2), shelf = deep * 0.8, far = deep * 0.9, low = shore ? deep * 0.5 : deep * 1.28, pit = mild ? deep * 1.2 + 3 : deep * 1.6 + 11, t1 = deep * (mild ? 0.95 : r.range(1.08, 1.18)), t2 = deep * (mild ? 0.98 : r.range(1.02, 1.12)), t3 = mild ? deep * 1.12 + 1 : deep * 1.46 + 1;
+  // Corners of the sea bed, along u: metres from the raft towards the sloping side.
+  const line = [[-37, far * 1.12], [-32.5, far], [-E, far], [-E + 1.5, t2], [-E + 4.1, t2 + 0.35], [-E + (mild ? 5.2 : 6.4), pit - (mild ? 0.6 : 2)], [-7.8, pit], [-6.5, t3], [-5.1, t3 - 0.3], [-4.7, t1 + 0.4], [-2.3, t1], [-1.1, shelf], [4, shelf], [6.8, deep], ...(shore ? [[14, deep], [22, deep * 0.62], [29, low], [37, 1.6]] : [[20, deep], [24, low], [31, low], [37, low * 1.1]])];
+  const bare = x => { const u = x * side; let i = 0; while (i < line.length - 2 && u > line[i + 1][0]) i++; const [u0, y0] = line[i], [u1, y1] = line[i + 1]; return lerp(y0, y1, clamp((u - u0) / (u1 - u0), 0, 1)) + rough(x) * (Math.abs(y1 - y0) < (u1 - u0) * 0.7 ? 1 : 0.35); };
   const built = [], add = (make, u) => built.push(make(u * side, bare(u * side), r.chance(0.5) ? 1 : -1));
   const bare0 = kind === 'shoal' || kind === 'island', first = kind === 'wreck' ? ship : kind === 'town' ? house : n % 2 ? house : ship, second = kind ? first : n % 2 ? ship : house;
-  if (!bare0) { add(first, 13.7); if (n >= 1 || kind === 'town') add(second, -3 - gap - r.range(8.5, 9.5)); if (n >= 3) add(house, 26); }
+  if (!bare0) { add(first, 14.2); if (n >= 1 || kind === 'town') add(second, -E - r.range(7.4, 8.4)); if (n >= 3) add(house, 26); }
   const bed = [], STEP = 0.5, N = Math.round((HALF + 2) * 2 / STEP);
   for (let i = 0; i <= N; i++) {
     const x = -HALF - 2 + i * STEP; let y = bare(x);
-    for (const b of built) { const reach = b.kind === 'ship' ? 6.4 : 3.8, d = Math.abs(x - b.x) - reach; if (d < 1 && y < abyss - 1) y = lerp(b.y, y, clamp(d, 0, 1)); }
+    for (const b of built) { const reach = b.kind === 'ship' ? 6.4 : 3.8, d = Math.abs(x - b.x) - reach; if (d < 2 && y < pit - 6) y = lerp(b.y, y, ramp(d, 0.7, 2)); }
     bed.push(y);
   }
   const ground = x => { const u = clamp((x + HALF + 2) / STEP, 0, N - 0.001), i = Math.floor(u); return lerp(bed[i], bed[i + 1], u - i); };
-  // Ledges stick out of the walls of the chasm.
-  const ledge = (u, y, w) => ({ x: side > 0 ? u : -u - w, y, w, h: 0.7, rock: true });
-  const ledges = [ledge(-4.4, deep * r.range(1.08, 1.2), 3.1), ledge(-3.9 - gap, deep * r.range(1.0, 1.12), 3.1), ledge(-4.6, deep * 1.5, 3.1), ledge(29.6, low + 5, 3)];
-  const slabs = [...built.flatMap(b => b.slabs), ...ledges], things = [], mid = l => l.x + l.w / 2;
+  // The terraces of the ravine, where things come to rest.
+  const terrace = (a, b) => { const x = side > 0 ? a : -b; return { x, y: ground((a + b) / 2 * side), w: b - a, h: 0.7, rock: true }; };
+  const ledges = [terrace(-4.6, -2.4), terrace(-E + 1.6, -E + 4), terrace(-6.4, -5.2)];
+  const slabs = built.flatMap(b => b.slabs), things = [], mid = l => l.x + l.w / 2;
   const inside = x => built.some(b => Math.abs(x - b.x) < (b.kind === 'ship' ? 6.6 : 4));
-  const SHELVES = [[-1, 4.6], [7, 20], [-26, -4 - gap], [23, 29]];
+  const SHELVES = [[-0.8, 4.4], [8, 20], [-30, -E - 0.6], [24, 30]];
   const open = i => { const [a, b] = SHELVES[i]; let x = 0; for (let k = 0; k < 40; k++) { x = r.range(a, b) * side; if (!inside(x)) break; } return x; };
   const lay = (kind, x, y = ground(x)) => things.push(thing(kind, x, y - 0.3));
   // Rooms hold the good things. Floating things have come to rest against the ceiling.
@@ -62,7 +63,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   }));
   // In the open: easy food and timber near the raft, better things on the ledges and far shelves.
   lay('mussels', open(0)); lay('timber', open(0)); lay('timber', open(1)); lay('mussels', open(1));
-  lay('timber', open(2)); lay('mussels', open(2)); lay('float', open(2)); lay('iron', open(3)); lay('copper', open(3));
+  lay('timber', open(2)); lay('mussels', open(2)); lay('float', open(2)); lay('iron', open(shore ? 2 : 3)); lay('copper', open(shore ? 1 : 3));
   lay('copper', mid(ledges[2]), ledges[2].y); if (n) lay('float', mid(ledges[0]), ledges[0].y);
   // What the place is known for.
   if (T.lay) for (const k of T.lay) lay(k, built.length && r.chance(0.4) ? r.pick(built).x + r.range(-2, 2) : open(r.pick(bare0 ? [0, 1, 2] : [1, 2, 3])));
@@ -75,16 +76,16 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   // Food that swims, drifters that sting, and a hunter that comes to a bright light.
   const fish = []; for (let i = 0; i < 5; i++) { const x = r.range(-22, 22); fish.push(thing('fish', x, r.range(0.4, 0.85) * Math.min(ground(x), deep), { home: x, dir: r.chance(0.5) ? 1 : -1, scare: 0 })); }
   const jellies = []; for (let i = 0; i < 2 + Math.min(n * 2, 8) + (T.sting || 0); i++) { const x = r.range(-24, 24); jellies.push({ x: Math.abs(x) < 5 ? x + 8 : x, y: r.range(0.3, 0.8) * Math.min(ground(x), deep), beat: r.range(0, 6), sting: 0 }); }
-  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0) + (T.hunt || 0)); i++) { const x = i > 1 ? (built[0]?.x ?? 12 * side) : i ? 24 * side : (-3 - gap / 2) * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
+  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0) + (T.hunt || 0)); i++) { const x = i > 1 ? (built[0]?.x ?? 12 * side) : i ? 24 * side : -7.4 * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
   // Glowing things: some drift, some grow on rock.
   const glows = [], glow = (x, y, grows) => glows.push({ x, y, grows, beat: r.range(0, 6), taken: false });
   for (const l of ledges.slice(0, 2)) glow(mid(l) + 0.6, l.y - 0.3, true); glow(open(3), 0, true); glow(open(2), 0, true); for (const g of glows) if (!g.y) g.y = ground(g.x) - 0.3;
-  for (let i = 0; i < 3 + Math.min(n, 4); i++) { const x = r.range(-26, 26); glow(x, r.range(0.6, 0.95) * Math.min(ground(x), low) - 0.6, false); }
+  for (let i = 0; i < 3 + Math.min(n, 4); i++) { const x = r.range(-26, 26); glow(x, r.range(0.6, 0.95) * Math.min(ground(x), deep * 1.28) - 0.6, false); }
   // Only to look at: weed, and a shoal of fry that parts around you.
-  const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < low + 4) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
+  const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < deep * 1.28 + 3) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
   const fry = [0, 1].map(i => ({ x: r.range(-18, 18), y: deep * (0.3 + 0.25 * i), way: r.chance(0.5) ? 1 : -1, all: Array.from({ length: 16 }, () => [r.range(-1.8, 1.8), r.range(-0.8, 0.8), 0, 0]) }));
   const flow = n >= 1 ? { top: deep * 0.35, bottom: deep * 0.6, speed: r.pick([-1, 1]) * (0.5 + Math.min(n, 5) * 0.09) } : null;
-  return { seed, n, kind, trait, deep, side, abyss, gone: deep * 1.5 + 14, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow };
+  return { seed, n, kind, trait, deep, side, shore, pit, gone: mild ? pit + 9 : pit - 3.5, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow };
 }
 
 /** The first solid thing below a point. */

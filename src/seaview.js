@@ -101,7 +101,7 @@ export function makeSeaView(v) {
       for (const it of g.sail.drift) { const x = X(it.x), yy = Y(k.wave(it.x + g.sail.t * g.sail.speed * 0.95, t, swell)) + 3; if (x < -40 || x > W + 40) continue; k.item(it.kind, x, yy, v.px * 1.1, Math.sin(t * 1.6 + it.bob) * 0.2); }
       const hk = g.sail.hook; if (hk) { const far = hk.t < 0.35 ? hk.t / 0.35 : 1, x = lerp(X(0), X(hk.it.x), far), yy = lerp(Y(-1.2), Y(0), far) - Math.sin(far * Math.PI) * 26 * (hk.t < 0.35 ? 1 : 0); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; line(X(0), Y(-1.2), x, yy); c.fillStyle = '#c9d6cf'; circle(x, yy, 4); }
       const f = g.sail.speed; c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = Math.min(0.8, f * 0.4); for (const i of [0, 1, 2]) { c.beginPath(); c.moveTo(X(e), Y(0.1)); c.quadraticCurveTo(X(e + 0.4 + i * 0.25 * f), Y(-0.25 - 0.1 * i), X(e + 0.8 + i * 0.4 * f), Y(0.12)); c.stroke(); } c.globalAlpha = 1;
-    } else g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); k.item(it.kind, X(x), Y(yy) + Math.sin(t * 1.4 + i) * 3, v.px * 1.12); });
+    }
     if (night > 0.3) { c.fillStyle = `rgba(4,8,18,${0.32 * night})`; c.fillRect(0, Y(-4.2), W, v.H); const h = g.raft.deck.find(a => a.kind === 'hearth'); if (h) { const x = X(h.x), yy = Y(g.raft.low - 1), g2 = c.createRadialGradient(x, yy, 0, x, yy, 4.4 * v.px); g2.addColorStop(0, 'rgba(255,170,90,0.42)'); g2.addColorStop(1, 'rgba(255,150,80,0)'); c.fillStyle = g2; c.fillRect(x - 5 * v.px, yy - 5 * v.px, 10 * v.px, 10 * v.px); } }
     if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); q.hints(ctx, g, ui, t, night);
   };
@@ -115,7 +115,6 @@ export function makeSeaView(v) {
     if (g.phase === 'sail') { const a = clamp(q.at(g.sail.want, g), 12, W - 12); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a - 7, y - 13); c.lineTo(a, y - 5); c.lineTo(a + 7, y - 13); c.stroke(); }
     if (g.line.bite > 0) { const pull = 0.35 + 0.15 * Math.sin(t * 22), tx = X(-e + 0.1) - v.px * 1.15, ty = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e) - v.px * (1.35 - pull); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 16); c.beginPath(); c.arc(tx, ty, 24 + 5 * Math.sin(t * 10), 0, 6.3); c.stroke(); c.globalAlpha = 1; words('Pull!', tx, ty - 36, 15, '#ffe2a6', 'center', 700); }
     if (sail && !g.sail.hook) for (const it of g.sail.drift) if (Math.abs(it.x) < e + 4.4 && X(it.x) > -40 && X(it.x) < W + 40) { c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(X(it.x), Y(0.05), 25, 0, 6.3); c.stroke(); c.setLineDash([]); }
-    if (!sail && !ui.panel) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); words(THINGS[it.kind].name + (it.n > 1 ? ` ×${it.n}` : ''), X(x), Y(yy) + v.px * 0.95, 12, '#c9d6cfaa'); });
     if (ui.feed) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(X(ui.feed[0]), Y(ui.feed[1]), 32, 0, 6.3); c.stroke(); c.setLineDash([]); }
     if (!ui.drag && !ui.panel) for (const m of marks) {
       if (!m.text) continue; const x = X(m.x), yy = Y(m.y), p = 0.5 + 0.5 * Math.sin(t * 2.4);

@@ -28,7 +28,7 @@ export function makeAboveView() {
   /** Lifting a thumb. Says 'close', 'raft', 'anchor' or 'tap' when it was a tap on something. */
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (steer === id) steer = null; if (set?.id === id) set = null; if (!t || lost || t.far > 9 || t.low) return null; const [rx, ry] = v.at(g.x * M, g.y * M);
-    if (v.live) { const [ax, ay] = v.anchorAt(); if (Math.hypot(x - ax, y - ay) < 46) return 'anchor'; return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap'; }
+    if (v.live) { const [ax, ay] = v.anchorAt(); if (!v.hands && Math.hypot(x - ax, y - ay) < 46) return 'anchor'; return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap'; }
     if (x > v.W - v.safe.right - 60 && y < v.safe.top + 50) return 'close'; if (y < v.safe.top + 48) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
   };
   /** What the thumbs ask of the raft: where to point, and how to set the sail. */
@@ -115,5 +115,5 @@ function words(c, v, A) {
   const y = H - v.strip(), mid = W / 2, k = v.H > v.W ? 13 : 10, g = c.createLinearGradient(0, y - 40, 0, H); g.addColorStop(0, '#04090c00'); g.addColorStop(0.45, '#04090cb0'); g.addColorStop(1, '#04090ce0'); c.fillStyle = g; c.fillRect(0, y - 40, W, v.strip() + 40);
   raftAbove(c, { ...A.raft, heading: 0, length: 5.4, beam: 3.2, speed: 0, outrigger: false, sails: 1, cargo: null }, mid, H - v.strip() / 2 - 4, k, v.clock, { to: turn(A.wind.to - A.raft.heading) });
   c.strokeStyle = '#ffffff70'; c.lineWidth = 2; for (const q of [-1, 1]) { const x = mid + q * 84, yy = H - v.strip() / 2 - 4; c.beginPath(); c.moveTo(x, yy - 8); c.lineTo(x + q * 8, yy); c.lineTo(x, yy + 8); c.stroke(); } say(c, A.raft.set > 0.85 ? 'The sail draws well' : 'Slide to set the sail', mid, H - 13, 13, '#c9d8d0', 500, 'center');
-  const [ax, ay] = v.anchorAt(), call = A.places.some(p => p.call); c.strokeStyle = c.fillStyle = call ? '#fff' : '#ffffff90'; c.lineWidth = 2.4; c.beginPath(); c.arc(ax, ay - 15, 4, 0, 6.3); c.moveTo(ax, ay - 11); c.lineTo(ax, ay + 12); c.moveTo(ax - 12, ay + 2); c.quadraticCurveTo(ax - 10, ay + 13, ax, ay + 13); c.quadraticCurveTo(ax + 10, ay + 13, ax + 12, ay + 2); c.moveTo(ax - 6, ay - 5); c.lineTo(ax + 6, ay - 5); c.stroke(); if (call) { c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 27 + 2 * Math.sin(v.clock * 4), 0, 6.3); c.stroke(); } say(c, 'Drop anchor', ax, ay + 32, 12.5, c.fillStyle, 600, 'center');
+  if (v.hands) return; const [ax, ay] = v.anchorAt(), call = A.places.some(p => p.call); c.strokeStyle = c.fillStyle = call ? '#fff' : '#ffffff90'; c.lineWidth = 2.4; c.beginPath(); c.arc(ax, ay - 15, 4, 0, 6.3); c.moveTo(ax, ay - 11); c.lineTo(ax, ay + 12); c.moveTo(ax - 12, ay + 2); c.quadraticCurveTo(ax - 10, ay + 13, ax, ay + 13); c.quadraticCurveTo(ax + 10, ay + 13, ax + 12, ay + 2); c.moveTo(ax - 6, ay - 5); c.lineTo(ax + 6, ay - 5); c.stroke(); if (call) { c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 27 + 2 * Math.sin(v.clock * 4), 0, 6.3); c.stroke(); } say(c, 'Drop anchor', ax, ay + 32, 12.5, c.fillStyle, 600, 'center');
 }

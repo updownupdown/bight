@@ -142,7 +142,7 @@ export function makeView(newCanvas) {
   function diver(g, dt) {
     const d = g.dive, speed = Math.hypot(d.vx, d.vy), going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0, K = 0.72; let tn = want - (v.lie || 0); tn = Math.atan2(Math.sin(tn), Math.cos(tn)); v.lie = (v.lie || 0) + tn * Math.min(1, dt * 8); v.kick += dt * (2 + speed * 5);
     const a = v.lie + Math.PI / 2, right = Math.abs(Math.sin(v.lie)) > 0.2 ? Math.sin(v.lie) > 0 : d.face > 0, sy = right ? -K : K, c = Math.cos(a), s = Math.sin(a), at = (x, y) => [d.x + x * c * K - y * s * sy, d.y + x * s * K + y * c * sy], k = Math.sin(v.kick) * 0.30 * (0.35 + going), [lx, ly] = at(0.62, 0.0), [cx, cy] = at(-0.04, 0), [jx, jy] = at(0.5, 0.2), air = d.air / d.breath;
-    for (const h of d.held) rope(curve([d.x, d.y + 0.05], [(d.x + h.x) / 2 + 0.1, (d.y + h.y) / 2], [h.x, h.y - THINGS[h.kind].h * 0.4], 6), 0.045, ROPE, { shine: 0.15 }); for (const h of d.held) item(h.kind, h.x, h.y, Math.sin(t * 1.1 + h.id) * 0.12);
+    if (d.stone) { const h = d.stone; rope(curve([d.x, d.y + 0.05], [(d.x + h.x) / 2 + 0.1, (d.y + h.y) / 2], [h.x, h.y - 0.25], 6), 0.045, ROPE, { shine: 0.15 }); item('rock', h.x, h.y, Math.sin(t * 1.1) * 0.12); } if (d.held.length) { const r = 0.2 + 0.028 * d.held.length; put('soft', d.x - 0.26 * d.face, d.y + 0.05, { sx: r / 0.3, sy: r / 0.27, col: [150, 118, 78, 255], shine: 0.2 }); }
     put('leg', lx, ly, { a: a + k, sx: K, sy }); put('diver', d.x, d.y, { a, sx: K, sy }); put('leg', lx, ly, { a: a - k + 0.08, sx: K, sy });
     const jr = 0.55 + 0.25 * d.stir + 0.04 * Math.min(6, d.jar); put('jar', jx, jy + 0.34, { a: Math.sin(t * 1.4) * 0.14 - d.vx * 0.1, sx: jr, sy: jr }); bloom(jx, jy + 0.55, 0.5 + 0.9 * d.stir, [244, 250, 170, 255], 0.10 + 0.18 * d.stir);
     const bc = air > 0.35 ? [168, 236, 240, 255] : air > 0.18 ? [255, 206, 120, 255] : [255, 92, 70, 255], pulse = air < 0.35 ? 0.75 + 0.25 * Math.sin(t * lerp(14, 6, air / 0.35)) : 1; bloom(cx, cy, 0.12 + 0.20 * Math.sqrt(air), bc, 0.8 * pulse); put('dot', cx, cy, { sx: 0.18 + 0.42 * Math.sqrt(air), sy: 0.18 + 0.42 * Math.sqrt(air), col: bc, shine: 1, al: 0.9 });
@@ -209,7 +209,7 @@ export function makeView(newCanvas) {
     if (!dive && g.site) rope([[0, 0.3], [0, 6], [0, v.y1 + 1]], 0.05, ROPE, { shine: 0.12 });
     if (dive) below(g, dt);
     let at = null; if (!dive || d.y < 7) { at = raft(g, r.low, r.tilt); if (!dive) line(g, at, sail); }
-    if (sail) afloat(g); if (!dive) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); item(it.kind, x, yy + Math.sin(t * 1.4 + i) * 0.07, Math.sin(t * 0.9 + i * 2) * 0.05, 1.12, { shine: 0.42 }); });
+    if (sail) afloat(g);
     flecks(g, dt, dive); layLamps();
     if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
     E.end(pw, ph); cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);

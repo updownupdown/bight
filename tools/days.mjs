@@ -5,7 +5,7 @@ import { THINGS } from '../src/things.js';
 import { STEPS } from '../src/tech.js';
 import { turn, pull, cross } from '../src/sea.js';
 
-const WISH = ['bar', 'fins', 'spear', 'lashings', 'bell', 'hearth', 'rain', 'pots', 'kiln', 'barbs', 'bronze', 'harpoon', 'hose', 'leeboard', 'goggles', 'boil', 'log', 'bundles', 'spyglass', 'sail2', 'solar', 'outrigger'];
+const WISH = ['bar', 'fins', 'bag', 'spear', 'lashings', 'bell', 'hearth', 'rain', 'pots', 'kiln', 'barbs', 'bronze', 'harpoon', 'hose', 'leeboard', 'goggles', 'boil', 'log', 'bundles', 'spyglass', 'sail2', 'solar', 'outrigger'];
 /** What a player with a plan is after: the lacks of the next few steps within reach. */
 const plan = g => { const need = {}; let n = 0; for (const id of WISH) { const s = g.tech(id); if (!s.lacks || n >= 4) continue; n++; for (const [k, q] of s.lacks) need[FOUND(k)] = Math.max(need[FOUND(k)] || 0, q); } return need; };
 export function days(seed, { until = 10, reads = 'well', log } = {}) {
@@ -13,13 +13,13 @@ export function days(seed, { until = 10, reads = 'well', log } = {}) {
   const luck = () => (q = (q * 16807) % 2147483647) / 2147483647, ev = () => { for (const e of g.events.splice(0)) if (e.type === 'overboard') t.lost += e.it.n || 1; };
   // Whatever the raft needs is built as soon as it can be: length first, then lift, then another chest.
   const raise = () => { for (let i = 0; i < 6; i++) { const need = plan(g), r = g.raft, spare = o => Object.entries(o).every(([k, n]) => r.count(k) - n >= Math.min(need[k] || 0, 2) || r.load().low > 0.4), L = r.load(), x = -Math.sign(L.turn) * (r.width / 2 - 1); const id = ['section', L.low > 0.25 ? 'barrel' : '', L.low > 0.35 ? 'bottles' : '', L.low > 0.4 ? 'glass' : '', r.room4() - r.used() < 2 ? 'box' : ''].find(id => id && g.plan(id).ok && spare(g.plan(id).p.cost)); if (!id) break; g.build(id, id === 'box' ? 1.6 : x); t.built[id] = (t.built[id] || 0) + 1; } };
-  const stow = () => { for (const it of g.haul.splice(0)) { fresh(`find ${it.kind}`); const k = THINGS[it.kind], L = g.raft.load(); if (L.low < 0.5 || plan(g)[it.kind] || k.food || it.kind === 'water') g.raft.stow(it); } raise(); };
+  const stow = () => { for (const it of [...g.bag]) { fresh(`find ${it.kind}`); const L = g.raft.load(); if (L.low < 0.5 || plan(g)[it.kind] || THINGS[it.kind].food) g.unload(it); if (g.bag.includes(it)) g.empty(it); } g.rock = g.raft.count('rock') > 2; raise(); };
   const dive = () => { const need = g.raft.food() < 2, lacks = plan(g); g.startDive(g.dives % 2 ? -g.site.side : g.site.side); const b = makeBot(g.dive, { nerve: 6, greed: 3.5, want: need ? 'food' : null, wish: k => (lacks[k] ? 3 : 1) }); let i = 0; while (g.phase === 'dive') { if (i++ > 6000) { g.dive.held.length = 0; g.dive.done = 'home'; } g.step(1 / 60, b(a)); t.secs += 1 / 60; } t.dives++; if (g.last.why === 'blackout') t.out++; ev(); stow(); };
   const visited = new Set(); g.line.out = true;
   let days0 = 0; while (g.day <= until && days0++ < until) {
     const today = g.day; let stops = 0, guard = 0;
     while (g.isDay() && g.day === today && guard++ < 12) {
-      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; fresh(`place ${g.place.trait}`); t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) { const want = plan(g)[k] || 0; for (let z = 0; z < 2 && (g.raft.count(k) + g.haul.filter(h => h.kind === k).length < Math.max(k === 'timber' ? 3 : 1, want + g.raft.count(k))) && g.isDay(); z++) g.fetch(k); } stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
+      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; fresh(`place ${g.place.trait}`); t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) { const want = plan(g)[k] || 0; for (let z = 0; z < 2 && (g.raft.count(k) < Math.max(k === 'timber' ? 3 : 1, want + g.raft.count(k))) && g.isDay(); z++) g.fetch(k); } stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
       if (!g.canSail()) break;
       // Look round, and choose.
       const s = g.signs().filter(s => (reads === 'well' ? s.true : true) && !(s.place && visited.has(s.place.key + today)) && s.far > 0.9), lee = g.own('leeboard'), w = g.wind(), can = b => pull(b, w, 0, lee).power;

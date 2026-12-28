@@ -17,8 +17,6 @@ export function makeView(newCanvas) {
   const X = x => (x - v.cam.x) * v.px + v.W / 2, Y = y => (y - v.cam.y) * v.px + v.H * v.anchor;
   v.toWorld = (px, py) => [(px - v.W / 2) / v.px + v.cam.x, (py - v.H * v.anchor) / v.px + v.cam.y];
   v.anchor = 0.36;
-  /** Where the things on the cord wait to be stowed, in the plain water under the raft. */
-  v.haulAt = (i, n) => { const per = v.tall ? 4 : 6, row = Math.floor(i / per), inRow = Math.min(per, n - row * per), wide = v.tall ? 2.7 : 2.8; return [(i % per - (inRow - 1) / 2) * wide / 1.15, (v.tall ? 5.2 : 3.4) + row * 1.7]; };
 
   const circle = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.2832); c.fill(); };
   const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
@@ -147,8 +145,8 @@ export function makeView(newCanvas) {
     for (const it of site.things) if (seen(it.x, it.y)) item(it.kind, X(it.x), Y(it.y), s, it.loose ? Math.sin(t * 1.3 + it.id) * 0.2 : 0);
     for (const it of site.fish) if (seen(it.x, it.y)) { c.save(); c.translate(X(it.x), Y(it.y)); c.scale(it.vx < 0 ? -1 : 1, 1); item('fish', 0, 0, s); c.restore(); }
     if (d.bell && seen(d.bell.x, d.bell.y)) { const b = d.bell, bx = X(b.x), by = Y(b.y), full = b.air === Infinity ? 1 : b.air / b.full; c.fillStyle = '#7d4f30'; c.strokeStyle = '#2c1d12'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx - s * 0.62, by + s * 0.5); c.lineTo(bx - s * 0.55, by - s * 0.6); c.quadraticCurveTo(bx, by - s * 0.85, bx + s * 0.55, by - s * 0.6); c.lineTo(bx + s * 0.62, by + s * 0.5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#bdeef2'; c.globalAlpha = 0.8; c.fillRect(bx - s * 0.45, by - s * 0.5, s * 0.9, s * 0.9 * full); c.globalAlpha = 1; }
-    // Yourself, the cord and what hangs on it.
-    const px = X(d.x), py = Y(d.y); c.strokeStyle = '#d9c79c'; c.lineWidth = 2; for (const h of d.held) { c.beginPath(); c.moveTo(px, py + s * 0.2); c.quadraticCurveTo((px + X(h.x)) / 2 + 4, (py + Y(h.y)) / 2, X(h.x), Y(h.y)); c.stroke(); } for (const h of d.held) item(h.kind, X(h.x), Y(h.y), s);
+    // Yourself. The bag on your back swells with what is in it, and a rock hangs from its rope.
+    const px = X(d.x), py = Y(d.y); if (d.stone) { c.strokeStyle = '#d9c79c'; c.lineWidth = 2; line(px, py + s * 0.2, X(d.stone.x), Y(d.stone.y)); item('rock', X(d.stone.x), Y(d.stone.y), s); } if (d.held.length) { const r = s * (0.2 + 0.028 * d.held.length); c.fillStyle = '#a98a5a'; c.strokeStyle = '#5c4a30'; c.lineWidth = 2; c.beginPath(); c.ellipse(px - s * 0.26 * d.face, py + s * 0.05, r, r * 1.15, 0.2 * d.face, 0, 6.3); c.fill(); c.stroke(); }
     v.kick += dt * (2 + speed * 5); const going = Math.min(1, speed / 1.2), want = speed > 0.35 ? Math.atan2(d.vx, -d.vy) : 0; let turn = want - (v.lie || 0); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); v.lie = (v.lie || 0) + turn * Math.min(1, dt * 8); person(px, py, s * 0.72, v.lie, v.kick, d.air / d.breath, going);
     // Bubbles come fast with work, and falter when there is little left.
     v.puff -= dt * (0.6 + speed * 0.4); if (v.puff < 0 && d.y > 1) { v.puff = lerp(1.5, 0.35, d.air / d.breath); v.bubbles.push([d.x, d.y - 0.5, 0.05 + 0.09 * d.air / d.breath]); } v.bubbles = v.bubbles.filter(b => (b[1] -= dt * 2.6) > 0.1 && b[1] > y0 - 1); c.fillStyle = '#d9f3f0aa'; for (const b of v.bubbles) circle(X(b[0] + Math.sin(b[1] * 3) * 0.12), Y(b[1]), b[2] * s);

@@ -6,19 +6,24 @@ const press = (p, id) => { const b = p.s.buttons.find(q => q.id === id); p.tap(b
 /** Starts the game lying over the first wreck. */
 const moor = (p, kind = 'wreck') => { press(p, 'play'); const { g } = p.s, q = g.sea.near(0, 0, 12).find(n => n.kind === kind); g.phase = 'sail'; g.sail = { x: q.x, y: q.y, heading: 0, want: 0, trim: 0 }; g.anchor(); p.run(1); };
 
-for (const [w, h] of [[412, 915], [915, 412]]) test(`by touch at ${w} by ${h}: dive, steer, take, let go`, async () => {
-  const p = await phone(w, h); moor(p); mark(p, 'dive'); const { g } = p.s; assert.equal(g.phase, 'dive'); const d = g.dive;
-  p.run(1); p.tap(w * 0.8, h * 0.8, 2); assert.equal(d.held.length, 0, 'a tap lets the stone go');
-  const x = d.x; p.down(1, w * 0.3, h * 0.8); p.run(0.05); p.move(1, w * 0.3 + 60, h * 0.8); p.run(0.7); assert.ok(d.x > x + 0.8, 'the thumb steers');
-  d.site.things.push({ id: 1e6, kind: 'copper', x: d.x + 0.9, y: d.y, vx: 0, vy: 0, pin: 0, loose: false }); p.tap(w * 0.8, h * 0.8, 2); assert.equal(d.held.length, 1, 'the other thumb takes, while the first still steers');
-  p.down(2, w * 0.8, h * 0.8); p.run(0.5); p.up(2, w * 0.8, h * 0.8); assert.equal(d.held.length, 0, 'a hold lets go');
-});
-test('what comes up goes into the chest: one by one, or all at once', async () => {
-  const p = await phone(); moor(p); const { g, view } = p.s; for (const [i, k] of ['iron', 'timber', 'clay'].entries()) g.haul.push({ id: 2e6 + i, kind: k, x: 0, y: 0, vx: 0, vy: 0, pin: 0 }); p.run(0.3); const iron = g.raft.count('iron');
-  const [x, y] = at(p, ...view.haulAt(0, 3)); p.down(1, x, y); p.run(0.5); for (let i = 0; i < 2; i++) { const [a, b] = at(p, 1, -1); p.move(1, a, b + 62); p.run(0.3); } p.up(1, 0, 0); p.run(0.3); assert.equal(g.raft.count('iron'), iron + 1, 'dragged aboard'); assert.equal(g.haul.length, 2);
-  press(p, 'stow'); assert.equal(g.haul.length, 0); assert.equal(g.raft.count('clay'), 1); assert.equal(g.raft.count('timber'), 1); assert.ok(g.raft.deck.every(a => a.kind === 'box'), 'nothing lies about');
-});
+const dived = async (w, h, rock) => { const p = await phone(w, h); moor(p); const { g } = p.s; if (rock) { g.raft.stow({ kind: 'rock', n: 1, x: 0 }); p.run(0.5); press(p, 'rocks'); assert.equal(g.rock, true); p.run(0.1); } mark(p, 'dive'); assert.equal(g.phase, 'dive'); g.dive.site.fish = []; g.dive.site.jellies = []; g.dive.site.things = []; return p; };
 const tapOn = (p, q, f) => { const s = q.touch.spots.find(f); assert.ok(s, 'there is something to tap'); p.tap(s.x + s.w / 2, s.y + s.h / 2); p.run(0.4); };
+const put = (d, kind) => d.site.things.push({ id: Math.random() * 1e6, kind, x: d.x + 0.9, y: d.y, vx: 0, vy: 0, pin: 0, loose: false }), has = (p, id) => p.s.buttons.some(b => b.id === id);
+for (const [w, h] of [[412, 915], [915, 412]]) test(`by touch alone at ${w} by ${h}: dive with a rock, drop it, steer, take, let go`, async () => {
+  const p = await dived(w, h, true), { g } = p.s, d = g.dive, ax = w * 0.55, ay = h * 0.5; assert.ok(d.stone); assert.equal(g.raft.count('rock'), 0, 'it costs a rock'); p.run(1); p.tap(ax, ay, 2); assert.equal(d.stone, null, 'a tap lets the rock go'); assert.ok(d.site.things.some(t => t.kind === 'rock'), 'and it lies in the sea'); d.site.things = [];
+  const x = d.x; p.down(1, w * 0.3, h * 0.7); p.run(0.05); p.move(1, w * 0.3 + 60, h * 0.7); p.run(0.7); assert.ok(d.x > x + 0.8, 'the thumb steers');
+  put(d, 'copper'); p.tap(ax, ay, 2); assert.equal(d.held.length, 1, 'the other thumb takes, while the first still steers'); p.down(2, ax, ay); p.run(0.5); p.up(2, ax, ay); assert.equal(d.held.length, 0, 'a hold lets go');
+});
+for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`by the buttons at ${w} by ${h}: they change with what is near, and the bag lets go of the very thing you tap`, async () => {
+  const p = await dived(w, h, true), { g } = p.s, d = g.dive; p.run(0.3); assert.ok(has(p, 'rock')); assert.ok(!has(p, 'act')); press(p, 'rock'); assert.equal(d.stone, null); d.site.things = []; p.run(0.2); assert.ok(!has(p, 'act') && !has(p, 'letgo'));
+  for (const k of ['copper', 'cloth', 'bone']) { put(d, k); p.run(0.1); press(p, 'act'); p.run(0.1); } assert.deepEqual(d.held.map(q => q.kind), ['copper', 'cloth', 'bone']); press(p, 'bag1'); assert.deepEqual(d.held.map(q => q.kind), ['copper', 'bone']); p.run(0.1); press(p, 'letgo'); assert.equal(d.held.length, 1);
+  while (d.held.length < d.room) d.held.push({ ...d.held[0], id: Math.random() }); d.site.things = []; put(d, 'copper'); p.run(0.1); press(p, 'act'); assert.equal(d.held.length, d.room, 'a full bag takes no more');
+  for (const b of p.s.buttons) assert.ok(b.x >= -8 && b.x + b.w <= w + 8 && b.y >= 0 && b.y + b.h <= h + 8, `${b.id} is on the screen`); press(p, 'menu'); p.run(0.1); press(p, 'hands'); press(p, 'play'); p.run(0.1); assert.ok(!has(p, 'letgo'), 'the buttons can be put away');
+});
+for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`back on the raft at ${w} by ${h}, the bag is emptied into the chest`, async () => {
+  const p = await dived(w, h), { g, chest } = p.s, d = g.dive; for (const k of ['iron', 'timber', 'clay', 'copper']) d.held.push({ id: Math.random(), kind: k, x: 0, y: 0, vx: 0, vy: 0, pin: 0 }); d.done = 'home'; p.run(0.5); assert.equal(g.phase, 'deck'); assert.equal(chest.open, true, 'the chest opens by itself'); assert.equal(g.bag.length, 4);
+  const small = s => !s.rolls && s.w === s.h && s.w < 50; tapOn(p, chest, small); assert.equal(g.bag.length, 3); assert.equal(g.raft.count('iron'), 1); tapOn(p, chest, s => s.h === 46 && s.w > 200); assert.equal(g.bag.length, 0); for (const k of ['timber', 'clay', 'copper']) assert.equal(g.raft.count(k), 1); for (const s of chest.touch.spots) assert.ok(s.y + s.h <= h);
+});
 for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`the chest at ${w} by ${h}: opens, shows what is in it, feeds you, and closes`, async () => {
   const p = await phone(w, h); press(p, 'play'); p.run(0.3); const { g, chest } = p.s; press(p, 'chest'); p.run(0.4); assert.equal(chest.open, true); const n = g.raft.used(); assert.equal(chest.touch.spots.filter(s => s.rolls).length, n);
   for (const s of chest.touch.spots) assert.ok(s.x >= 0 && s.x + s.w <= w && s.y >= 0 && s.y + s.h <= h, 'all of it is on the screen'); tapOn(p, chest, s => s.rolls); assert.equal(chest.chosen, 'fish'); tapOn(p, chest, s => !s.rolls && s.h === 42); assert.equal(g.fed, 1, 'eaten from the chest'); assert.equal(g.raft.count('fish'), 0);
@@ -70,6 +75,6 @@ for (const [w, h] of [[412, 915], [915, 412]]) test(`sailing from above by touch
   const y = h - v.strip() / 2; p.down(2, w / 2, y); p.move(2, w / 2 - 60, y); p.run(0.1); p.up(2, w / 2 - 60, y); assert.ok(g.sail.trim < -0.4, 'the other thumb sets the sail'); g.trim = g.sail.trim = g.sail.pull.best;
   for (let i = 0; i < 400 && g.phase === 'sail' && !g.sail.near; i++) { p.move(1, ...hold()); p.run(0.1); if (g.sail) g.trim = g.sail.trim = g.sail.pull.best; } p.up(1, ...hold()); assert.ok(g.sail?.near, 'it gets there');
   const s = v.s; p.down(3, w * 0.4, h * 0.3); p.down(4, w * 0.6, h * 0.3); for (let i = 1; i <= 5; i++) p.move(4, w * (0.6 + i * 0.04), h * 0.3); p.up(3, w * 0.4, h * 0.3); p.up(4, w * 0.8, h * 0.3); assert.ok(v.s > s, 'two thumbs zoom'); p.run(0.2);
-  p.tap(...v.anchorAt()); assert.equal(g.phase, 'deck'); assert.equal(v.open, false); assert.equal(g.place?.kind, 'wreck');
+  press(p, 'anchor'); assert.equal(g.phase, 'deck'); assert.equal(v.open, false); assert.equal(g.place?.kind, 'wreck');
 });
 test('a big raft fits the screen, and every end of it can be reached', async () => { const p = await phone(412, 915); moor(p); const { g } = p.s; g.raft.width = 15.8; p.run(1.5); for (const x of [-7.9, 7.9]) { const [sx] = at(p, x, 0); assert.ok(sx > 24 && sx < 388, String(sx)); } mark(p, 'dive'); assert.equal(g.phase, 'dive'); });
