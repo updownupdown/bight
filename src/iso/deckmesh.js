@@ -20,7 +20,7 @@ export function deckMesh(m, tiles, skin = null) {
     if (E) { m.box(i + 0.962, j, 0.05, 1, DECK - 0.15, 0.085, C.wood); } if (W) m.box(i - 0.012, j, 0.05, 1, DECK - 0.15, 0.085, C.wood); }
   if (skin?.size) for (const [i, j] of T) {
     // Lashed with twisted cord: two turns over every seam between planks, above each log.
-    if (coat(i, j, 'l')) { const z = DECK + 0.022; for (const q of [0.25, 0.75]) for (const p of [0, 0.25, 0.5, 0.75]) { const x = i + q, y = j + p, h = 0.095; if (!p && !has(i, j - 1)) continue; for (const o of [-0.042, 0.042]) m.rope([[x + o, y - h, z - 0.016], [x + o + 0.006, y, z + 0.006], [x + o, y + h, z - 0.016]], 0.023, o > 0 ? C.rope : CORD, { n: 4 }); } }
+    if (coat(i, j, 'l')) { const z = DECK + 0.022; for (const q of [0.25, 0.75]) for (const p of [0, 0.25, 0.5, 0.75]) { const x = i + q, y = j + p, h = 0.095; if (!p && !has(i, j - 1)) continue; for (const o of [-0.042, 0.042]) m.rope([[x + o, y - h, z - 0.016], [x + o + 0.006, y, z + 0.006], [x + o, y + h, z - 0.016]], 0.023, o > 0 ? TWINE : CORD, { n: 4 }); } }
     // A smooth skin of flattened plastic: it closes the sides, and shows a little between the planks.
     if (coat(i, j, 's')) { const S = !has(i, j + 1), N = !has(i, j - 1), E = !has(i + 1, j), W = !has(i - 1, j), lo = -0.30, h = DECK - 0.07 - lo, w = 0.11, side = (x, y, a, b) => m.box(x, y, a, b, lo, h, SMOOTH, { seams: 2 }); if (S) side(i, j + 1, 1, w); if (N) side(i, j - w, 1, w); const y0 = N ? j - w : j, y1 = S ? j + 1 + w : j + 1; if (E) side(i + 1, y0, w, y1 - y0); if (W) side(i - w, y0, w, y1 - y0); for (const p of [0.25, 0.5, 0.75]) m.quad([i, j + p - 0.013, DECK + 0.014], [i + 1, j + p - 0.013, DECK + 0.014], [i + 1, j + p + 0.013, DECK + 0.014], [i, j + p + 0.013, DECK + 0.014], SMOOTH, { n: [0, 0, 1], k: 0.7 }); }
   }
@@ -28,7 +28,7 @@ export function deckMesh(m, tiles, skin = null) {
 }
 /** What has been done to the squares, as one word, to tell when the deck has to be built again. */
 export const coats = skin => (skin?.size ? '|' + [...skin].filter(q => q[1]).map(q => q.join(':')).sort().join(' ') : '');
-const SMOOTH = [138, 192, 190], CORD = mix(C.rope, C.log, 0.35);
+const SMOOTH = [138, 192, 190], CORD = mix(C.rope, C.log, 0.55), TWINE = mix(C.rope, C.deck, 0.45);
 /** How far each point of the water is from the raft, as a small picture: 0 at the wood, 255 at 3 m. */
 export function hullField(tiles, N = 64) {
   const T = squares(tiles), xs = T.map(t => t[0]), ys = T.map(t => t[1]), x0 = Math.min(...xs) - 3.2, y0 = Math.min(...ys) - 3.2, w = Math.max(...xs) + 1 + 3.2 - x0, h = Math.max(...ys) + 1 + 3.2 - y0, out = new Uint8Array(N * N), rim = T.filter(([i, j]) => !(tiles.has(key(i + 1, j)) && tiles.has(key(i - 1, j)) && tiles.has(key(i, j + 1)) && tiles.has(key(i, j - 1))));
