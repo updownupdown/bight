@@ -1,0 +1,19 @@
+// Everything that can be built, as plain data. The build menu shows it, and run.js does it.
+//
+// tab:   raft (the hull itself), deck (things that stand on it), gear (things you carry or wear).
+// cost:  finds it takes.   how: where it goes: 'widen' at an end, 'under' the hull, 'deck' on top.   kind: the thing it puts there.
+// step:  it has to be learned in the tech tree first. Deck pieces and gear come straight from the tree, with its cost.
+import { STEPS } from './tech.js';
+
+export const TABS = [{ id: 'raft', name: 'Raft', icon: 'raft' }, { id: 'deck', name: 'On deck', icon: 'deck' }, { id: 'gear', name: 'Gear', icon: 'gear' }];
+const KIND = { hearth: 'hearth', boil: 'still', kiln: 'kiln' };
+export const PIECES = [
+  { id: 'section', tab: 'raft', icon: 'deckstep', name: 'Raft section', how: 'widen', kind: 'timber', cost: { timber: 3, cord: 1 }, does: 'Makes the raft longer and steadier, with room for more.' },
+  { id: 'barrel', tab: 'raft', name: 'Barrel float', how: 'under', kind: 'barrel', cost: { barrel: 1, cord: 1 }, does: 'Lashed under the raft, it lifts the side it is on.' },
+  { id: 'glass', tab: 'raft', name: 'Glass float', how: 'under', kind: 'float', cost: { float: 1, cord: 1 }, does: 'A smaller lift, for evening things out.' },
+  { id: 'bottles', tab: 'raft', name: 'Bottle float', how: 'under', kind: 'bundle', cost: { plastic: 6, cord: 1 }, step: 'bundles', does: 'Six bottles in a net. It lifts more than a barrel.' },
+  { id: 'iron', tab: 'raft', name: 'Iron keel', how: 'under', kind: 'iron', cost: { iron: 1, cord: 1 }, does: 'Weight hung low. The raft sits deeper, and leans less.' },
+  { id: 'box', tab: 'deck', name: 'Chest', how: 'deck', kind: 'box', cost: { timber: 3, cord: 1 }, does: 'Twelve more places for what you find.' },
+  ...STEPS.filter(s => s.now && !s.start && s.id !== 'bundles').map(s => ({ id: s.id, step: s.id, tab: KIND[s.id] ? 'deck' : 'gear', icon: s.id, name: s.name, how: KIND[s.id] ? 'deck' : 'gear', kind: KIND[s.id], cost: Object.fromEntries(Object.entries(s.build).map(([k, n]) => [k === 'glass' ? 'float' : k, n])), does: s.does, once: true, hours: true })),
+];
+export const piece = id => PIECES.find(p => p.id === id);

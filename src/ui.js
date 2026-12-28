@@ -26,6 +26,7 @@ export function makeUI() {
   let c = null; const u = { W: 412, H: 915, tall: true, safe: { top: 34, right: 10, bottom: 14, left: 10 }, item: null };
   /** Call before drawing. item(kind, x, y, size) draws a find; the look sets it. */
   u.use = (ctx, o = {}) => { c = ctx; Object.assign(u, o); c.lineCap = 'round'; c.lineJoin = 'round'; return u; };
+  u.ctx = () => c;
   const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
   u.wide = (t, size = 15, weight = 500) => { c.font = `${weight} ${size}px ${FONT}`; return c.measureText(t).width; };
   /** Words. With `wide` they wrap. Says how high they came out. */

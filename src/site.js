@@ -48,7 +48,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   const ground = x => { const u = clamp((x + HALF + 2) / STEP, 0, N - 0.001), i = Math.floor(u); return lerp(bed[i], bed[i + 1], u - i); };
   // Ledges stick out of the walls of the chasm.
   const ledge = (u, y, w) => ({ x: side > 0 ? u : -u - w, y, w, h: 0.7, rock: true });
-  const ledges = [ledge(-4.4, deep * r.range(1.08, 1.2), 2.2), ledge(-3.1 - gap, deep * r.range(1.0, 1.12), 2.3), ledge(-4.6, deep * 1.5, 2), ledge(30.4, low + 5, 2.2)];
+  const ledges = [ledge(-4.4, deep * r.range(1.08, 1.2), 3.1), ledge(-3.9 - gap, deep * r.range(1.0, 1.12), 3.1), ledge(-4.6, deep * 1.5, 3.1), ledge(29.6, low + 5, 3)];
   const slabs = [...built.flatMap(b => b.slabs), ...ledges], things = [], mid = l => l.x + l.w / 2;
   const inside = x => built.some(b => Math.abs(x - b.x) < (b.kind === 'ship' ? 6.6 : 4));
   const SHELVES = [[-1, 4.6], [7, 20], [-26, -4 - gap], [23, 29]];

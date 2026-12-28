@@ -88,6 +88,6 @@ export function cross(a, b) {
   const t = ((b.x - a.x) * by - (b.y - a.y) * bx) / d, u = ((b.x - a.x) * ay - (b.y - a.y) * ax) / d; return t > 0.4 && u > 0.4 && t < 16 && u < 16 ? [a.x + ax * t, a.y + ay * t] : null;
 }
 /** What drifts by: never better than this. */
-const ADRIFT = [['plastic', 0.42], ['cord', 0.3], ['timber', 0.18], ['cloth', 0.06], ['float', 0.04]];
+const ADRIFT = [['plastic', 0.36], ['cord', 0.34], ['timber', 0.2], ['cloth', 0.06], ['float', 0.04]];
 export const adrift = q => { for (const [k, p] of ADRIFT) { if (q < p) return k; q -= p; } return 'plastic'; };
 export { lerp };

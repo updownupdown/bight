@@ -30,9 +30,11 @@ export const THINGS = {
   bone:    { name: 'Bone',    wet: 0.4,  dry: 0.4, w: 0.8, h: 0.3, pin: 0.3, bulk: 5 },
   skin:    { name: 'Hunter skin', wet: 0.4, dry: 0.6, w: 0.9, h: 0.3, bulk: 4 },
   chest:   { name: 'Locked chest', wet: 9, dry: 4, w: 1, h: 0.7, pin: 2.6 },
+  // Your own chest. What you find goes into it, and weighs on the raft where the chest stands.
+  box:     { name: 'Chest', wet: 3, dry: 1.2, w: 1.25, h: 0.8, stays: true },
   // Built on deck, or under it.
   bundle:  { name: 'Bottle bundle', wet: -3, dry: 0.7, w: 0.9, h: 0.7, lift: 5.2 },
-  hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5 },
-  kiln:    { name: 'Kiln', wet: 7, dry: 4.4, w: 1.2, h: 1 },
-  still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8 },
+  hearth:  { name: 'Hearth',  wet: 4,    dry: 2.6, w: 0.9, h: 0.5, stays: true },
+  kiln:    { name: 'Kiln', wet: 7, dry: 4.4, w: 1.2, h: 1, stays: true },
+  still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8, stays: true },
 };

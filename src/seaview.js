@@ -78,13 +78,15 @@ export function makeSeaView(v) {
   }
 
   /** How close to look: the whole raft and a little water at both ends, however long it has grown. Closer while something is carried, if there is room. */
-  const room = (g, ui) => { const all = v.W / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
+  const room = (g, ui) => { const all = (v.W - (ui.panel?.side === 'right' ? ui.panel.size : 0)) / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
   q.room = room;
   /** Where to look, so that both ends of a long raft can be reached with something in the hand. */
-  q.edge = (g, ui) => { const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
+  q.edge = (g, ui) => { if (ui.panel?.side === 'right') return ui.panel.size / 2 / v.px; const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
+  /** How far down the picture the water stands. A panel at the bottom lifts it, so that all of the raft stays in sight. */
+  q.stand = ui => (!v.tall ? 0.55 : ui.panel?.side === 'bottom' && ui.panel.raft ? clamp((v.H - ui.panel.size - 2.5 * v.px) / v.H, 0.3, 0.45) : 0.45);
   q.draw = (ctx, g, ui, dt, t) => {
     c = ctx; k.use(ctx); v.dt = dt; const sail = g.phase === 'sail', W = v.W;
-    q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; k.camera(q.edge(g, ui), 0, v.tall ? 0.45 : 0.55, dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
+    q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; k.camera(q.edge(g, ui), 0, q.stand(ui), dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;
     const y = q.level(), night = horizon(g, t, y, ui), day = 1 - night * 0.85 - (g.hour > 16 && night < 0.1 ? ramp(g.hour, 16, 19) * 0.3 : 0);
     if (g.place?.kind === 'island' && !sail) { land(W / 2, y + 16, Math.min(W * 0.36, 230), blend(SOIL[g.place.trait]?.[1] || '#64806f', '#152028', night), g.place.trait); c.fillStyle = blend('#d9c58f', '#2a3036', night); c.beginPath(); c.ellipse(W / 2, y + 17, Math.min(W * 0.5, 320), 7, 0, 0, 6.3); c.fill(); }
     // The water in front, cut open to show what hangs below.
@@ -111,9 +113,9 @@ export function makeSeaView(v) {
     if (g.phase === 'sail') { const a = clamp(q.at(g.sail.want, g), 12, W - 12); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a - 7, y - 13); c.lineTo(a, y - 5); c.lineTo(a + 7, y - 13); c.stroke(); }
     if (g.line.bite > 0) { const pull = 0.35 + 0.15 * Math.sin(t * 22), tx = X(-e + 0.1) - v.px * 1.15, ty = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e) - v.px * (1.35 - pull); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 16); c.beginPath(); c.arc(tx, ty, 24 + 5 * Math.sin(t * 10), 0, 6.3); c.stroke(); c.globalAlpha = 1; words('Pull!', tx, ty - 36, 15, '#ffe2a6', 'center', 700); }
     if (sail && !g.sail.hook) for (const it of g.sail.drift) if (Math.abs(it.x) < e + 4.4 && X(it.x) > -40 && X(it.x) < W + 40) { c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(X(it.x), Y(0.05), 25, 0, 6.3); c.stroke(); c.setLineDash([]); }
-    if (!sail) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); words(THINGS[it.kind].name + (it.n > 1 ? ` ×${it.n}` : ''), X(x), Y(yy) + v.px * 0.95, 12, '#c9d6cfaa'); });
+    if (!sail && !ui.panel) g.haul.forEach((it, i) => { if (it === ui.drag) return; const [x, yy] = v.haulAt(i, g.haul.length); words(THINGS[it.kind].name + (it.n > 1 ? ` ×${it.n}` : ''), X(x), Y(yy) + v.px * 0.95, 12, '#c9d6cfaa'); });
     if (ui.feed) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(X(ui.feed[0]), Y(ui.feed[1]), 32, 0, 6.3); c.stroke(); c.setLineDash([]); }
-    if (!ui.drag) for (const m of marks) {
+    if (!ui.drag && !ui.panel) for (const m of marks) {
       if (!m.text) continue; const x = X(m.x), yy = Y(m.y), p = 0.5 + 0.5 * Math.sin(t * 2.4);
       if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.35 + 0.4 * p; for (const i of [0, 1]) { const y2 = yy + i * 9 + p * 4; c.beginPath(); c.moveTo(x - 9, y2); c.lineTo(x, y2 + 8); c.lineTo(x + 9, y2); c.stroke(); } c.globalAlpha = 1; words(m.text, x, yy + 38, 15, '#eef6f0', 'center', 600); }
       else if (m.id === 'anchor') { c.globalAlpha = m.call ? 0.75 + 0.25 * p : 0.5; c.strokeStyle = '#eef6f0'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, yy - 16, 4, 0, 6.3); c.moveTo(x, yy - 12); c.lineTo(x, yy + 8); c.moveTo(x - 11, yy); c.quadraticCurveTo(x - 8, yy + 9, x, yy + 9); c.quadraticCurveTo(x + 8, yy + 9, x + 11, yy); c.stroke(); if (m.call) { c.beginPath(); c.arc(x, yy - 3, 26 + 5 * p, 0, 6.3); c.stroke(); } words(m.text, x, yy + 34, 14, '#eef6f0', 'center', 600); c.globalAlpha = 1; }

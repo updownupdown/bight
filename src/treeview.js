@@ -1,102 +1,72 @@
-// Shows the tech tree and lets a thumb move about in it. Reads tech.js, knows nothing of the game.
-import { clamp } from './util.js';
-import { STEPS, PATHS, step, leadsTo, before, state, list } from './tech.js';
+// The tech tree: one path at a time, with what is yours, what you could do now, and what it takes. Reads tech.js, asks the game.
+import { STEPS, PATHS, step, leadsTo, list } from './tech.js';
+import { makeTouch } from './touch.js';
+import { FOUND } from './run.js';
+import { THINGS } from './things.js';
 
-const NW = 128, NH = 66, GX = 8, GY = 24, GAP = 30, TOP = 58, HEAD = 34, FONT = 'system-ui, sans-serif';
-const INK = '#07151a', PALE = '#e6efe9', SOFT = '#b3c4bd';
-
+const READY = 'ready', LOOK = { raft: 'raft', arms: 'spear', dive: 'goggles', light: 'jar', food: 'raw', water: 'drink', make: 'hearth', sight: 'spyglass' }, WORD = { yours: 'Yours', known: 'To make', open: 'To learn', locked: 'Locked', planned: 'Planned' };
+export const iconOf = id => (id === 'deck' ? 'deckstep' : id);
 export function makeTree() {
-  // Each path is a column or two, side by side.
-  const place = new Map(), paths = []; let x = 8;
-  for (const p of PATHS) { const own = STEPS.filter(s => s.path === p.id), cols = Math.max(...own.map(s => s.col)) + 1, w = cols * NW + (cols - 1) * GX; paths.push({ ...p, x, w }); for (const s of own) place.set(s.id, { s, p, x: x + s.col * (NW + GX), y: s.row * (NH + GY) }); x += w + GAP; }
-  const wide = x - GAP + 8, high = (Math.max(...STEPS.map(s => s.row)) + 1) * (NH + GY) - GY + 18;
-  const v = { open: false, chosen: null, moved: false, W: 412, H: 915, tall: true }, cam = { x: 0, y: 0, vx: 0, vy: 0, tx: null, ty: null }; let touch = null, spots = [], sheet = null, c = null, g = null;
-  /** The run in hand, so the tree can say what is yours and what you could do tonight. */
-  v.run = run => { g = run; };
-  const mine = s => (g ? g.tech(s.id) : { state: s.now ? 'open' : 'planned' }), WORDS = { yours: 'Yours', known: 'Ready to make', open: 'To learn', locked: 'To learn' }, stateOf = s => (s.now ? WORDS[mine(s).state] : state(s));
+  const t = makeTouch(), v = { open: false, chosen: null, tab: READY, touch: t, spots: () => t.spots }; let g = null, place = new Map(), area = null, sheet = null;
+  /** The run in hand, so the tree can say what is yours and what you could do. */
+  v.run = run => { g = run; v.chosen = null; }; v.resize = () => { t.reset(); v.want = true; };
+  const mine = s => g.tech(s.id);
+  /** What can be learned or made, the nearest first: [step, how it stands]. */
+  v.near = () => STEPS.filter(s => s.now).map(s => [s, mine(s)]).filter(([, a]) => a.act).sort((a, b) => (b[1].ok - a[1].ok) || a[1].lacks.reduce((n, q) => n + q[1], 0) - b[1].lacks.reduce((n, q) => n + q[1], 0));
+  v.count = () => v.near().filter(([, a]) => a.ok).length;
+  v.start = id => { v.open = true; t.reset(); if (id) v.choose(id); else { v.chosen = null; if (v.count()) v.tab = READY; else if (v.tab === READY && !v.near().length) v.tab = 'raft'; } }; v.stop = () => { v.open = false; t.held = null; };
+  v.choose = id => { v.chosen = id; if (id && (v.tab !== READY || !v.near().some(([s]) => s.id === id))) { const to = step(id).path; if (to !== v.tab) { v.tab = to; t.reset(); } } v.want = true; };
+  v.go = tab => { v.tab = tab; v.chosen = null; t.reset(); };
+  v.down = t.down; v.move = t.move; v.up = t.up;
+  const cost = o => Object.fromEntries(Object.entries(o).map(([k, n]) => [FOUND(k), n]));
 
-  const tabs = () => (v.tall ? 58 : 46), area = () => { const x1 = v.W - (v.chosen && !v.tall ? sheetWide() : 0), y0 = TOP + HEAD; return { x0: 0, x1, y0, y1: v.H - tabs() - (v.chosen && v.tall ? (sheet?.h || 280) + 8 : 0) }; };
-  const sheetWide = () => Math.min(400, v.W * 0.44);
-  const most = () => { const a = area(); return [Math.max(0, wide - (a.x1 - a.x0)), Math.max(0, high - (a.y1 - a.y0))]; };
-  /** Brings a step into the free part of the screen. */
-  const show = id => { const n = place.get(id), a = area(), [mx, my] = most(); cam.tx = clamp(n.x + NW / 2 - (a.x1 - a.x0) / 2, 0, mx); cam.ty = clamp(n.y + NH / 2 - (a.y1 - a.y0) / 2, 0, my); cam.vx = cam.vy = 0; };
-  v.resize = (W, H) => { v.W = W; v.H = H; v.tall = H >= W; touch = null; if (v.chosen) { sheet = null; cam.want = true; } };
-  v.choose = id => { v.chosen = id; sheet = null; cam.want = !!id; };
-  v.go = id => { const p = paths.find(q => q.id === id), a = area(); v.choose(null); cam.tx = clamp(p.x + p.w / 2 - (v.W - a.x0) / 2, 0, Math.max(0, wide - v.W)); cam.ty = 0; cam.vx = cam.vy = 0; };
-  v.start = () => { v.open = true; touch = null; };
-  v.stop = () => { v.open = false; touch = null; };
-
-  // ---- thumbs: drag to look about, tap to choose
-  v.down = (id, x, y) => { if (touch) return; cam.tx = cam.ty = null; cam.vx = cam.vy = 0; touch = { id, x, y, x0: x, y0: y, far: 0, t: v.clock }; };
-  v.move = (id, x, y) => { if (touch?.id !== id) return; const dx = x - touch.x, dy = y - touch.y; touch.far = Math.max(touch.far, Math.hypot(x - touch.x0, y - touch.y0)); if (touch.far > 9) { cam.x -= dx; cam.y -= dy; touch.dx = (touch.dx || 0) + dx; touch.dy = (touch.dy || 0) + dy; v.moved = true; } touch.x = x; touch.y = y; };
-  v.up = (id, x, y, lost) => {
-    if (touch?.id !== id) return null; const t = touch; touch = null; if (t.far > 9 || lost) return null;
-    const hit = spots.find(s => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h); if (hit) return hit.act(); if (v.chosen) v.choose(null); return null;
+  v.draw = (u, dt) => {
+    t.begin(dt); const { W, H, tall, safe } = u, c = u.ctx(), sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#1b2a36'); sky.addColorStop(1, '#0b121a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    const th = tall ? 62 : 48, foot = th + safe.bottom, top = safe.top + (tall ? 50 : 34), s = v.chosen && step(v.chosen), sw = tall ? W - safe.left - safe.right : Math.min(380, W * 0.43), sh = tall ? Math.min(292, H * 0.42) : H - top - foot - 4; sheet = s ? { x: tall ? safe.left : W - safe.right - sw, y: tall ? H - foot - 8 - sh : top, w: sw, h: sh } : null;
+    area = { x: 0, y: top, w: tall || !s ? W : W - sw - safe.right - 6, h: H - top - foot - 6 - (tall && s ? sh + 6 : 0) };
+    // Which path, and the way out.
+    const path = PATHS.find(p => p.id === v.tab), own = path && STEPS.filter(q => q.path === path.id), title = path ? path.name : 'Within reach', ty = safe.top + (tall ? 20 : 12); u.title(title, safe.left + 8, ty); u.text(path ? `${own.filter(q => g.own(q.id)).length} of ${own.length} are yours` : 'Learn or make next', safe.left + 18 + u.wide(title, 21, 600), ty + 1, { size: 14, tone: 'dim' });
+    u.icon('close', W - safe.right - 22, ty, 26); t.spot(W - safe.right - 56, 0, 56 + safe.right, ty + 26, () => 'close');
+    c.save(); c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip(); place = new Map(); if (path) tiles(u, c, own); else rows(u, c); c.restore();
+    if (t.most > 1) { c.fillStyle = '#ffffff30'; const k = t.most + (t.axis === 'y' ? area.h : area.w); if (t.axis === 'y') c.fillRect(area.x + area.w - 5, area.y + area.h * t.at / k, 3, area.h * area.h / k); else c.fillRect(area.x + area.w * t.at / k, area.y + area.h - 4, area.w * area.w / k, 3); }
+    // The paths, under the thumb.
+    const tabs = [{ id: READY, name: 'Next', icon: 'ready' }, ...PATHS.map(p => ({ id: p.id, name: p.name, icon: LOOK[p.id] }))], tw = (W - safe.left - safe.right) / tabs.length, y = H - safe.bottom - th; u.panel(safe.left, y, W - safe.left - safe.right, th, 16);
+    tabs.forEach((q, i) => { const n = (q.id === READY ? v.near() : v.near().filter(([k]) => k.path === q.id)).filter(([, a]) => a.ok).length, x = safe.left + i * tw; u.tab({ x, y, w: tw, h: th, text: q.name, icon: q.icon, on: v.tab === q.id, down: t.on(x, y, tw, th) }); if (n) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(x + tw / 2 + 15, y + 11, 4.5, 0, 6.3); c.fill(); } t.spot(x, y, tw, th, () => { v.go(q.id); return 'tap'; }); });
+    if (s) detail(u, c, s);
   };
 
-  // ---- drawing
-  const type = (size, weight = 500) => { c.font = `${weight} ${size}px ${FONT}`; };
-  const words = (t, x, y, size, color, weight = 500, align = 'left') => { type(size, weight); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); };
-  const wrap = (t, size, room, weight = 500) => { type(size, weight); const out = []; let row = ''; for (const w of t.split(' ')) { const next = row ? `${row} ${w}` : w; if (row && c.measureText(next).width > room) { out.push(row); row = w; } else row = next; } out.push(row); return out; };
-  const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
-  const spot = (x, y, w, h, act) => spots.push({ x, y, w, h, act });
-
-  function node(n, ox, oy, chain, next) {
-    const { s, p } = n, x = n.x - ox, y = n.y - oy, a = area(), on = v.chosen === s.id, faint = v.chosen && !on && !chain.has(s.id) && !next.has(s.id); if (x > a.x1 || x + NW < 0 || y > v.H || y + NH < 0) return;
-    c.globalAlpha = faint ? 0.38 : 1; box(x, y, NW, NH, 11);
-    const own = s.now && mine(s), has = own?.state === 'yours';
-    if (has) { c.fillStyle = p.color; c.fill(); } else if (s.now) { c.fillStyle = own.ok ? '#1f4a4e' : '#12303a'; c.fill(); c.strokeStyle = p.color; c.lineWidth = own.ok ? 3 : 2; c.stroke(); } else { c.fillStyle = '#0d2229'; c.fill(); c.strokeStyle = p.color; c.globalAlpha *= s.later ? 0.45 : 0.75; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]); c.globalAlpha = faint ? 0.38 : 1; }
-    if (on) { box(x - 4, y - 4, NW + 8, NH + 8, 14); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); }
-    const away = s.needs.map(step).filter(q => q.path !== s.path), ink = has ? INK : PALE; let size = 15; type(size, 600); while (c.measureText(s.name).width > NW - 16 && size > 12) type(--size, 600);
-    words(s.name, x + NW / 2, y + (away.length ? 17 : 24), size, ink, 600, 'center'); words(own?.ok ? (own.act === 'make' ? 'Can make now' : 'Can learn now') : stateOf(s), x + NW / 2, y + (away.length ? 35 : 44), 12, has ? '#07151acc' : own?.ok ? '#fff' : SOFT, 500, 'center');
-    if (away.length) { let t = `after ${away.map(q => q.name).join(', ')}`; type(11.5); if (c.measureText(t).width > NW - 8) t = `after ${away.length} other paths`; words(t, x + NW / 2, y + 52, 11.5, has ? INK : PATHS.find(q => q.id === away[0].path).color, 500, 'center'); }
-    c.globalAlpha = 1; if (y + NH > a.y0 && y < a.y1) spot(Math.max(0, x), Math.max(a.y0, y), Math.min(NW, a.x1 - x), Math.min(y + NH, a.y1) - Math.max(a.y0, y), () => { v.choose(on ? null : s.id); return 'tap'; });
-  }
-  function link(from, to, ox, oy, color, width) { const x0 = from.x - ox + NW / 2, y0 = from.y - oy + NH, x1 = to.x - ox + NW / 2, y1 = to.y - oy, m = Math.max(14, Math.min(70, (y1 - y0) * 0.6)); c.strokeStyle = color; c.lineWidth = width; c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo(x0, y0 + m, x1, y1 - m, x1, y1); c.stroke(); }
-
-  /** Everything about the chosen step. Called once to measure it and once to draw it. */
-  function detail(s, x, y, w, draw, fit = 1) {
-    const p = PATHS.find(q => q.id === s.path), pad = 16, k = v.tall ? 1 : 0.92 * fit, tight = v.tall ? 1 : 0.6, room = w - pad * 2, left = x + pad; let at = y + (v.tall ? 26 : 22); const say = (t, size, color, weight = 500) => { size *= k; const gap = size * 1.34; for (const row of wrap(t, size, room, weight)) { if (draw) words(row, left, at, size, color, weight); at += gap; } };
-    if (draw) { words(s.name, left, at, 20, PALE, 600); type(20, 600); const nx = left + c.measureText(s.name).width + 12, label = stateOf(s); type(12.5, 600); const lw = c.measureText(label).width + 18; box(nx, at - 11, lw, 22, 11); const has = s.now && mine(s).state === 'yours'; if (has) { c.fillStyle = p.color; c.fill(); } else { c.strokeStyle = p.color; c.lineWidth = 1.5; c.stroke(); } words(label, nx + 9, at + 0.5, 12.5, has ? INK : PALE, 600); }
-    at += v.tall ? 29 : 25; say(s.does, 15.5, PALE); at += 3; say(s.cost, 15, '#e3b9a0'); at += 5;
-    const t = s.now ? mine(s) : null; if (t?.state === 'yours') say(s.how, 15, SOFT); else { if (t?.state !== 'known') say(`Learn: take apart ${list(s.study)}`, 14.5, t?.ok ? PALE : SOFT); say(`Make: ${list(s.build)}`, 14.5, t?.state === 'known' ? PALE : SOFT); }
-    if (t?.act) {
-      const make = t.act === 'make', lack = t.lacks.map(([q, n]) => (n > 1 ? `${n} more ${q}` : `1 more ${q}`)).join(', '), text = t.ok ? (make ? 'Make it' : 'Take them apart') + ` · ${t.hours} hours` : t.why === 'lacks' ? `Needs ${lack}` : t.why === 'late' ? 'Too late tonight' : ''; at += 6 * tight; const h = v.tall ? 44 : 38 * fit;
-      if (draw) { box(left, at - 6, room, h, 12); if (t.ok) { c.fillStyle = p.color; c.fill(); spot(left, at - 8, room, h + 4, () => { if (make) g.make(s.id); else g.study(s.id); sheet = null; return 'did'; }); } else { c.strokeStyle = '#ffffff30'; c.lineWidth = 1.2; c.stroke(); } words(text, x + w / 2, at - 6 + h / 2, t.ok ? 16 : 14, t.ok ? INK : SOFT, 600, 'center'); } at += h + (v.tall ? 8 : 4);
+  /** One path as tiles, joined by what comes first. Upright it runs down, sideways it runs across. */
+  function tiles(u, c, own) {
+    const { tall } = u, cols = Math.max(...own.map(s => s.col)) + 1, w = 116, gw = tall ? 12 : 34, gh = tall ? 32 : 10, h = tall ? 84 : Math.min(74, (area.h - 10 + gh) / cols - gh), line = [...new Set(own.map(s => s.row))].sort((a, b) => a - b), long = tall ? line.length * (h + gh) + 14 : line.length * (w + gw) + 20, at = t.roll(area, long, tall ? 'y' : 'x');
+    const spare = tall ? 0 : Math.max(0, (area.w - long) / 2), x0 = tall ? area.x + (area.w - cols * (w + gw) + gw) / 2 : area.x + 16 + spare - at, y0 = tall ? area.y + 16 - at : area.y + Math.max(4, (area.h - cols * (h + gh) + gh) / 2); for (const s of own) { const r = line.indexOf(s.row); place.set(s.id, { x: x0 + (tall ? s.col : r) * (w + gw), y: y0 + (tall ? r : s.col) * (h + gh), w, h }); }
+    if (v.want) { v.want = false; const q = place.get(v.chosen); if (q) t.show(tall ? q.y - area.y + at - 14 : q.x - area.x + at - 10, tall ? q.y + h - area.y + at : q.x + w - area.x + at + 10); }
+    c.lineWidth = 2; for (const s of own) for (const n of s.needs) { const a = place.get(n), b = place.get(s.id); if (!a) continue; c.strokeStyle = g.own(n) ? '#9fd8a4a0' : '#ffffff30'; c.beginPath(); if (tall) { const m = b.y - gh / 2; c.moveTo(a.x + w / 2, a.y + h); c.lineTo(a.x + w / 2, m); c.lineTo(b.x + w / 2, m); c.lineTo(b.x + w / 2, b.y); } else { const m = b.x - gw / 2; c.moveTo(a.x + w, a.y + h / 2); c.lineTo(m, a.y + h / 2); c.lineTo(m, b.y + h / 2); c.lineTo(b.x, b.y + h / 2); } c.stroke(); }
+    for (const s of own) {
+      const q = place.get(s.id), a = mine(s), on = v.chosen === s.id, { x, y } = q; if (y > area.y + area.h || y + h < area.y || x > area.x + area.w || x + w < area.x) continue; const box = (fill, edge, lw = 1.5) => { c.beginPath(); c.roundRect(x, y, w, h, 13); c.fillStyle = fill; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = lw; c.stroke(); } };
+      if (a.state === 'yours') box('#28453f', '#9fd8a490'); else if (a.ok) box('#4a3f28', '#f2c46d', 2.2); else if (a.act) box('#243440', '#f3ead870'); else box('#17222c', a.state === 'planned' ? null : '#f3ead82a'); if (on) { c.beginPath(); c.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 16); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.stroke(); }
+      const dull = a.state === 'planned' ? 0.4 : a.state === 'locked' ? 0.65 : 1; c.globalAlpha = dull; u.icon(iconOf(s.id), x + w / 2, y + h * 0.3, tall ? 30 : 26, a.state === 'yours' ? 'good' : a.ok ? 'gold' : 'ink'); u.text(s.name, x + w / 2, y + h * 0.63, { size: u.wide(s.name, 13.5, 600) > w - 8 ? 12 : 13.5, weight: 600, align: 'center' });
+      u.text(a.ok ? (a.act === 'make' ? 'Make it now' : 'Learn it now') : WORD[a.state], x + w / 2, y + h * 0.84, { size: 11.5, align: 'center', tone: a.ok ? 'gold' : a.state === 'yours' ? 'good' : 'dim' }); if (a.state === 'yours') u.icon('check', x + w - 14, y + 14, 16, 'good'); if (a.state === 'locked') u.icon('lock', x + w - 14, y + 14, 15, 'dim'); c.globalAlpha = 1;
+      t.spot(x, y, w, h, () => { v.choose(on ? null : s.id); return 'tap'; }, true);
     }
-    for (const [label, all] of [['After', s.needs.map(step)], ['Opens', leadsTo(s.id)]]) {
-      if (!all.length) continue; at += 8 * tight; const lab = 50; let cx = left + lab; if (draw) words(label, left, at + 13, 13.5, SOFT);
-      for (const q of all) { type(14, 600); const cw = c.measureText(q.name).width + 22; if (cx + cw > left + room && cx > left + lab) { cx = left + lab; at += v.tall ? 40 : 37 * fit; } if (draw) { const col = PATHS.find(k => k.id === q.path).color; box(cx, at - 4, cw, 34, 17); c.strokeStyle = col; c.lineWidth = 1.5; const has = q.now && mine(q).state === 'yours'; if (has) { c.fillStyle = col; c.fill(); } else c.stroke(); words(q.name, cx + 11, at + 13.5, 14, has ? INK : PALE, 600); spot(cx - 3, at - 8, cw + 6, 42, () => { v.choose(q.id); return 'tap'; }); } cx += cw + 8; }
-      at += v.tall ? 34 : 32 * fit;
-    }
-    return at + (v.tall ? 6 : 2) - y;
   }
-
-  v.clock = 0;
-  v.draw = (ctx, dt) => {
-    c = ctx; v.clock += dt; spots = []; const s = v.chosen && step(v.chosen), W = v.W, H = v.H, tab = tabs();
-    if (s && !sheet) { const w = v.tall ? W - 12 : sheetWide() - 6; sheet = { w, fit: 1, h: detail(s, 0, 0, w, false) }; while (sheet.h > H - tab - 62 && sheet.fit > 0.7) sheet.h = detail(s, 0, 0, w, false, sheet.fit -= 0.04); } if (cam.want) { cam.want = false; show(v.chosen); }
-    // Gliding on after a flick, and easing towards a chosen step.
-    if (touch) { if (dt > 0) { const k = 1 - Math.exp(-dt * 18); cam.vx += (-(touch.dx || 0) / dt - cam.vx) * k; cam.vy += (-(touch.dy || 0) / dt - cam.vy) * k; } touch.dx = touch.dy = 0; }
-    else if (cam.tx != null) { const k = 1 - Math.exp(-dt * 11); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k; if (Math.abs(cam.tx - cam.x) + Math.abs(cam.ty - cam.y) < 0.3) { cam.x = cam.tx; cam.y = cam.ty; cam.tx = null; } }
-    else { cam.x += cam.vx * dt; cam.y += cam.vy * dt; const k = Math.exp(-dt * 4.2); cam.vx *= k; cam.vy *= k; }
-    const [mx, my] = most(); cam.x = clamp(cam.x, 0, mx); cam.y = clamp(cam.y, 0, my);
-    // Deeper is later: the sea darkens towards the last steps.
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1c4a52'); g.addColorStop(0.45, '#0d272f'); g.addColorStop(1, '#050d11'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const a = area(), ox = cam.x, oy = cam.y - a.y0 - 8, chain = s ? before(s.id) : new Set(), next = new Set(s ? leadsTo(s.id).map(q => q.id) : []);
-    c.save(); c.beginPath(); c.rect(0, a.y0, a.x1, H - a.y0 - tab); c.clip();
-    for (const n of place.values()) for (const id of n.s.needs) { const m = place.get(id), lit = s && ((n.s.id === s.id || chain.has(n.s.id)) || id === s.id); if (!lit && m.p.id === n.p.id) link(m, n, ox, oy, `${n.p.color}${s ? '30' : '80'}`, 2); }
-    if (s) for (const n of place.values()) for (const id of n.s.needs) { const m = place.get(id); if (n.s.id === s.id || chain.has(n.s.id)) link(m, n, ox, oy, '#ffffffd0', 2.5); else if (id === s.id) link(m, n, ox, oy, `${n.p.color}c0`, 2); }
-    for (const n of place.values()) node(n, ox, oy, chain, next); c.restore();
-    // The names of the paths stay in sight at the top, and in reach of a thumb at the bottom.
-    for (const p of paths) { const x = p.x - cam.x; if (x > a.x1 || x + p.w < 0) continue; c.save(); c.beginPath(); c.rect(0, TOP, a.x1, HEAD); c.clip(); words(p.name, clamp(x + p.w / 2, Math.min(34, x + p.w - 30), Math.max(a.x1 - 34, x + 30)), TOP + 17, 16, p.color, 600, 'center'); c.restore(); }
-    words('Tech tree', 16, 28, 20, PALE, 600); { let lx = 114; const key = (t, how) => { box(lx, 21, 15, 13, 4); c.strokeStyle = c.fillStyle = '#d5dfd9'; c.lineWidth = 1.5; if (how === 'full') c.fill(); else { c.setLineDash(how === 'dash' ? [2.5, 2.5] : []); c.stroke(); c.setLineDash([]); } words(t, lx + 20, 27.5, 12.5, SOFT); type(12.5); lx += 20 + c.measureText(t).width + 10; }; key('yours', 'full'); key('to learn', 'line'); key('planned', 'dash'); }
-    c.strokeStyle = PALE; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(W - 37, 20); c.lineTo(W - 21, 36); c.moveTo(W - 21, 20); c.lineTo(W - 37, 36); c.stroke(); c.lineCap = 'butt'; spots.unshift({ x: W - 60, y: 0, w: 60, h: 56, act: () => 'close' });
-    c.fillStyle = '#04090cee'; c.fillRect(0, H - tab, W, tab); const mid = (mx ? cam.x / mx : 0) * (wide - 60) + 30, tw = W / paths.length, near = paths.reduce((b, p) => (Math.abs(p.x + p.w / 2 - mid) < Math.abs(b.x + b.w / 2 - mid) ? p : b));
-    const lit = s ? s.path : cam.tx == null ? near.id : null; paths.forEach((p, i) => { if (p.id === lit) { c.fillStyle = `${p.color}2e`; box(i * tw + 3, H - tab + 6, tw - 6, tab - 14, 10); c.fill(); } words(p.name, (i + 0.5) * tw, H - tab / 2 - 1, W < 500 ? 13.5 : 15, p.id === lit ? '#fff' : p.color, 600, 'center'); spots.unshift({ x: i * tw, y: H - tab, w: tw, h: tab, act: () => { v.go(p.id); return 'tap'; } }); });
-    if (s) { const { w, h, fit } = sheet, x = v.tall ? 6 : W - w - 6, y = v.tall ? H - tab - h - 6 : Math.max(56, H - tab - h - 5), over = spots.length; c.fillStyle = '#0a1b21f8'; c.strokeStyle = '#ffffff30'; c.lineWidth = 1; box(x, y, w, h, 16); c.fill(); c.stroke(); detail(s, x, y, w, true, fit); const chips = spots.splice(over); spots.unshift(...chips, { x, y, w, h, act: () => null }); }
-    else if (!v.moved) { const t = 'Drag to look around. Tap a step to read it.'; type(14.5); const w = c.measureText(t).width + 28; c.fillStyle = '#04090cd0'; box(W / 2 - w / 2, H - tab - 46, w, 34, 12); c.fill(); words(t, W / 2, H - tab - 28.5, 14.5, PALE, 500, 'center'); }
-  };
-  v.peek = () => ({ cam, place, spots, sheet, area: area(), wide, high });
-  return v;
+  /** What is within reach, as a list with what each still takes. */
+  function rows(u, c) {
+    const near = v.near(), h = 66, gap = 8, w = Math.min(560, area.w - 24), x = area.x + (area.w - w) / 2, at = t.roll(area, near.length * (h + gap) + 10, 'y'); if (v.want) { v.want = false; const i = near.findIndex(([s]) => s.id === v.chosen); if (i >= 0) t.show(i * (h + gap), i * (h + gap) + h + 10); }
+    if (!near.length) u.text('You have learned everything there is so far.', area.x + area.w / 2, area.y + 60, { align: 'center', tone: 'dim' });
+    near.forEach(([s, a], i) => { const y = area.y + 6 + i * (h + gap) - at; place.set(s.id, { x, y, w, h }); if (y > area.y + area.h || y + h < area.y) return; const on = v.chosen === s.id; u.card(x, y, w, h, on); if (a.ok && !on) { c.strokeStyle = '#f2c46d90'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(x, y, w, h, 13); c.stroke(); } u.icon(iconOf(s.id), x + 30, y + h / 2, 32, a.ok ? 'gold' : 'ink'); u.text(s.name, x + 58, y + 18, { size: 15.5, weight: 600 }); const act = a.act === 'make' ? 'Make' : 'Learn'; u.text(a.ok ? `${act} it now` : act, x + w - 12, y + 18, { size: 13, weight: 600, align: 'right', tone: a.ok ? 'gold' : 'dim' }); u.cost(cost(a.act === 'make' ? s.build : s.study), k => g.raft.count(k), x + 58, y + 46, 24); t.spot(x, y, w, h, () => { v.choose(on ? null : s.id); return 'tap'; }, true); });
+  }
+  /** All about the chosen step. */
+  function detail(u, c, s) {
+    const { x, y, w, h } = sheet, p = 14, room = w - p * 2, a = mine(s), L = x + p; t.spot(x, y, w, h, () => null); u.panel(x, y, w, h); u.icon(iconOf(s.id), L + 16, y + 28, 32, a.state === 'yours' ? 'good' : a.ok ? 'gold' : 'ink'); u.text(s.name, L + 42, y + 21, { size: 18, weight: 600 }); u.text(a.state === 'known' ? 'Learned, and ready to be made' : a.state === 'planned' ? 'Planned: not in the game yet' : a.state === 'locked' ? 'Something else comes first' : a.state === 'yours' ? 'Yours' : 'You could learn this', L + 42, y + 40, { size: 13, tone: a.state === 'yours' ? 'good' : a.act ? 'gold' : 'dim' });
+    u.icon('close', x + w - 24, y + 24, 20, 'dim'); t.spot(x + w - 48, y, 48, 46, () => { v.choose(null); return 'tap'; });
+    const tight = h < 285; let at = y + 66; at += u.text(s.does, L, at, { size: tight ? 14 : 15, wide: room, lead: 1.28, most: 3 }) + 4; const bh = tight ? 40 : 46, by = y + h - bh - 11; if (!tight || a.state === 'yours') at += u.text(s.cost, L, at, { size: 13.5, tone: 'dim', wide: room, lead: 1.28, most: 2 }) + 4;
+    const row = (label, finds, dim) => { at += 14; c.globalAlpha = dim ? 0.55 : 1; u.text(label, L, at, { size: 13, tone: 'dim' }); u.cost(cost(finds), k => g.raft.count(k), L + 48, at, 26); c.globalAlpha = 1; at += 20; }, press = (text, kind, off, act, icon) => { u.button({ x: L, y: by, w: room, h: bh, text, icon, kind, off, down: !off && t.on(L, by, room, bh) }); if (!off) t.spot(L, by, room, bh, act); };
+    const chips = (label, all) => { u.text(label, L, by + bh / 2, { size: 13, tone: 'dim' }); let q = L + u.wide(label, 13) + 10; for (const k of all) { const cw = u.wide(k.name, 13.5, 600) + 24; if (q + cw > x + w - p + 4) break; u.button({ x: q, y: by + 4, w: cw, h: bh - 8, text: '' }); u.text(k.name, q + cw / 2, by + bh / 2 + 1, { size: 13.5, weight: 600, align: 'center', tone: g.own(k.id) ? 'good' : 'ink' }); t.spot(q, by, cw, bh, () => { v.choose(k.id); return 'tap'; }); q += cw + 7; } };
+    if (a.state === 'yours') { at += 4; u.text(s.how || '', L, at, { size: 13.5, wide: room, lead: 1.28, most: 2 }); if (s.piece) press('Open the build menu', 'plain', false, () => ({ build: s.piece }), 'build'); else if (leadsTo(s.id).length) chips('Leads to', leadsTo(s.id)); return; }
+    if (a.state !== 'known') row('Learn', s.study, a.state !== 'open'); row(s.piece ? 'Each' : 'Make', s.build, a.state !== 'known');
+    if (a.state === 'locked' || a.state === 'planned') { const first = s.needs.map(step).filter(q => !g.own(q.id)); if (first.length) chips('First', first); else if (s.needs.length) chips('After', s.needs.map(step)); return; }
+    const make = a.act === 'make'; if (a.ok) press(`${make ? 'Make it' : 'Learn it'} · ${a.hours} hours`, 'main', false, () => (make ? g.make(s.id) : g.study(s.id)) ? 'did' : 'no'); else press(a.why === 'late' ? 'Too late tonight' : `Find ${a.lacks.map(([k, n]) => `${n} more ${THINGS[FOUND(k)].name.toLowerCase()}`).join(', ')}`, 'plain', true);
+  }
+  v.peek = () => ({ place, sheet, area, spots: t.spots }); return v;
 }
+export { list };
