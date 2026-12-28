@@ -35,7 +35,7 @@ export function makeGround(newCanvas, upload, free) {
     for (const p of seg) { const n = Math.round(p[0] * 4), k = hash(n, 3); if (k < 0.42) continue; const y = p[1] + 0.25 + hash(n, 5) * 2.2, w = 0.4 + hash(n, 7) * 1.1, h = 0.3 + hash(n, 9) * 0.8, f = Math.max(0, 1 - (y - p[1]) / 2.6); x.fillStyle = css(k > 0.72 ? [104, 96, 130] : [12, 13, 24], 0.42 * f); x.beginPath(); x.moveTo(p[0], y); x.lineTo(p[0] + w, y - h * 0.35); x.lineTo(p[0] + w * 0.78, y + h * 0.65); x.lineTo(p[0] + w * 0.1, y + h); x.fill(); }
     drift(x, seg); x.restore(); stones(x, seg, a); for (let q = 1; q < seg.length; q++) lip(x, seg[q - 1], seg[q], Math.max(seg[q - 1][2], seg[q][2]));
     life(x, seg, a);
-    for (const s of slabs) (s.rock ? shelf : beam)(x, s);
+    for (const s of slabs) (s.rock ? shelf : s.h > s.w && home(s) ? wall : beam)(x, s);
     return { tex: upload(cv) };
   }
   /** The lit edge of the bed: broad where it lies flat, a thread where it is steep. */
@@ -76,6 +76,12 @@ export function makeGround(newCanvas, upload, free) {
     trace(x, p, 1); x.fillStyle = css(ROCK[4]); x.fill(); x.save(); x.clip(); x.fillStyle = css(ROCK[1]); x.beginPath(); x.moveTo(s.x + s.w * 0.4, s.y + 0.1); x.lineTo(s.x + s.w + 0.2, s.y + 0.05); x.lineTo(s.x + s.w + 0.2, s.y + 2); x.lineTo(s.x + s.w * 0.2, s.y + 2); x.fill(); x.restore();
     for (let i = 0; i < 6; i++) tuft(x, s.x + (i + hash(n, i)) * s.w / 6, s.y + 0.02, 0.1 + 0.2 * hash(n, 80 + i), n + i); for (let i = 0; i < 7; i++) { const f = (i + hash(n, 90 + i)) / 7; tuft(x, s.x + f * s.w, s.y + 0.2 + s.h * 0.6 * Math.sin(f * 3.14), -(0.2 + 0.5 * hash(n, 95 + i)), n + 20 + i); }
     lip(x, [s.x - 0.05, s.y - 0.01], [s.x + s.w + 0.05, s.y - 0.01]);
+  }
+  const home = s => site.built.some(b => b.kind === 'house' && b.slabs.includes(s));
+  /** A house wall: courses of cut stone, with growth in the joints. */
+  function wall(x, s) {
+    const w = s.w + 0.16, X = s.x - 0.08, n = Math.round(s.x * 13); x.fillStyle = 'rgb(46,42,60)'; x.fillRect(X, s.y, w, s.h); for (let y = s.y, i = 0; y < s.y + s.h - 0.02; i++) { const h = Math.min(0.2 + 0.12 * hash(n, i), s.y + s.h - y), cut = i % 2 ? w * (0.35 + 0.3 * hash(n, i + 50)) : w, q = 0.72 + 0.4 * hash(n, i + 90); for (const [a, b, k] of [[X, cut, q], [X + cut, w - cut, q * 0.82]]) if (b > 0.05) { x.fillStyle = css([132 * k, 124 * k, 138 * k]); x.fillRect(a + 0.012, y + 0.012, b - 0.024, h - 0.024); x.fillStyle = css([178 * k, 170 * k, 176 * k]); x.fillRect(a + 0.012, y + 0.012, b - 0.024, 0.03); } y += h; }
+    x.fillStyle = 'rgba(16,14,26,.36)'; x.fillRect(X + w * 0.62, s.y, w * 0.38, s.h); for (let q = 0; q < s.h; q += 0.5) if (hash(n, q * 20 | 0) < 0.3) tuft(x, X + (hash(n, q * 30 | 0) < 0.5 ? 0 : w), s.y + q, 0.14 + 0.16 * hash(n, q * 40 | 0), n + (q * 50 | 0));
   }
   /** Timbers and floors of what has sunk. */
   function beam(x, s) {

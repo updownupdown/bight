@@ -8,7 +8,7 @@ const C = {
   hair: [84, 52, 62], shirt: [228, 104, 80], belt: [46, 38, 52], trouser: [84, 98, 142], lens: [214, 244, 246], jar: [104, 150, 142], glow: [222, 255, 196], glowdim: [150, 214, 160], stone: [142, 138, 156], drift: [186, 154, 122], rust: [150, 84, 66], crust: [206, 184, 176], mussel: [84, 92, 148],
   fish: [186, 196, 204], fishfin: [140, 146, 170], paleeye: [250, 246, 208], black: [12, 12, 20], fry: [180, 196, 206], hunter: [66, 50, 78], hfin: [134, 54, 84], tooth: [248, 240, 224], heye: [255, 226, 130], jelly: [196, 104, 134], jellycore: [240, 158, 160], jellyline: [222, 140, 160], stem: [168, 176, 150], weed: [86, 116, 112], bird: [240, 230, 214],
   bottle: [150, 186, 198], cap: [212, 96, 72], coil: [168, 172, 104], linen: [206, 186, 170], clay: [176, 104, 82], sand: [220, 194, 142], jug: [158, 150, 146], wet: [92, 158, 204], cooked: [206, 134, 74], foam: [240, 246, 238], pewter: [168, 176, 186], bone: [230, 220, 200], crag: [104, 104, 122], redbank: [168, 96, 80], sandbank: [220, 194, 142], bark: [72, 58, 66], leaf: [72, 92, 88],
-  wall: [198, 172, 156], roof: [104, 90, 116], brick: [156, 104, 96], window: [40, 32, 50], land: [112, 98, 108], ridge: [128, 128, 142], moss: [112, 128, 96], leaf2: [88, 114, 86], pine: [62, 88, 82], wetsand: [134, 112, 98], wreckback: [58, 52, 76], wreck: [84, 70, 82], wreckcloth: [120, 112, 126], uroof: [74, 96, 132], brickwork: [128, 84, 88],
+  wall: [198, 172, 156], roof: [104, 90, 116], brick: [156, 104, 96], window: [40, 32, 50], land: [112, 98, 108], ridge: [128, 128, 142], moss: [112, 128, 96], leaf2: [88, 114, 86], pine: [62, 88, 82], wetsand: [134, 112, 98], wreckback: [66, 60, 86], backstone: [92, 86, 112], stonework: [138, 132, 144], wreck: [84, 70, 82], wreckcloth: [120, 112, 126], uroof: [74, 96, 132], brickwork: [128, 84, 88],
 };
 const HOT = /^(ember|flame|glow|heye|paleeye|lens)$/, DIM = [44, 38, 74], SUN = [255, 236, 206], INK = [9, 11, 17];
 const css = (c, m = 1, a = 1) => `rgba(${c.map(v => Math.max(0, Math.min(255, v * m)) | 0)},${a})`, mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
@@ -19,7 +19,7 @@ export const box = p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q
 function part(x, s) {
   const c = C[s.k] || [255, 0, 255], hot = HOT.test(s.k), m = 0.78 + s.t * 0.44, col = hot ? c : c.map(v => Math.min(250, v * m)), hi = mix(col, SUN, 0.42), lo = mix(col, DIM, 0.6);
   if (s.line) { x.strokeStyle = css(hot ? c : col); x.lineWidth = s.line * 1.15; trace(x, s.p); x.stroke(); if (!hot && s.line > 1.5) { x.save(); x.translate(-s.line * 0.22, -s.line * 0.22); x.strokeStyle = css(hi); x.lineWidth = s.line * 0.4; trace(x, s.p); x.stroke(); x.restore(); } return; }
-  const [bx, by, w, h] = box(s.p), mn = Math.min(w, h); trace(x, s.p, 1); x.fillStyle = css(col); x.fill(); x.strokeStyle = css(col); x.lineWidth = 0.5; x.stroke(); if (hot || /void|window|black/.test(s.k)) return;
+  const [bx, by, w, h] = box(s.p), mn = Math.min(w, h); trace(x, s.p, 1); x.fillStyle = css(col); x.fill(); x.strokeStyle = css(col); x.lineWidth = 0.5; x.stroke(); if (hot || /void|window|black|backstone/.test(s.k)) return;
   x.save(); trace(x, s.p, 1); x.clip(); const X = bx + w * (0.5 + (s.t - 0.5) * 0.3);
   if (mn > 5) { x.fillStyle = css(lo); x.beginPath(); x.moveTo(X + w * 0.1, by - 3); x.lineTo(bx + w + 4, by - 3); x.lineTo(bx + w + 4, by + h + 4); x.lineTo(bx + w * 0.12, by + h + 4); x.lineTo(X - w * 0.06, by + h * 0.62); x.closePath(); x.fill(); }
   if (mn > 14) { x.fillStyle = css(mix(lo, INK, 0.42)); x.beginPath(); x.moveTo(bx + w + 4, by + h * 0.1); x.lineTo(bx + w * 0.8, by + h * 0.5); x.lineTo(bx + w * 0.5, by + h * 0.88); x.lineTo(bx + w * 0.3, by + h + 4); x.lineTo(bx + w + 4, by + h + 4); x.fill(); }
@@ -33,7 +33,7 @@ function part(x, s) {
 function shine(x, S) { for (const s of S) { const hot = HOT.test(s.k); if (hot) { x.globalCompositeOperation = 'source-over'; part(x, s); if (s.k !== 'lens' && !s.line) { const [a, b, w, h] = box(s.p), g = x.createRadialGradient(a + w / 2, b + h * 0.45, 0, a + w / 2, b + h * 0.45, Math.max(w, h) * 0.6); g.addColorStop(0, 'rgba(255,255,242,.8)'); g.addColorStop(1, 'rgba(255,255,240,0)'); x.save(); trace(x, s.p, 1); x.clip(); x.fillStyle = g; x.fillRect(a, b, w, h); x.restore(); } } else { x.globalCompositeOperation = 'destination-out'; x.fillStyle = x.strokeStyle = '#000'; trace(x, s.p, !s.line); if (s.line) { x.lineWidth = s.line; x.stroke(); } else x.fill(); } } x.globalCompositeOperation = 'source-over'; }
 
 export const UNIT = 0.02;                        // metres to one unit of shapes.js
-const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 0.9, houseRoof: 1.1, island: 1.5, isle: 1.5, isleRock: 1.4, isleClay: 1.4, isleSand: 1.4 }, SIZE = 2048;
+const DENSE = 1.6, COARSE = { shipBack: 0.9, shipMast: 0.9, houseBack: 1.1, houseRoof: 1.2, chimneyTall: 1, belfry: 1.2, funnel: 1, nets: 0.9, island: 1.5, isle: 1.5, isleRock: 1.4, isleClay: 1.4, isleSand: 1.4 }, SIZE = 2048;
 /** Everything on one sheet. Each entry: where it is on the sheet (u,v) and where it sits about its own middle (x,y,w,h, in metres). */
 export function makeSheet(newCanvas) {
   const sheet = newCanvas(SIZE, SIZE), x = sheet.getContext('2d'), at = {}, list = []; x.lineCap = x.lineJoin = 'round'; const rows = []; let low = 2;
