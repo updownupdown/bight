@@ -21,6 +21,7 @@ export const THINGS = {
   plastic: { name: 'Plastic', wet: -0.4, dry: 0.15, w: 0.6, h: 0.35, bulk: 8 },
   cord:    { name: 'Cord',    wet: 0.1,  dry: 0.15, w: 0.6, h: 0.3, bulk: 8 },
   cloth:   { name: 'Cloth',   wet: 0.2,  dry: 0.2, w: 0.7, h: 0.25, pin: 0.4, bulk: 6 },
+  frond:   { name: 'Palm leaf', wet: -0.1, dry: 0.2, w: 1.1, h: 0.25, bulk: 8 },
   // From the sea bed and from islands: heavy.
   clay:    { name: 'Clay',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, pin: 0.5, bulk: 5 },
   sand:    { name: 'Sand',    wet: 0.9,  dry: 0.8, w: 0.6, h: 0.35, bulk: 5 },

@@ -1,4 +1,5 @@
 // What is on the glass at the helm: sail, anchor, going in, the hook. And the question before you sleep under sail. It draws and says what can be pressed.
+import { castButton } from './castview.js';
 import { ROUND, TONE } from './ui.js';
 const WAY = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const wayOf = to => WAY[Math.round((((to % 360) + 360) % 360) / 45) % 8];
@@ -7,7 +8,7 @@ export const wayOf = to => WAY[Math.round((((to % 360) + 360) % 360) / 45) % 8];
 export function drawSail(u, g, o) {
   const { W, H, safe } = u, s = g.sail, out = [], R = 38, r = 28, x = W - safe.right - R - 6, y = H - (o.lift || safe.bottom) - R - 26, lx = safe.left + r + 6, ly = y + R - r, gap = r * 2 + 30;
   const put = (id, px, py, q, a, live = !a.off && !a.idle) => { u.round({ x: px, y: py, r: q, ...a, down: o.down === id }); if (live) out.push({ id, x: px - q - 5, y: py - q - 5, w: q * 2 + 10, h: q * 2 + 26, quick: true }); };
-  const p = g.inReach(), it = g.reach(); if (o.buttons && !g.place) put('hook', x, y, R, s.hook ? { kind: s.hook.it.kind, text: 'Hook', off: true } : it ? { kind: it.kind, text: 'Hook' } : { icon: 'hook', idle: true });
+  const p = g.inReach(), it = g.reach(); if (o.buttons && !g.place && g.casting) { if (!s.into) { put('cast', x, y, R, castButton(g, o.casting), true); if (s.haul?.held.length) u.badge(s.haul.held.length, x + R * 0.72, y - R * 0.72); } } else if (o.buttons && !g.place) put('hook', x, y, R, s.hook ? { kind: s.hook.it.kind, text: 'Hook', off: true } : it ? { kind: it.kind, text: 'Hook' } : { icon: 'hook', idle: true });
   put('sailset', lx, ly - gap, r, { icon: 'sail', text: s.up ? 'Lower' : 'Set sail', on: s.up });
   // The anchor always says how things stand, also when it can't hold.
   put('anchor', lx, ly, r, s.into ? { icon: 'anchor', text: 'Coming in', idle: true } : g.place ? { icon: 'anchor', text: 'Lift', on: true } : p ? { icon: 'anchor', text: 'Anchor', hot: true } : { icon: 'anchor', text: 'Too deep', off: true }, !s.into);
