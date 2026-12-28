@@ -8,7 +8,7 @@ export const OFF = -90, BEDS = Object.keys(TAKES).filter(k => TAKES[k].loop), WE
 export function scene(g, fear = 0) {
   const q = Object.fromEntries(BEDS.map(k => [k, OFF])), up = (k, v) => { q[k] = Math.max(q[k], v); }; if (!g) return { ...q, sea: -12, lap: -13, wind: -18, depth: 0, below: false, rock: 0 };
   if (g.phase === 'dive' && g.dive) return below(g, fear, q, up);
-  const force = g.wind?.().force ?? 0.8, sq = g.squall?.() || 0, night = g.night || 0, s = g.phase === 'sail' ? g.sail : null, blow = clamp((force - 0.5) / 1.3, 0, 1);
+  const force = g.wind?.().force ?? 0.8, sq = g.squall?.() || 0, night = g.night || 0, s = g.phase === 'sail' || g.under ? g.sail : null, blow = clamp((force - 0.5) / 1.3, 0, 1);
   up('sea', lerp(-13, -7, blow) + 4 * sq - 2 * night); up('lap', -11 + (s ? 2 : 0) - 2 * night + 3 * sq); up('wind', lerp(-20, -9, blow) + 2 * sq - 2 * night); if (blow > 0.55 || sq > 0.02) up('gale', lerp(-26, -13, ramp(blow, 0.55, 1)) + 11 * sq);
   if (s) up('wake', lerp(-30, -7, Math.sqrt(clamp((s.speed || 0) / 2.4, 0, 1)))); if (sq > 0.02) up('rain', lerp(-20, 0, clamp(sq * 1.8, 0, 1))); if (g.rain > 0.05) up('rain', lerp(-34, -10, g.rain)); if (g.phase !== 'ashore' && !s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-20, -12, night));
   if (g.phase === 'ashore' && g.walk) ashore(g, q, up, { blow, sq, night }); return { ...q, depth: 0, below: false, rock: g.phase === 'ashore' ? 0 : Math.abs(g.raft?.tilt || 0) };
