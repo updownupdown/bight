@@ -1,6 +1,7 @@
 // The painting machine: a soft background worked out small, a small picture of all the light, and one stream of painted shapes over them.
 // Everything is in metres, y down from the waterline, as in the game.
 import { INK } from './hours.js';
+import { makeClock } from './clock.js';
 
 const HEAD = `precision highp float;
 uniform float uT; uniform vec4 uCam; uniform vec2 uPx; uniform vec3 uC[8]; uniform vec4 uSw,uD,uSky,uSun,uMoon,uWind; uniform vec4 uSea,uRoom; uniform vec3 uHue; uniform sampler2D uTex,uLm,uNz,uFar;
@@ -121,7 +122,8 @@ export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
     /** The view from above needs three more programs. They are made the first time it opens. */
     fromAbove() { if (!T2) { T2 = { bg: prog(TOPBG), spr: prog(TSPR), over: prog(TOPOVER) }; T.wind = gl.createTexture(); } return T.wind; },
     windMap(w, h, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.wind); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes); set(gl.TEXTURE_2D, gl.CLAMP_TO_EDGE); },
-    end(w, h) {
+    end(w, h) { const q = E.clock?.start(); E.finish(w, h); if (q) E.clock.stop(); },
+    finish(w, h) {
       if (last) last.n = n - last.at; const bw = Math.max(2, Math.round(w * S.soft)), bh = Math.max(2, Math.round(h * S.soft)); size(back, bw, bh); size(light, Math.max(2, Math.ceil(w / 14)), Math.max(2, Math.ceil(h / 14)));
       gl.bindBuffer(gl.ARRAY_BUFFER, vb); const full = n; { const M = [0, 0, 0, 0], C = [255, 255, 255, 255], [x, y, W, H] = S.cam; corner(x, y, 0, 0, M, C); corner(x + W, y, 1, 0, M, C); corner(x, y + H, 0, 1, M, C); corner(x + W, y + H, 1, 1, M, C);
         // The dark at the edges and the skin of the water, only on the parts of the picture that have any.
@@ -137,5 +139,5 @@ export function makeGL(canvas, newCanvas, { sheet, noise, far }) {
       for (const r of runs) if (r.kind !== 'lite' && r.n) { on(r.kind, r.t); draw(r.at, r.n); } if (!S.top) { on('over'); draw(full + 4, n - full - 4); } E.used = n;
     },
   };
-  return E;
+  E.clock = makeClock(gl); return E;
 }

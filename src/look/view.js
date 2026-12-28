@@ -266,14 +266,14 @@ export function makeView(newCanvas) {
       uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, v.town, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, 0], uSea: [0, 0, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0],
     } });
     v.eyes = y; try { horizon(g, sun, moon); } finally { v.eyes = null; } if (g.site) under(g);
-    angling.draw(g, { t, night, swell }); { const r = angling.rod(); v.rod = r && { hx: X(r.but[0]), hy: Y(r.but[1]), tip: [X(r.tip[0]), Y(r.tip[1])], L: r.L * v.px }; } flecks(g, dt, false); layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
+    angling.draw(g, { t, night, swell, big: Math.max(1, frame.z / frame.s) }); { const r = angling.rod(); v.rod = r && { hx: X(r.but[0]), hy: Y(r.but[1]), tip: [X(r.tip[0]), Y(r.tip[1])], L: r.L * v.px }; } flecks(g, dt, false); layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
   };
   /** The water takes the colour of the place, slowly. */
   function hue(p) { const kind = p?.kind, to = OWN[p?.trait] || HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }
   /** For dev mode: how sharp the picture is being drawn, and how many shapes and pieces of sea bed it holds. */
-  v.speed = () => `picture ${Math.round(res * 100)}%   ${E.used / 4 | 0} shapes`;
+  v.speed = () => `picture ${Math.round(res * 100)}%   ${E.used / 4 | 0} shapes${E.clock ? `   chip ${E.clock.ms.toFixed(1)} ms` : ''}`;
   /** If this phone can't keep up, the picture is worked out a little smaller. It never gets less than three fifths. */
-  function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = 0.1; } } }
+  function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > (v.goal || 1 / 60) * 1.3 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = 0.1; } } }
   function line(g, at, sail) {
     const e = g.raft.width / 2, a = at(-e + 0.1, 0), b = [a[0] - 1.15, a[1] - 1.35]; rope(curve(a, [a[0] - 0.5, a[1] - 1.3], b), 0.085, [150, 108, 86, 255], { tip: 0.4 });
   }

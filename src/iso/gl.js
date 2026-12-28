@@ -1,6 +1,7 @@
 // The deck and the land as solid things: one light with real shadows, lamps, and the sea around them, all in the colours of the hour.
 import { INK } from '../look/hours.js';
 import { SIZE } from './mesh.js';
+import { makeClock } from '../look/clock.js';
 const HEAD = `precision highp float;
 uniform vec3 uC[8];uniform vec4 uCam,uRot,uScr,uDay;uniform vec3 uSun,uHue;uniform mat3 uS;uniform vec4 uSm;uniform sampler2D uNz,uShade;uniform vec4 uLamp[8];uniform vec3 uLampC[8];uniform float uT,uSea,uPx;
 #define cTop uC[0]
@@ -123,7 +124,8 @@ export function makeIsoGL(canvas, noise) {
     hull(size, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hull); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, size, size, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, bytes); },
     coast(size, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, coast); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, size, size, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, bytes); },
     /** S: { w, h, cam, u, solids: [{ m, still, fade, from, n, at }], flats: m, under, light: a word for the light, bound: [across, down, across, down] metres the still things fill, floor: height of the deck, cast: how dark }. */
-    draw(S) {
+    draw(S) { const q = E.clock?.start(); E.lay(S); if (q) E.clock.stop(); E.chip = E.clock?.ms; },
+    lay(S) {
       const { cam: k, u: U } = S, d = S.w / S.W, seen = new Set(); E.corners = 0; const list = S.solids.map(q => ({ ...q, o: load(q.m, q.still) })), flats = S.flats?.n ? load(S.flats) : null, fixed = list.filter(q => q.still && !(q.fade < 1) && !q.slides), loose = list.filter(q => !fixed.includes(q));
       const on = p => { gl.useProgram(p.p); if (seen.has(p)) return p; seen.add(p); const f = p.u; gl.uniform3fv(f('uC[0]'), U.C); gl.uniform4f(f('uCam'), k.x, k.y, k.z, k.s * d); gl.uniform4f(f('uRot'), k.co, k.si, k.st, k.ct); gl.uniform4f(f('uScr'), k.cx * d, k.cy * d, S.w, S.h); gl.uniform4f(f('uDay'), ...U.day); gl.uniform3f(f('uSun'), ...U.sun); gl.uniform3f(f('uHue'), ...U.hue); gl.uniformMatrix3fv(f('uS'), false, U.S); gl.uniform4f(f('uSm'), ...U.sm); gl.uniform4fv(f('uLamp[0]'), U.lamps); gl.uniform3fv(f('uLampC[0]'), U.lampC); gl.uniform1f(f('uT'), U.t); gl.uniform1f(f('uSea'), U.sea); gl.uniform4f(f('uBox'), ...U.box); gl.uniform4f(f('uRun'), ...U.run); gl.uniform4f(f('uGround'), ...U.ground); gl.uniform1f(f('uPx'), 1 / (k.s * d)); gl.uniform1i(f('uStillC'), 5); gl.uniform1i(f('uStillD'), 6); gl.uniform4f(f('uStill'), ...(still ? still.box : [0, 0, 0, 0])); gl.uniform2f(f('uDeep'), ...(still ? still.deep : [0, 1])); gl.uniform1i(f('uNz'), 0); gl.uniform1i(f('uShade'), 1); gl.uniform1i(f('uHull'), 2); gl.uniform1i(f('uLand'), 3); gl.uniform4f(f('uCoast'), ...(U.coast || [0, 0, 0, 0])); return p; };
       const glasses = () => { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, sc); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sd); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, coast); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, hull); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shade); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nz); }, corners = c => { gl.bindBuffer(gl.ARRAY_BUFFER, seaB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(c), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
@@ -155,5 +157,5 @@ export function makeIsoGL(canvas, noise) {
       if (flats && flats.n > (S.under || 0)) { gl.depthMask(false); on(P.flat); part({ o: flats, from: S.under || 0, count: flats.n - (S.under || 0) }, P.flat); } gl.depthMask(true);
     },
   };
-  return E;
+  E.clock = makeClock(gl); return E;
 }
