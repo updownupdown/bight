@@ -53,7 +53,7 @@ export const THINGS = {
 
 /** How many of a kind one place holds, in the bag and in a chest alike. */
 export const bulk = kind => THINGS[kind]?.bulk || 1;
-/** A bag as places: things of a kind lie together. Each place is { kind, items }. */
-export function stacks(list) { const out = []; for (const it of list) { const q = out.find(q => q.kind === it.kind && q.items.length < bulk(it.kind)); if (q) q.items.push(it); else out.push({ kind: it.kind, items: [it] }); } return out; }
+/** A bag as places: things of a kind lie together. Each place is { kind, items }. What was split off on purpose carries a number of its own (s), and lies apart. */
+export function stacks(list) { const out = []; for (const it of list) { const q = out.find(q => q.kind === it.kind && q.items.length < bulk(it.kind) && (it.s == null || q.s === it.s)); if (q) q.items.push(it); else out.push({ kind: it.kind, items: [it], s: it.s }); } return out; }
 /** Whether one more of a kind goes into a bag with so many places. */
 export const hasRoom = (list, kind, room) => { const s = stacks(list); return s.length < room || s.some(q => q.kind === kind && q.items.length < bulk(kind)); };

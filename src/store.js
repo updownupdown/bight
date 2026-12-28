@@ -14,8 +14,12 @@ export function makeStore(r) {
   };
   /** Whether one more of a kind goes into a certain chest. */
   r.fits4 = (kind, b) => r.roomy || b.goods.length < r.places || b.goods.some(q => q.kind === kind && q.n < (THINGS[kind].bulk || 1));
-  /** Takes one of a kind out of a certain chest. */
-  r.unpack = (kind, from) => { const q = from.goods.findLast(q => q.kind === kind); if (!q) return false; if (!--q.n) from.goods.splice(from.goods.indexOf(q), 1); return true; };
+  /** Takes one of a kind out of a certain chest, from the pile that was picked if there is one. */
+  r.unpack = (kind, from, pile = null) => { const q = pile?.n > 0 && from.goods.includes(pile) ? pile : from.goods.findLast(q => q.kind === kind); if (!q) return false; if (!--q.n) from.goods.splice(from.goods.indexOf(q), 1); return true; };
+  /** Half of a pile goes to a place of its own in the same chest. */
+  r.split = (b, pile) => { if (!b.goods.includes(pile) || pile.n < 2 || !(b.goods.length < r.places || r.roomy)) return false; const n = Math.floor(pile.n / 2); pile.n -= n; b.goods.push({ kind: pile.kind, n }); r.settle(); return true; };
+  /** One pile onto another of its kind, as far as it goes. */
+  r.merge = (b, from, to) => { const n = Math.min(from.n, (THINGS[to.kind].bulk || 1) - to.n); if (from === to || from.kind !== to.kind || n < 1) return 0; to.n += n; from.n -= n; if (!from.n) b.goods.splice(b.goods.indexOf(from), 1); r.settle(); return n; };
   /** Every chest has a name of its own: yours, or a number. */
   r.christen = () => { for (const b of r.boxes()) if (!b.name) { let n = 1; while (r.boxes().some(o => o.name === `Chest ${n}`)) n++; b.name = `Chest ${n}`; } };
   /** Everything put away or lying loose, one entry for each kind: { kind, n, loose }. */
