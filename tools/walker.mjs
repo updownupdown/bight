@@ -11,13 +11,20 @@ export function toward(w, x, y) {
 }
 /** Walks to one thing and does what there is to do there. Says whether it worked. */
 export function reach(w, it, step, most = 90) {
+  if (w.walkTo) return reachOn(w, it, step, most);
   for (let i = 0; i < most * 60; i++) { if (w.near === it && !w.work && !w.climb && !w.hop && Math.abs(it.x - w.x) < 0.9) { if (['locked', 'full'].includes(w.can())) return false; if (it.kind === 'tree') { let was = false; for (let k = 0; k < 60 * 30 && it.left > 0; k++) { was = w.chop ? feller(w.chop, was) : !was; step({ x: 0, y: 0, hold: was }); } for (let k = 0; k < 90; k++) step({ x: 0, y: 0 }); return !(it.left > 0); } const had = it.left; for (let k = 0; k < 500 && (had === undefined ? w.isle.things.includes(it) : it.left === had && (had !== Infinity || k < 60)); k++) step({ x: 0, y: 0, hold: true }); step({ x: 0, y: 0 }); return true; } if (Math.abs(it.x - w.x) < 0.3 && w.near && w.near !== it && w.near.kind !== 'raft' && Math.abs(it.y - w.y) < 1.2 && w.can() === 'take') { for (let k = 0; k < 40; k++) step({ x: 0, y: 0, hold: true }); } step(toward(w, it.x, it.y)); if (w.done || !w.isle) return false; } return false;
+}
+/** The same on land you walk over in every direction. */
+function reachOn(w, it, step, most) {
+  const rest = { x: 0, y: 0 }, isle = w.isle; if (!w.walkTo({ x: it.x, y: it.y, it })) return false; for (let i = 0; i < most * 60 && w.going() && !w.done; i++) step(rest); if (w.near !== it || ['locked', 'full'].includes(w.can())) return false;
+  if (it.kind === 'tree') { let was = false; for (let k = 0; k < 60 * 30 && it.left > 0; k++) { was = w.chop ? feller(w.chop, was) : !was; step({ ...rest, hold: was }); } for (let k = 0; k < 90; k++) step(rest); return !(it.left > 0); } const had = it.left; for (let k = 0; k < 500 && (had === undefined ? isle.things.includes(it) : it.left === had && (had !== Infinity || k < 60)); k++) step({ ...rest, hold: true }); step(rest); return true;
 }
 /** One trip: takes what is wanted most for the way, and comes back. want(kind) says how much. */
 export function trip(g, want = () => 1) {
   const w = g.walk, I = g.isle, step = a => g.step(1 / 60, a), gives = q => (q.left !== undefined ? { tree: 'timber', clay: 'clay', sand: 'sand', spring: 'water', look: 'look', tools: 'tools' }[q.kind] : q.kind), late = () => g.daylight() < w.back() + 25;
   for (let n = 0; n < 40 && g.phase === 'ashore' && !late(); n++) {
-    const full = !hasRoom(w.held, 'none', w.room), all = [...I.things, ...I.spots.filter(s => s.left > 0)].filter(q => (q.kind !== 'chest' || w.bar) && (!full || ['look', 'tools', 'tree'].includes(q.kind) || (q.left === undefined && hasRoom(w.held, q.kind, w.room)))).map(q => [q, want(gives(q)) / (6 + Math.abs(q.x - w.x))]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]); if (!all.length) break; if (!reach(w, all[0][0], step, 60)) break;
+    const full = !hasRoom(w.held, 'none', w.room), all = [...I.things, ...I.spots.filter(s => s.left > 0)].filter(q => (q.kind !== 'chest' || w.bar) && (!full || ['look', 'tools', 'tree'].includes(q.kind) || (q.left === undefined && hasRoom(w.held, q.kind, w.room)))).map(q => [q, want(gives(q)) / (6 + (I.land ? (I.home.far.get(I.at(q.x, q.y)) ?? 99) : Math.abs(q.x - w.x)))]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]); if (!all.length) break; if (!reach(w, all[0][0], step, 60)) break;
   }
+  if (w.walkTo) { w.walkTo({ x: I.raft.x, y: I.raft.y }); for (let i = 0; i < 60 * 120 && g.phase === 'ashore'; i++) { if (!w.going() && w.near?.kind === 'raft') w.act(); step({ x: 0, y: 0 }); } return g.phase === 'deck'; }
   for (let i = 0; i < 60 * 120 && g.phase === 'ashore'; i++) { if (w.near?.kind === 'raft' && !w.work) w.act(); step(toward(w, 0.8, I.ground(0.8))); } return g.phase === 'deck';
 }

@@ -7,6 +7,8 @@ import { piece } from './build.js';
 import { makeSite, rest, thing } from './site.js';
 import { makeIsle, LAYOUT } from './isle.js';
 import { makeWalk, WALKING } from './walk.js';
+import { makeLand, LAID } from './land.js';
+import { makeRoam } from './roam.js';
 import { makeFishing } from './fishing.js';
 import { makeDive, sink, BREATH, BAG } from './dive.js';
 import { makeRaft, ONE_HULL, WIDEST, PLACES as PLACES_IN } from './raft.js';
@@ -65,20 +67,21 @@ export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
   /** The island here, if it is one you can walk over. What you cut, dug and took stays gone, and the sea brings a little more each day. */
   const isleOf = p => {
     let s = g.isles.get(p.key); if (!s) {
-      s = makeIsle(p.seed, p.n); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
-      if (was?.v === LAYOUT) { s.day = was.day; s.spots.forEach((q, i) => { if (was.spots[i] != null) q.left = was.spots[i] < 0 ? Infinity : was.spots[i]; }); s.things = was.things.map(([k, x, y, holds]) => thing(k, x, y, { pin: k === 'chest' ? THINGS.chest.pin : 0, ...(holds ? { holds } : {}) })); }
+      s = (g.raft.iso ? makeLand : makeIsle)(p.seed, p.n); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
+      if (s.land) { if (was?.v === `land${LAID}`) { s.day = was.day; s.restore(was); } }
+      else if (was?.v === LAYOUT) { s.day = was.day; s.spots.forEach((q, i) => { if (was.spots[i] != null) q.left = was.spots[i] < 0 ? Infinity : was.spots[i]; }); s.things = was.things.map(([k, x, y, holds]) => thing(k, x, y, { pin: k === 'chest' ? THINGS.chest.pin : 0, ...(holds ? { holds } : {}) })); }
     }
-    for (let i = Math.min(3, g.day - s.day); i > 0; i--) if (s.things.filter(t => t.x < 11 && t.y > -1.6).length < 4) { const x = luck.range(3, 9); s.things.push(thing(luck.pick(['timber', 'timber', 'plastic', 'cord', 'cloth', 'float']), x, s.ground(x) - 0.2, { pin: 0 })); } s.day = g.day; return s;
+    for (let i = Math.min(3, g.day - s.day); i > 0; i--) if (s.land) s.wash(luck); else if (s.things.filter(t => t.x < 11 && t.y > -1.6).length < 4) { const x = luck.range(3, 9); s.things.push(thing(luck.pick(['timber', 'timber', 'plastic', 'cord', 'cloth', 'float']), x, s.ground(x) - 0.2, { pin: 0 })); } s.day = g.day; return s;
   };
   g.canLand = () => g.phase === 'deck' && g.place?.kind === 'island' && WALKED.includes(g.place.trait) && g.hour >= DAWN - 0.1 && g.hour < DUSK - 0.4;
-  g.land = () => { if (!g.canLand()) return false; g.isle = isleOf(g.place); g.walk = makeWalk(g.isle, { bag: g.room(), carried: g.bag.splice(0), bar: g.gear.hand === 'bar', bronze: own('bronze'), jar: g.jar }); weigh(); g.phase = 'ashore'; g.count.landed = (g.count.landed || 0) + 1; say('ashore'); return true; };
+  g.land = () => { if (!g.canLand()) return false; g.isle = isleOf(g.place); g.walk = (g.isle.land ? makeRoam : makeWalk)(g.isle, { bag: g.room(), carried: g.bag.splice(0), bar: g.gear.hand === 'bar', bronze: own('bronze'), jar: g.jar }); weigh(); g.phase = 'ashore'; g.count.landed = (g.count.landed || 0) + 1; say('ashore'); return true; };
   /** Seconds of daylight left ashore. */
   g.daylight = () => Math.max(0, (DUSK - g.hour) / WALKING);
   function afoot(dt, ask) {
     const w = g.walk; g.hour += dt * WALKING; w.step(dt, ask); late();
     for (const e of w.events.splice(0)) {
       g.events.push(e); if (e.type === 'looked') { const all = signsAt(g.sea, g.x, g.y, g.hour, g.sky, g.sight() * 2.2, g.clock).filter(s => s.true && s.place.key !== g.place.key && !['birds'].includes(s.kind)).sort((a, b) => a.far - b.far), by = new Map(); for (const s of all) if (!by.has(s.place.key)) by.set(s.place.key, s); let n = 0; for (const s of [...by.values()].slice(0, 5)) if (g.note(s)) n++; e.n = n; }
-      if (e.type === 'tools') { const id = lesson(); if (id) { g.known.add(id); g.count.studied++; if (id === 'bundles') { g.made.add(id); fit(); } e.id = id; } else for (let i = 0; i < 2; i++) g.isle.things.push(thing('iron', e.it.x - 0.5 - i * 0.6, e.it.y - 0.2, { pin: 0 })); }
+      if (e.type === 'tools') { const id = lesson(); if (id) { g.known.add(id); g.count.studied++; if (id === 'bundles') { g.made.add(id); fit(); } e.id = id; } else if (w.lay) for (let i = 0; i < 2; i++) w.lay('iron', i); else for (let i = 0; i < 2; i++) g.isle.things.push(thing('iron', e.it.x - 0.5 - i * 0.6, e.it.y - 0.2, { pin: 0 })); }
     }
     if (w.done) { g.phase = 'deck'; g.bag = w.held; g.walk = null; weigh(); say('aboard', { n: g.bag.length }); late(); }
     else if (g.hour >= DROWSY) { g.bag = w.held; g.sleep(true); w.work = w.climb = w.hop = null; }   // asleep where you are, with nothing eaten and nothing drunk
@@ -241,7 +244,7 @@ export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
   g.goTo = trait => { if (g.phase !== 'deck') return false; for (const far of [12, 40, 120]) { const p = g.sea.near(g.x, g.y, far).filter(q => q.trait === trait).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0]; if (p) { g.x = p.x; g.y = p.y + (p.kind === 'island' ? -SHORE : 0); here(); g.track.push([g.x, g.y]); return !!g.place; } } return false; };
 
   // ---- keeping it
-  g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
+  g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: s.land ? `land${LAID}` : LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
     v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.trim, jar: g.jar, fed: g.fed, drunk: g.drunk, cooked: g.cooked, well: g.well, hunger: g.hunger, thirst: g.thirst, rough: g.rough, known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
     width: g.raft.width, deck: g.raft.deck.map(a => [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : [])]), ...(g.raft.iso ? { floor: g.raft.squares(), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => h.kind), gear: { ...g.gear },
     sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), s.fish.length, s.hunters.length]),

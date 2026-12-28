@@ -4,6 +4,7 @@ import { clamp, lerp } from './util.js';
 import { makeCamera } from './iso/camera.js';
 import { FOOT, foot } from './deck.js';
 import { FETCH } from './seaview.js';
+import { landFrame, landMarks, landScene, plainLand } from './landview.js';
 const UP = 0.24, TAU = 6.2832;
 /** What the drawing calls each thing. */
 const LOOK = { box: 'chest', barrel: 'barrel', timber: 'timber' }, OWN = new Set(['mast', 'pole', 'bedroll', 'hearth', 'kiln', 'still', 'solar', 'rain']);
@@ -20,14 +21,21 @@ export function makeDeckView(makeIso) {
     if (ui.building) return { box: [a - 1.1, b - 1.1, c + 1.1, d + 1.1], near: 56, far: 12, tall: 1, room };
     const near = ui.panel ? 2.1 : 3.1, m = 0.7, x0 = clamp(p.x - near, a - m, Math.max(a - m, c + m - near * 2)), y0 = clamp(p.y - near, b - m, Math.max(b - m, d + m - near * 2)); return { box: [x0, y0, Math.min(c + m, x0 + near * 2), Math.min(d + m, y0 + near * 2)], near: 74, far: 14, tall: ui.panel ? 1.2 : 2.4, room };
   };
-  const aim = (F, dt) => { const [l, t, r, b] = F.room, w = v.W - l - r, h = v.H - t - b, k = v.cam, s = clamp(k.fit(F.box, w, h, F.tall), F.far, F.near) * v.pinch, q = eye.s ? 1 - Math.exp(-dt * 3.4) : 1, x = (F.box[0] + F.box[2]) / 2, y = (F.box[1] + F.box[3]) / 2; if (!eye.s) { eye.x = x; eye.y = y; eye.s = s; eye.cx = l + w / 2; eye.cy = t + h / 2; } eye.x += (x - eye.x) * q; eye.y += (y - eye.y) * q; eye.s += (s - eye.s) * q; eye.cx += (l + w / 2 - eye.cx) * q; eye.cy += (t + h / 2 - eye.cy) * q; Object.assign(k, { x: eye.x, y: eye.y, z: UP + F.tall * 0.34, s: eye.s, cx: eye.cx, cy: eye.cy }); k.aim(); };
+  const aim = (F, dt) => { const [l, t, r, b] = F.room, w = v.W - l - r, h = v.H - t - b, k = v.cam, s = clamp(k.fit(F.box, w, h, F.tall), F.far, F.near) * v.pinch, q = eye.s ? 1 - Math.exp(-dt * 3.4) : 1, x = (F.box[0] + F.box[2]) / 2, y = (F.box[1] + F.box[3]) / 2; if (!eye.s) { eye.x = x; eye.y = y; eye.z = F.z ?? UP; eye.s = s; eye.cx = l + w / 2; eye.cy = t + h / 2; } eye.x += (x - eye.x) * q; eye.y += (y - eye.y) * q; eye.z += ((F.z ?? UP) - eye.z) * q; eye.s += (s - eye.s) * q; eye.cx += (l + w / 2 - eye.cx) * q; eye.cy += (t + h / 2 - eye.cy) * q; Object.assign(k, { x: eye.x, y: eye.y, z: (eye.z ?? UP) + F.tall * 0.34, s: eye.s, cx: eye.cx, cy: eye.cy }); k.aim(); };
   v.reset = () => { eye.s = 0; v.iso?.jump?.(); }; v.at = (x, y, z = UP) => v.cam.place(x, y, z); v.floor = (px, py) => v.cam.floorAt(px, py, UP);
+  v.at.back = (px, py, z) => v.cam.floorAt(px, py, z);
+  /** Ashore. The full look may take over with drawLand; it gets the same frame, scene and light. */
+  let went = false; v.land = (cx, g, ui, dt) => {
+    v.clock += dt; const w = g.walk; if (went !== w.under) { went = w.under; eye.s = 0; v.iso?.jump?.(); } const F = v.frame = landFrame(g, v, [0, v.tall ? 90 : 20, 0, v.tall ? 70 : 0]), D = landScene(g, dt), wi = g.wind(), a = wi.to * Math.PI / 180, now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind: { x: Math.sin(a), y: -Math.cos(a), force: wi.force }, blow: 0.15, speed: 0 };
+    if (v.iso === undefined) load(); let drawn = false; if (v.iso?.drawLand) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; try { drawn = v.iso.drawLand(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the land stopped', e); v.why = String(e?.message || e); v.iso.drawLand = null; } } if (!drawn) { if (v.cam === v.iso?.cam) { v.cam = makeCamera(); eye.s = 0; } aim(F, dt); plainLand(cx, v, D, now); } if (!ui.menu) landMarks(cx, v, g, v.clock);
+  };
+  const load = () => { try { v.iso = makeIso?.() || null; } catch (e) { console.warn('no full look on deck', e); v.why = String(e?.message || e); v.iso = null; } };
   /** What stands on deck, in the words of the drawing. */
   const list = (g, ui) => { const n = g.night || 0, own = ui.lifted, out = []; for (const it of g.raft.deck) { if (it === own) continue; const q = v.kept.get(it) || { id: it.id }; v.kept.set(it, q); const open = it.kind === 'box' && it.open ? 1 : 0; q.id = `${it.id}`; q.kind = lookOf(it.kind); q.x = it.x; q.y = it.y; q.turn = it.turn || 0; q.n = it.n; q.open = (q.open || 0) + (open - (q.open || 0)) * 0.2; q.lit = n > 0.25; q.work = it.busy > 0; if (it.kind === 'mast') { const s = g.sail; q.furled = lerp(q.furled ?? 1, s ? 0 : 0.92, 0.06); q.sheet = (s ? s.trim : 0) * 0.9; } out.push(q); } return out; };
   v.kept = new WeakMap(); v.spot = spotOf;
   v.draw = (cx, g, ui, dt) => {
     v.clock += dt; const F = v.frame = v.want(g, ui), w = g.wind(), s = g.sail, rel = (w.to - (s ? s.heading : g.look)) * Math.PI / 180, wind = { x: Math.sin(rel), y: -Math.cos(rel), force: w.force }, things = list(g, ui);
-    if (v.iso === undefined) { try { v.iso = makeIso?.() || null; } catch (e) { console.warn('no full look on deck', e); v.why = String(e?.message || e); v.iso = null; } }
+    if (v.iso === undefined) load();
     const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s && p.speed < 0.1 ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { from: { x: p.x, y: p.y }, to: spotOf(g, s.hook.it), t: s.hook.t } : null };
     const now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind, blow: s ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: s ? null : g.place, speed: s?.speed || 0, travel: s ? [0, -(s.gone || 0) * 90] : null, shallow: g.place && !s ? 0.4 : 0 };
     if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; let drawn = false; try { drawn = v.iso.draw(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the deck stopped', e); v.why = String(e?.message || e); v.iso = null; v.cam = makeCamera(); eye.s = 0; } if (drawn) return true; }

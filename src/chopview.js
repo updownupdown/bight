@@ -8,11 +8,11 @@ const TAU = 6.2832, GOLD = '#f2c46d', PALE = '#f6eddc';
 
 /** Which side? A ghost of the fallen tree on each, the trees it takes along, and the logs you get. Hands back both buttons. */
 export function drawSides(v, u, c, g, o) {
-  const { X, Y } = v.kit, { W, H } = u, q = g.walk.chop, s = v.px, T = q.tree, x = X(T.x), y = Y(T.y), trees = g.isle.spots.filter(k => k.kind === 'tree'), out = [], top = Math.max(u.safe.top + 60, y - s * 3.4), sway = Math.sin(o.t * 2.2);
+  const { X, Y } = v.kit, { W, H } = u, q = g.walk.chop, T = q.tree, trees = g.isle.spots.filter(k => k.kind === 'tree'), { at: [x, y], s, all: fall, of } = o.sides || { at: [X(T.x), Y(T.y)], s: v.px, all: way => chain(T, way, trees), of: k => [X(k.x), Y(k.y)] }, out = [], top = Math.max(u.safe.top + 60, y - s * 3.4), sway = Math.sin(o.t * 2.2);
   for (const way of [-1, 1]) {
-    if (!q.ways.includes(way)) continue; const all = chain(T, way, trees), a = way * (1.2 + 0.05 * sway), L = s * 3.3;
+    if (!q.ways.includes(way)) continue; const all = fall(way), a = way * (1.2 + 0.05 * sway), L = s * 3.3;
     c.save(); c.translate(x + way * s * 0.1, y - s * 0.3); c.rotate(a); c.globalAlpha = 0.5; c.fillStyle = PALE; c.beginPath(); c.roundRect(-s * 0.15, -L * 0.72, s * 0.3, L * 0.72, 4); c.fill(); c.beginPath(); for (const [p, r] of [[0.72, 0.62], [0.95, 0.72], [1.14, 0.5]]) { c.moveTo(r * s, -L * p); c.arc(0, -L * p, r * s, 0, TAU); } c.fill(); c.restore(); c.globalAlpha = 1;
-    c.strokeStyle = GOLD; c.lineWidth = 3; for (const k of all.slice(1)) { c.beginPath(); c.arc(X(k.x), Y(k.y - 1.02), s * 0.5, 0, TAU); c.stroke(); }
+    c.strokeStyle = GOLD; c.lineWidth = 3; for (const k of all.slice(1)) { c.beginPath(); { const [a, b] = of(k); c.arc(a, b - s * 1.02, s * 0.5, 0, TAU); }; c.stroke(); }
     const R = 34, bx = clamp(x + way * Math.max(s * 2.6, 96), u.safe.left + R + 4, W - u.safe.right - R - 4), by = Math.min(y + s * 0.55 + R + 26, H - u.safe.bottom - R - 40), id = `side:${way}`; u.round({ x: bx, y: by, r: R, icon: way > 0 ? 'next' : 'back', hot: true, down: o.press === id });
     const n = all.length * (q.clean ? 3 : 2); u.item?.('timber', bx - 13, by + R + 20, 26); u.pill(`×${n}`, bx + 17, by + R + 20, 'ink', 'center'); out.push(way < 0 ? { id, x: 0, y: top, w: x, h: H - top, quick: true } : { id, x, y: top, w: W - x, h: H - top, quick: true });
   }

@@ -25,6 +25,7 @@ export const HINTS = [
   // ---- ashore on foot
   { id: 'walk', when: s => s.walk && s.walk.far < 4, text: () => 'Slide a thumb to walk.' },
   { id: 'vine', when: s => s.walk?.on === 'ground' && s.walk.isle.climbs.some(c => Math.abs(c.x - s.walk.x) < 1.2 && Math.abs(c.foot - s.walk.y) < 0.8), text: () => 'Push up to climb.' },
+  { id: 'vineon', when: s => s.walk?.isle.land && !s.walk.climb && s.walk.isle.climbs.some(c => Math.hypot(c.x - s.walk.x, c.y - s.walk.y) < 1.6 && Math.abs(c.z - s.walk.z) < 0.6), text: () => 'Push at the wall to climb.' },
   { id: 'daylight', when: s => s.walk && !s.walk.chop && s.walk.back() > 9 && !s.g.night, text: () => 'At the white mark, you have just enough daylight to walk back.' },
   { id: 'looked', text: () => 'The lines on your map point to what you saw from up here.' },
   { id: 'darkout', when: s => s.walk && s.g.hour > 19.4, text: () => 'Sleep out here, and you wake hungry, thirsty and short of breath.' },
