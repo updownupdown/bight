@@ -13,7 +13,7 @@ import { THINGS } from './things.js';
 import { LANDS } from './lands.js';
 
 /** Goes up when islands are laid out anew. */
-export const LAID = 4, STEPUP = 0.45, HOP = 1.5, DROP = 1.7, PACE = 3.2, CLIMB = 2.4, SIZE = 52, OFF = 9;
+export const LAID = 5, STEPUP = 0.45, HOP = 1.5, DROP = 1.7, PACE = 3.2, CLIMB = 2.4, SIZE = 52, OFF = 9;
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]], key = (i, j) => i * 1000 + j;
 /** Along the shore, to the right of the screen, and out of the screen towards you. */
 export const across = (x, y) => (x - y) / 2, toYou = (x, y) => (x + y) / 2;
@@ -44,7 +44,7 @@ export function makeLand(seed, n = 0, trait = 'green') {
   const L = { land: true, seed, trait, cells, cell, at, corners, ground, climbs, walls, solids, spots, things, plants, birds: [], props, raft: { x: berth.i + 0.5, y: berth.j + 0.5 }, top: null, ways, flow, barred, again: () => { into = null; L.home = flow(berth); }, home: null };
   // ---- what grows, stands and lies there. Only where you can get to.
   L.home = flow(berth); const open = kind => [...cells.values()].filter(c => kind(c) && L.home.far.has(c) && !climbs.some(q => Math.hypot(q.x - c.i - 0.5, q.y - c.j - 0.5) < 1.3 || Math.hypot(q.tx - c.i - 0.5, q.ty - c.j - 0.5) < 1.3) && Math.max(...corners(c.i, c.j)) - Math.min(...corners(c.i, c.j)) < 0.35 && corners(c.i, c.j).reduce((a, b) => a + b) > 0.2);
-  const taken = [[L.raft.x, L.raft.y]], find = (kind, apart = 1.6) => { const all = typeof kind === 'function' ? open(kind) : kind; let best = null, bs = -1; for (let k = 0; k < 40 && all.length; k++) { const c = all[r.int(0, all.length - 1)], x = c.i + r.range(0.3, 0.7), y = c.j + r.range(0.3, 0.7), d = Math.min(9, ...taken.map(t => Math.hypot(t[0] - x, t[1] - y))); if (d > bs) { bs = d; best = [x, y]; if (d > apart * 1.6) break; } } if (bs < 1) return null; taken.push(best); return best; };
+  const taken = [[L.raft.x, L.raft.y]], find = (kind, apart = 1.6) => { const all = typeof kind === 'function' ? open(kind) : kind; let best = null, bs = -1; for (let k = 0; k < 40 && all.length; k++) { const c = all[r.int(0, all.length - 1)], x = c.i + r.range(0.3, 0.7), y = c.j + r.range(0.3, 0.7), d = Math.min(9, ...taken.map(t => Math.hypot(t[0] - x, t[1] - y))); if (d > bs && ground(x, y) > 0.03) { bs = d; best = [x, y]; if (d > apart * 1.6) break; } } if (bs < 1) return null; taken.push(best); return best; };
   const lay = (kind, where, more = {}) => { if (where) things.push(thing(kind, where[0], where[1], { pin: 0, ...more })); }, spot = (kind, where, left) => { if (!where) return; spots.push({ id: spots.length, kind, x: where[0], y: where[1], left }); if (kind === 'tree') solids.push({ x: where[0], y: where[1], r: 0.26, tree: spots.length - 1 }); };
   /** The highest place there is, to look out from. */
   const peak = ok => { const c = open(ok).sort((a, b) => b.h - a.h)[0]; if (!c) return; const p = [c.i + 0.5, c.j + 0.5]; taken.push(p); spot('look', p, 1); L.top = spots.at(-1); };

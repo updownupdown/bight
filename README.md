@@ -68,7 +68,7 @@ Every sound is made by code in `src/sound/bank.js` when the game starts, away fr
 ## Gear and islands
 
 - **Gear** (`g.gear` in `src/run.js`): four slots that take no room in the bag: hand (spear, harpoon or iron bar, one at a time), face, feet and belt. `g.fits(slot)` lists what could go there, `g.swap(slot)` takes the next. A dive has only what is in its slot.
-- **Islands on foot**: `src/land.js` lays one out as squares with heights, in every direction; `src/lands.js` says what is particular to green, rocky, clay and sandy ones; `roam.js` is going about on it, `landview.js` the frame and the plain drawing, `walkhud.js` what is on the glass. Nothing there hurts you: daylight is the limit (`WALKING` hours a second), and whoever is still ashore at `DROWSY` falls asleep there. Green ones are for everybody (`WALKED`), the other three are in Dev mode until they are drawn. Raise `LAID` when the layout changes, so old voyages get a fresh island.
+- **Islands on foot**: `src/land.js` lays one out as squares with heights, in every direction; `src/lands.js` says what is particular to green, rocky, clay and sandy ones; `roam.js` is going about on it, `landview.js` the frame and the plain drawing, `walkhud.js` what is on the glass. Nothing there hurts you: daylight is the limit (`WALKING` hours a second), and whoever is still ashore at `DROWSY` falls asleep there. Raise `LAID` when the layout changes, so old voyages get a fresh island.
 - `isle.js`, `walk.js` and `isleview.js` are the older islands, seen from the side. Nobody gets there any more.
 - `tools/walker.mjs` walks an island by itself; the tests use it to reach every single thing on many islands.
 

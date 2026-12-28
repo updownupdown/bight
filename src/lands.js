@@ -36,10 +36,10 @@ export const LANDS = {
     K.shape(10.6, 12.6, (u, v, rim) => { const s = u + lean * v * 0.22, w = 0.7 * wob(v, 1), low = clamp(0.06 + (1 - rim) * 2.2, 0.06, A); if (s > 24 + w) return [low, r.chance(0.12) ? 'sand' : 'rock']; if (rim > 0.9 && s > 15) return [low, 'rock']; if (s > 20.5 + 0.6 * wob(v, 2)) return [B, 'rock']; if (s > 16.5 + 0.7 * wob(v, 3)) return [C + (20 - s) * 0.04, 'rock']; if (s > 12.4 + 0.6 * wob(v, 4)) return [D, 'rock']; return s > 8.6 + 0.5 * wob(v, 5) ? [E + (12 - s) * 0.05, 'rock'] : [F + (8 - s) * 0.1, 'rock']; }, 0.05);
     for (let k = r.int(1, 3); k--;) { const a = r.range(0, 6.28), o = Math.round(K.mid + 13.5 * (Math.cos(a) + Math.sin(a) * 0.8)), q = Math.round(K.mid + 13.5 * (Math.cos(a) - Math.sin(a) * 0.8)), h = r.range(0.8, 4); if (Math.cos(a) < 0.3) for (const [x, y, z] of [[0, 0, 0], [1, 0, 0.3], [0, 1, 0.5], [1, 1, h * 0.6], [2, 0, h * 0.7]]) if (!K.cell(o + x, q + y)) K.put(o + x, q + y, h - z, 'rock'); }   // stacks in the sea
     const high = z => c => Math.abs(c.h - z) < 0.75;
-    return { needs: ['rock', 'look', 'iron'], lush: 60, birds: 11, grows: { rock: ['grass', 'stone', 'stone'], sand: ['stone'] },
+    return { needs: ['rock', 'look', 'iron'], lush: 130, birds: 11, grows: { rock: ['grass', 'grass', 'bush', 'stone', 'stone'], sand: ['stone'] },
       climbs() { K.face(2.2, 5, high(D), high(C), r.range(-3, 3), 'rope'); K.face(1.9, 4.6, c => c.h > F - 0.2, high(E), r.range(-2, 2), 'rope'); },
       fill() {
-        const { lay, spot, find } = K, shore = c => c.h < 0.5; K.peak(c => c.h > F - 0.2); for (let i = 0; i < 3; i++) lay('mussels', find(shore, 1.8)); lay('timber', find(shore, 2)); lay('cord', find(shore, 2)); for (const z of [B, C, D]) spot('rock', find(high(z), 2), 2); lay('rock', find(high(C), 2)); lay('bone', find(high(D), 2)); lay('bone', find(high(E), 1.6)); lay(r.pick(['copper', 'float']), find(high(E), 2)); if (K.n > 0 && r.chance(0.6)) locked(K, find(high(E), 2.5)); lay('iron', find(c => c.h > F - 0.2, 1.4));
+        const { lay, spot, find } = K, shore = c => c.h < 0.5; K.peak(c => c.h > F - 0.2); for (let i = 0; i < 3; i++) lay('mussels', find(shore, 1.8)); lay('timber', find(shore, 2)); lay('cord', find(shore, 2)); for (const z of [C, D, E]) spot('tree', find(high(z), 2.6), 1); for (const q of K.L.spots) if (q.kind === 'tree') q.bare = true; for (const z of [B, C, D]) spot('rock', find(high(z), 2), 2); lay('rock', find(high(C), 2)); lay('bone', find(high(D), 2)); lay('bone', find(high(E), 1.6)); lay(r.pick(['copper', 'float']), find(high(E), 2)); if (K.n > 0 && r.chance(0.6)) locked(K, find(high(E), 2.5)); lay('iron', find(c => c.h > F - 0.2, 1.4));
       },
     };
   },
@@ -63,7 +63,7 @@ export const LANDS = {
   /** Long low dunes round a lagoon, palms, and the ribs of a ship that got no further. */
   sandy(K) {
     const { r, wob, V, U } = K, way = r.pick([-1, 1]), lx = r.range(-1, 1), ly = 14.5;
-    K.shape(13.2, 12.4, (u, v, rim) => { const pool = Math.hypot((v - lx) / 4.6, (u - ly) / 3.7) + 0.05 * wob(v + u, 1), mouth = Math.abs(u - ly - 0.6 * wob(v, 2)) < 1.1 && (v - lx) * way > 3; if (pool < 1 || mouth) return null; const dune = 0.75 + 0.45 * Math.sin(u * 0.7 + 0.35 * v + wob(v, 3)) + 0.25 * wob(u - v, 4), h = Math.min(clamp((1 - rim) * 5, 0.08, 9), clamp((pool - 1) * 5, 0.08, 9), 0.35 + dune); return [Math.max(0.08, h), h > 1.25 ? 'grass' : 'sand']; }, 0.05);
+    K.shape(13.2, 12.4, (u, v, rim) => { const pool = Math.hypot((v - lx) / 4.6, (u - ly) / 3.7) + 0.05 * wob(v + u, 1), mouth = Math.abs(u - ly - 0.6 * wob(v, 2)) < 1.7 && (v - lx) * way > 3; if (pool < 1 || mouth) return null; const dune = 0.75 + 0.45 * Math.sin(u * 0.7 + 0.35 * v + wob(v, 3)) + 0.25 * wob(u - v, 4), h = Math.min(clamp((1 - rim) * 5, 0.08, 9), clamp((pool - 1) * 5, 0.08, 9), 0.35 + dune); return [Math.max(0.08, h), h > 1.25 ? 'grass' : 'sand']; }, 0.05);
     return { needs: ['sand', 'tree', 'look'], lush: 170, birds: 7, grows: { grass: ['grass', 'grass', 'grass', 'bush'], sand: ['grass', 'grass', 'stone'] },
       climbs() {},
       fill() {

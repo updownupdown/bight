@@ -28,7 +28,7 @@ export const GEAR = { spear: 'hand', harpoon: 'hand', bar: 'hand', goggles: 'fac
 /** Steps that put something on the deck: on the raft seen from above, these catch sun and rain in plain sight. */
 const CATCH = { solar: 'solar', rain: 'rain' };
 const STANDS = { hearth: 'hearth', boil: 'still', kiln: 'kiln' };
-/** Islands you walk over yourself, for everybody. With land: true it is every island; on the others it is still a matter of errands. */
+/** The game always passes land: true, and then you walk over every island yourself. Without it (some tests) there is the older side view: these are walked, the others are errands. */
 export const WALKED = ['green'];
 const SQUARE = { timber: 2, cord: 1 };
 const ERRANDS = ['water', 'timber', 'rock', 'sand', 'clay', 'float'], LAND = 2;
