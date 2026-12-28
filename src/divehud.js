@@ -7,7 +7,7 @@ import { depth, gearslot } from './plain.js';
 export function mainAct(g) {
   const d = g.dive;
   if (d.aim) return { id: 'act', text: d.site.hunters.includes(d.aim) && d.harpoon ? 'Throw' : 'Strike', icon: d.harpoon ? 'harpoon' : 'spear', hot: true };
-  if (d.near) { const it = d.near; if (it.kind === 'chest') return d.bar ? { id: 'act', text: 'Open', icon: 'bar', fill: d.work === it ? d.done01() : 0 } : { id: 'act', text: 'Locked', icon: 'lock', off: true }; if (!hasRoom(d.held, it.kind, d.room)) return { id: 'act', text: 'Full', icon: 'bag', off: true }; return { id: 'act', text: d.site.fish.includes(it) ? 'Catch' : 'Take', kind: it.kind, fill: d.work === it ? d.done01() : 0 }; }
+  if (d.near) { const it = d.near; if (it.kind === 'chest') return d.bar ? { id: 'act', text: 'Open', icon: 'bar', fill: d.work === it ? d.done01() : 0 } : { id: 'act', text: 'Locked', icon: 'lock', off: true }; if (!hasRoom(d.held, it.kind, d.room)) return { id: 'act', text: 'Full', icon: 'bag', off: true }; return { id: 'act', text: d.site.fish.includes(it) ? 'Catch' : 'Hold', kind: it.kind, fill: d.work === it ? d.done01() : 0 }; }
   if (d.stone) return { id: 'rock', text: 'Drop', kind: 'rock' }; return { id: 'act', icon: 'take', idle: true };
 }
 

@@ -12,10 +12,12 @@ import { SHOW_TREE, step as techStep } from './tech.js';
 import { makeTree } from './treeview.js';
 import { makeChest } from './chestview.js';
 import { makeBuild } from './buildview.js';
-import { makeAboveView } from './aboveview.js';
+import { makeAboveView, drawMapHud } from './aboveview.js';
 import { makeUI, inside } from './ui.js';
 import { drawMenu, drawTop } from './menu.js';
-import { drawBar, barHeight } from './bar.js';
+import { drawBar, drawGear, barHeight, gearHeight } from './bar.js';
+import { hours } from './plain.js';
+import { askName } from './namebox.js';
 import { drawDive, drawSail } from './divehud.js';
 import { makeHints } from './hints.js';
 import { makeDev } from './devview.js';
@@ -26,7 +28,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
 view.sea = makeSeaView(view);
@@ -34,6 +36,7 @@ const kit = makeUI(); kit.item = (kind, x, y, size) => { if (kind === 'glow') { 
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: play on */ } };
 const keep = read('bight-core') || {}, store = () => write('bight-core', keep), first = !keep.hints, hints = makeHints(keep.hints ||= {}, store), dev = keep.dev ||= {}, tree = makeTree(), chest = makeChest(), build = makeBuild(), chart = makeAboveView(); if (view.above) chart.paint = view.above;
 let swum = 0, g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, gains = [], menu = true, begun = false, buttons = [], pressed = null, spent = 0, times = [], stat = '', shade = 0;
+let asking = false, holdNew = 0, lastDay = null;   // the page that asks about a new sea, and how far its button has been held
 let drag = null, mark = null, look = null, trim = null, lean = null;   // one thumb each: a thing carried, a place touched, the sky, the sail, your weight
 const ui = { thumb: null, hold: 0, hover: null, drag: null, feed: null, panel: null };
 const ready = { t: 0, build: 0, tree: 0, chest: 0 };   // what waits in the bar, counted a few times a second
@@ -42,11 +45,14 @@ const short = () => (g.phase === 'dive' ? g.dive.near && g.dive.work : g.phase =
 /** You are away from the raft: under water, or on land. */
 const afoot = () => g.phase === 'dive' || g.phase === 'ashore';
 /** A test voyage is kept apart, and never touches the real one. */
-const log = () => (dev.on ? 'bight-dev' : 'bight-run'), save = () => { if (g.phase === 'deck' || g.phase === 'ashore') write(log(), g.save()); };
+const log = () => (dev.on ? 'bight-dev' : 'bight-run'), save = () => { if (g.phase === 'deck' || g.phase === 'ashore') write(log(), g.save()); }, before = () => `${log()}-old`;
+/** A new sea. The voyage so far is put away, and can be gone back to until the next one. */
+function newSea() { save(); const old = read(log()); if (old && (old.day > 1 || old.hour > 6.2)) write(before(), old); fresh(); save(); menu = asking = false; lastDay = null; holdNew = 0; pressed = null; }
+function lastSea() { save(); const now = read(log()), old = read(before()); if (!old) return; fresh(old); write(before(), now); save(); asking = false; lastDay = null; }
 const fresh = old => { const seed = opts.has('sea') ? +opts.get('sea') : Math.floor(Math.random() * 1e6); let made = null; if (old) try { made = makeRun(old.seed, old); } catch { made = null; } g = made || (opts.has('adrift') ? makeRun(seed) : makeRun(seed).begin()); g.raft.roomy = !!(dev.on && dev.roomy); view.cam.ready = false; note = null; gains = []; hints.clear(); drag = mark = look = trim = lean = null; closePanel(); tree.run(g); };
 const devs = makeDev(dev, { changed: () => { g.raft.roomy = !!dev.roomy; store(); save(); ready.t = 0; tree.run(g); }, copy: () => { const old = read('bight-run'); if (old) { write('bight-dev', old); fresh(old); openPanel(devs); } }, fresh: () => { localStorage.removeItem?.('bight-dev'); fresh(); save(); openPanel(devs); }, walk: () => { if (g.phase !== 'deck' || (g.place?.trait !== 'green' && !g.goTo('green'))) return false; if (g.hour > 15) g.hour = 8; press('land'); return g.phase === 'ashore'; } });
 /** To the test voyage and back. The first one starts as a copy of the real one. */
-function switchDev() { save(); const real = dev.on ? read('bight-run') : g.phase === 'deck' ? g.save() : read('bight-run'); dev.on = !dev.on; store(); fresh(dev.on ? read('bight-dev') || real : real); }
+function switchDev() { save(); const real = dev.on ? read('bight-run') : g.phase === 'deck' ? g.save() : read('bight-run'); dev.on = !dev.on; lastDay = null; store(); fresh(dev.on ? read('bight-dev') || real : real); }
 
 // ---- the shape of the screen: as the phone is held, or fixed by the button
 let held = null, back = false;   // the shape a dive began in, and which way round a turned picture goes
@@ -62,8 +68,8 @@ addEventListener('resize', resize);
 /** A panel leaves the raft in sight beside it. A sheet covers all. */
 const panel = () => (chest.open ? chest : build.open ? build : devs.open ? devs : null), sheet = () => (tree.open ? tree : chart.open && !chart.live ? chart : null), px = x => (x - view.cam.x) * view.px + W / 2, py = y => (y - view.cam.y) * view.px + H * view.anchor;
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); sound.start(); const [x, y] = point(e), id = e.pointerId; if (sheet()) return sheet().down(id, x, y);
-  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true, performance.now()]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return;
+  e.preventDefault(); sound.start(); const [x, y] = point(e), id = e.pointerId;
+  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true, performance.now()]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return; if (sheet()) return sheet().down(id, x, y);
   if (panel()) return beside(id, x, y); if (chart.live && chart.open) return chart.down(id, x, y); if (afoot()) return input.down(id, x, y); above(id, x, y);
 });
 cv.addEventListener('pointermove', e => {
@@ -73,13 +79,14 @@ cv.addEventListener('pointermove', e => {
   if (trim?.id === id) { const t = clamp(trim.from + (x - trim.x) / 78, -1, 1); g.trim = t; if (g.sail) g.sail.trim = t; if (Math.abs(x - trim.x) > 20) hints.learn('trim'); } if (lean?.id === id) lean.x = x;
 });
 const lift = e => {
-  const [x, y] = point(e), id = e.pointerId, ok = e.type === 'pointerup'; if (sheet()) { const s = sheet(), did = s.up(id, x, y, !ok); after(did); return; }
+  const [x, y] = point(e), id = e.pointerId, ok = e.type === 'pointerup'; if (sheet() && pressed?.[0] !== id) { const s = sheet(), did = s.up(id, x, y, !ok); after(did); return; }
   if (pressed?.[0] === id && pressed[2]) { if (pressed[1] === 'act' && performance.now() - pressed[3] < 260 && short()) tell('Hold', 0.9); pressed = null; return; } if (pressed?.[0] === id) { const b = buttons.find(q => q.id === pressed[1]); pressed = null; if (ok && b && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { sound.play({ type: 'press' }, g); press(b.id); } return; }
   if (panel()?.touch.held?.id === id) return after(panel().up(id, x, y, !ok)); if (aim === id) { aim = null; return; } if (away === id) { away = null; if (ok) closePanel(); return; }
   if (chart.open) return over(chart.up(id, x, y, !ok), x, y); if (mark?.id === id) { const { m } = mark, near = Math.hypot(x - mark.x, y - mark.y) < 40; mark = null; if (ok && near) press(m.id, m); return; } if (drag?.id === id) return drop(!ok);
   if (look?.id === id) { const tap = ok && look.far <= 7; look = null; if (tap) sighted(x, y); return; } if (trim?.id === id) trim = null; if (lean?.id === id) lean = null; input.up(id, !ok);
 };
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, lift);
+cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = point(e), k = Math.exp(-e.deltaY * 0.0015); if (tree.open) tree.zoom(k, x, y); else if (chart.open) chart.zoom(k); }, { passive: false });
 addEventListener('pointerup', () => sound.start());   // on a touch screen, sound may only begin once the finger lifts
 for (const n of ['contextmenu', 'touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
@@ -91,27 +98,30 @@ document.addEventListener('visibilitychange', () => { sound.sleep(document.hidde
 
 // ---- the chart and the tech tree, over the paused game. The phone's own back gesture closes them.
 const slide = s => { input.clear(); drag = mark = look = trim = lean = null; globalThis.history?.pushState?.({ sheet: 1 }, ''); return s; };
-function openTree(id) { if (!SHOW_TREE || sheet() || g.phase !== 'deck') return; closePanel(); slide(); tree.start(id); hints.learn('learn'); sound.play({ type: 'panel' }); }
-function openChart() { if (sheet() || g.phase !== 'deck') return; closePanel(); slide(); chart.start(g); }
+/** From one sheet to the other: the first makes way. */
+const turnTo = q => { if (sheet()) { if (sheet() === tree) save(); sheet().stop(); } else slide(); };
+function openTree(id) { if (!SHOW_TREE || g.phase !== 'deck') return; if (tree.open) return close(); closePanel(); turnTo(); tree.start(id); hints.learn('learn'); sound.play({ type: 'panel' }); }
+function openChart() { if (g.phase !== 'deck') return; if (chart.open) return close(); closePanel(); turnTo(); chart.start(g); }
 function shut() { const was = tree.open; tree.stop(); if (!chart.live) chart.stop(); if (was) save(); }
 /** Under sail, from above: what a tap there does. */
 function over(did, x, y) {
   if (did === 'anchor') return press('anchor'); if (did !== 'raft' && did !== 'tap') return; if (g.line.bite > 0 && did === 'raft') return g.pullLine();
   const near = chart.data?.drift.map(d => { const [a, b] = chart.at(d.x, d.y); return [d.it, Math.hypot(a - x, b - y)]; }).filter(q => did === 'raft' || q[1] < 44).sort((a, b) => a[1] - b[1]).find(q => g.hookAt(q[0])); if (near) hints.learn('hook');
 }
-function close() { if (!sheet()) return; shut(); if (globalThis.history?.state?.sheet) history.back(); }
-addEventListener('popstate', () => { shut(); closePanel(); });
+function close() { if (!sheet()) return; shut(); if (globalThis.history?.state?.sheet) { skip++; history.back(); } }
+let skip = 0;   // steps back that we took ourselves
+addEventListener('popstate', () => { if (skip) { skip--; return; } shut(); closePanel(); });
 let aim = null, away = null;   // a thumb that says where a new piece goes, and one that landed beside the chest
 /** Opens the chest or the build menu beside the raft, or closes it if it is open. */
 // The chest opens by itself after a dive, and shuts by itself once the bag is empty, unless you stay to look at something.
 let unpack = 0;
 function closeBag() { if (!unpack) return; if (!chest.open || chest.chosen) { unpack = 0; return; } if (g.bag.length || chest.busy()) return; if ((unpack -= STEP) <= 0) { unpack = 0; closePanel(); } }
-function openPanel(q, id) { if (g.phase !== 'deck' || sheet()) return; if (q.open && !id) return closePanel(); chest.stop(); build.stop(); devs.stop(); drag = mark = look = null; q.start(g, id); if (q === build) hints.learn('build'); note = null; sound.play({ type: q === chest ? 'open' : 'panel' }); }
+function openPanel(q, id) { if (g.phase !== 'deck') return; close(); if (q.open && !id) return closePanel(); chest.stop(); build.stop(); devs.stop(); drag = mark = look = null; q.start(g, id); if (q === build) hints.learn('build'); note = null; sound.play({ type: q === chest ? 'open' : 'panel' }); }
 function closePanel() { const was = panel(); if (!was) return; was.stop(); aim = away = null; sound.play({ type: was === chest ? 'shut' : 'unpanel' }); if (g?.phase === 'deck') save(); }
 /** What a tap on a sheet or a panel led to. */
-function after(did) { if (!did) return; if (did === 'close') return sheet() ? close() : closePanel(); if (did.tree) return openTree(did.tree); if (did.build) { close(); return openPanel(build, did.build); } if (did === 'did') save(); else sound.play({ type: did === 'no' ? 'no' : 'select' }); }
+function after(did) { if (!did) return; if (did === 'close') return sheet() ? close() : closePanel(); if (did.rename) { const box = did.rename; askName(box.name, name => { if (g.rename(box, name)) save(); }); return; } if (did.tree) return openTree(did.tree); if (did.build) { close(); return openPanel(build, did.build); } if (did === 'did') save(); else sound.play({ type: did === 'no' ? 'no' : 'select' }); }
 /** A thumb while a panel is open: on the panel, on the raft beside it, or away from both. */
-function beside(id, x, y) { const q = panel(), a = q.area; if (a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return q.down(id, x, y); if (q !== build) { away = id; return; } if (piecesAt(id, x, y)) return; if (Math.abs(local(x, y)[0]) < g.raft.width / 2 + 1.5) { aim = id; build.aim(local(x, y)[0]); } }
+function beside(id, x, y) { const q = panel(), a = q.area; if (a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return q.down(id, x, y); if (q === devs) { away = id; return; } if (piecesAt(id, x, y)) return; if (q !== build) { away = id; return; } if (Math.abs(local(x, y)[0]) < g.raft.width / 2 + 1.5) { aim = id; build.aim(local(x, y)[0]); } }
 
 // ---- above water: what a thumb lands on
 const local = (x, y) => { const [wx, wy] = view.toWorld(x, y), r = g.raft, dy = wy - (r.low - 0.62), k = Math.cos(-r.tilt), s = Math.sin(-r.tilt); return [wx * k - dy * s, -(wx * s + dy * k)]; };
@@ -149,7 +159,7 @@ function drop(lost) {
   const it = drag.it, d = drag, tap = !lost && Math.hypot(d.x - d.x0, d.y - d.y0) < 9 && d.t < 0.35, feed = lost || tap ? null : feeding(), h = lost || tap ? null : hover(); drag = null; const home = () => { if (!g.raft.put(it, d.from, d.home)) g.raft.stow(it); };
   if (feed) { g.raft.stow(it); if (!g[feed.how](it.kind)) sound.play({ type: 'no' }); return save(); }
   if (tap) {
-    { home(); if (build.open) { build.touchPiece(it); sound.play({ type: 'select' }); } else if (it.kind === 'box' || it.kind === 'hearth') openPanel(chest); else if (it.kind === 'still') { if (!g.boil() && g.raft.count('timber')) tell('Too late today.', 1.6); } else tell(THINGS[it.kind].name, 1.4); } return save();
+    { home(); if (build.open) { build.touchPiece(it); sound.play({ type: 'select' }); } else if (it.kind === 'box') openPanel(chest, it); else if (it.kind === 'hearth') openPanel(chest); else if (it.kind === 'still') { if (!g.boil() && g.raft.count('timber')) tell('Too late today.', 1.6); } else tell(THINGS[it.kind].name, 1.4); } return save();
   }
   if (!h) { if (d.from === 'deck' && !THINGS[it.kind].stays && Math.abs(local(d.x, d.y)[0]) > g.raft.width / 2 + 0.6) { g.raft.stow(it); for (let i = it.n || 1; i--;) g.toss(it.kind); } else home(); return save(); }
   if (h.into) return stow([it]); if (!g.raft.put(it, h.how, h.x)) return home(); if (build.open) build.touchPiece(it); sound.play({ type: 'place', it }); save();
@@ -160,14 +170,13 @@ function stow(all) { for (const it of all) g.raft.stow(it); sound.play({ type: '
 // ---- buttons and words
 function press(id, m = {}) {
   if (id === 'play') { menu = false; if (!begun) { begun = true; const el = document.documentElement; if (!matchMedia('(display-mode: fullscreen)').matches && navigator.maxTouchPoints) el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } }
-  if (id === 'menu') menu = !menu; if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') { hints.again(); menu = false; } if (id === 'dev') switchDev();
+  if (id === 'menu') { menu = !menu; asking = false; } if (id === 'ask') asking = true; if (id === 'unask') asking = false; if (id === 'lastsea') lastSea(); if (id === 'back') close(); if (id.startsWith('wear:')) { if (!g.swap(id.slice(5))) sound.play({ type: 'no' }); else save(); } if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') hints.again(); if (id === 'dev') switchDev();
   if (g.phase === 'dive') { const d = g.dive; if (id === 'act' && (d.aim || !d.near || d.near.kind === 'chest')) d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', stacks(d.held)[+id.slice(3)]?.items.at(-1)); }
   if (g.phase === 'ashore') { const w = g.walk; if (id === 'act' && ['board', 'locked', 'full'].includes(w.can())) w.act(); if (id === 'letgo') w.letGo(); if (id.startsWith('bag')) w.letGo(stacks(w.held)[+id.slice(3)]?.items.at(-1)); }
   if (id === 'land') { closePanel(); note = null; if (g.land()) { input.clear(); view.cam.ready = false; view.flash = 0.8; } }
   if (id === 'hook') { const it = g.reach(); if (it && g.hookAt(it)) hints.learn('hook'); }
-  if (id === 'shape') { const to = view.tall ? 'side' : 'up'; keep.shape = (to === 'side') === (innerWidth > innerHeight) ? null : to; store(); resize(); }
+  if (id.startsWith('shape:')) { const to = id.slice(6); keep.shape = to === 'auto' ? null : to; store(); resize(); }
   if (id === 'sound') { keep.quiet = !keep.quiet; sound.set(!keep.quiet); store(); }
-  if (id === 'again') { localStorage.removeItem?.(log()); fresh(); menu = false; }
   if (id === 'dive') { hints.learn('dive'); closePanel(); note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
   if (id === 'sail') { if (g.startSail()) { hints.learn('sail'); input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); } if (id === 'anchor') g.anchor(); if (id === 'line') g.toggleLine(); if (id === 'fetch') g.fetch(m.kind);
   if (id === 'sleep') { shade = 1.6; g.sleep(); save(); }
@@ -196,30 +205,38 @@ const holding = () => (drag ? { eat: 'Eat', drink: 'Drink', cook: 'Cook' }[feedi
 /** Words over the picture: news first, then a hint, with what you gained under them. */
 function words(dt, over = false) {
   const beside = over ? null : panel(), dive = afoot(), tall = view.tall, free = tall || !beside ? W : W - beside.size, say = shade > 0.4 || menu ? '' : note?.text || holding(), hint = shade > 0.4 || menu ? null : hints.now(dt, scene(), !!say), text = say || hint?.text;
-  const l = kit.safe.left + Math.min(330, W * 0.36) + 14, r = W - kit.safe.right - 62, close = tall && beside?.area && beside.area.y < kit.safe.top + 132, mid = dive && !tall ? (l + r) / 2 : close ? (kit.safe.left + W - kit.safe.right - 56) / 2 : free / 2, e = hint ? 28 : 0, room = (dive && !tall ? r - l - 28 : close ? W - kit.safe.left - kit.safe.right - 100 : free - (tall ? 56 : beside ? 90 : 330)) - e; let y = over ? kit.safe.top + (tall ? 84 : 66) : dive ? kit.safe.top + (tall ? 130 : 22) : tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22);
+  const l = kit.safe.left + Math.min(330, W * 0.36) + 14, r = W - kit.safe.right - 62, close = tall && beside?.area && beside.area.y < kit.safe.top + 132, mid = dive && !tall ? (l + r) / 2 : close ? (kit.safe.left + W - kit.safe.right - 56) / 2 : free / 2, e = hint ? 28 : 0, room = (dive && !tall ? r - l - 28 : close ? W - kit.safe.left - kit.safe.right - 100 : free - (tall ? 56 : beside ? 90 : 330)) - e; let y = over ? kit.safe.top + (tree.open ? (tall ? 122 : 72) : 68) : chart.open ? kit.safe.top + 92 : dive ? kit.safe.top + (tall ? 130 : 22) : tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22);
   if (close) y = kit.safe.top + 18;
   if (text) { const size = 16, parts = []; let row = ''; for (const w of text.split(' ')) { if (row && kit.wide(`${row} ${w}`, size, 600) > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); if (close && parts.length > 1) y -= 9; kit.toast(parts, mid, y, { a: say ? (note ? Math.min(1, note.t * 2) : 1) : hint.a, hint: !!hint }); y += parts.length * 22 + 26; }
   if (beside || over) gains = []; gains = gains.filter(q => (q.t -= dt) > 0); let x = mid - (gains.length - 1) * 44; for (const q of gains) { kit.gain(q, x, y - Math.max(0, 0.4 - q.t) * 30, Math.min(1, q.t * 2.5, (1.8 - q.t) * 8 + 0.2)); x += 88; }
+}
+/** The bar at the bottom. It stays under the tree and the map, where time stands still. */
+function lowBar(paused) {
+  if (ready.t-- <= 0) { ready.t = 20; ready.build = PIECES.filter(p => !p.gone && g.plan(p.id).ok).length; ready.tree = tree.count(); ready.chest = g.hour > 17.7 && ((g.fed < 2 && g.raft.food() > 0) || (!g.drunk && g.raft.count('water') > 0)) ? '!' : stacks(g.bag).length || 0; }
+  buttons.push(...drawBar(kit, { which: ['chest', 'build', ...(SHOW_TREE ? ['tree'] : []), 'chart'], on: chest.open ? 'chest' : build.open ? 'build' : tree.open ? 'tree' : chart.open ? 'chart' : null, badges: { chest: ready.chest, build: ready.build, tree: ready.tree }, down: pressed?.[1], day: { hour: g.hour, paused }, full: tree.open && !view.tall && tree.peek().sheet ? tree.peek().sheet.x : kit.W }));
 }
 function hud(dt) {
   buttons = []; kit.use(cx, { W, H, tall: view.tall });
   if (view.flash > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, view.flash)})`; cx.fillRect(0, 0, W, H); }
   if (shade > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, shade)})`; cx.fillRect(0, 0, W, H); if (shade > 0.3) view.words(`Day ${g.day}`, W / 2, H * 0.4, 34, '#e6efe9', 'center', 600); }
-  if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, deck: g.phase === 'deck', quiet: keep.quiet, hands: !keep.touch, hints: hints.on, seen: hints.used, dev: dev.on, version: VERSION, why: view.why }); return; }
-  for (const b of g.raft.boxes()) b.open = chest.open;
+  if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, sound: !keep.quiet, hands: !keep.touch, shape: keep.shape || 'auto', hints: hints.on, seen: hints.used, dev: dev.on, version: VERSION, why: view.why, ask: asking, hold: holdNew, last: lastDay ??= read(before())?.day || 0, down: pressed?.[1] }); return; }
+  for (const b of g.raft.boxes()) b.open = chest.open && (!chest.only || chest.only === b);
   const beside = panel(); if (beside?.side === 'right' && !view.tall) kit.W = W - beside.size;   // the rest moves over for a panel at the side
   const deck = g.phase === 'deck' && (!drag || !!beside) && shade < 0.4, foot = deck ? barHeight(kit) : 0; buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why, dev: dev.on, down: pressed?.[1] }));
-  if (deck) { if (ready.t-- <= 0) { ready.t = 20; ready.build = PIECES.filter(p => g.plan(p.id).ok).length; ready.tree = tree.count(); ready.chest = g.hour > 17.7 && ((g.fed < 2 && g.raft.food() > 0) || (!g.drunk && g.raft.count('water') > 0)) ? '!' : g.bag.length || 0; } buttons.push(...drawBar(kit, { which: ['chest', 'build', ...(SHOW_TREE ? ['tree'] : []), 'chart'], on: chest.open ? 'chest' : build.open ? 'build' : null, badges: { chest: ready.chest, build: ready.build, tree: ready.tree }, down: pressed?.[1] })); }
+  if (deck) lowBar(false);
   const thumb = pressed?.[2] ? pressed[1] : null, o = { buttons: !keep.touch, thumb: !!input.stick, down: thumb, t: view.clock };
   if (g.phase === 'dive') buttons.push(...drawDive(kit, g, o)); if (g.phase === 'ashore') buttons.push(...drawWalk(kit, g, o)); if (g.phase === 'sail') buttons.push(...drawSail(kit, g, { ...o, lift: chart.open ? chart.strip() + (view.tall ? 0 : 4) : 0 }));
-  kit.W = W; if (beside) { beside.draw(kit, dt, view.tall ? foot : 0); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
+  kit.W = W; if (g.phase === 'sail') { const w = view.tall ? 190 : 220; hours(kit, W / 2 - w / 2, kit.safe.top + (chart.open ? 48 : 16), w, 12, { hour: g.hour, paused: false }); } if (chart.open) buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] }));
+  if (beside) { beside.draw(kit, dt, view.tall ? foot : 0, gearHeight(kit) - barHeight(kit)); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
+  if (deck && !(view.tall && (build.open || devs.open))) buttons.push(...drawGear(kit, g, { down: pressed?.[1] }));
   words(dt);
 }
 
 // ---- the clock
 export function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000 || 0), t0 = performance.now(); last = now;
-  if (sheet()) { sound.tick(dt, g, 0, true); hear(); toPicture(); if (sheet() === tree) { kit.use(cx, { W, H, tall: view.tall }); tree.draw(kit, dt); } else sheet().draw(cx, dt); kit.use(cx, { W, H, tall: view.tall }); if (sheet()) words(dt, true); return count(t0); }
+  const dt = Math.min(0.05, (now - last) / 1000 || 0), t0 = performance.now(); last = now; if (menu && asking && pressed?.[1] === 'again') { if ((holdNew += dt / 2.5) >= 1) newSea(); } else holdNew = 0;
+  // Over the tree and the map the game waits, and the bar stays, saying so.
+  if (sheet() && !menu) { sound.tick(dt, g, 0, true); hear(); if (note && (note.t -= dt) <= 0) note = null; toPicture(); kit.use(cx, { W, H, tall: view.tall }); const foot = barHeight(kit), s = sheet(); buttons = []; if (s === tree) tree.draw(kit, dt, foot); else { chart.foot = foot; chart.draw(cx, dt); kit.use(cx, { W, H, tall: view.tall }); buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] })); } lowBar(true); words(dt, true); return count(t0); }
   if (!menu) {
     bank += dt; while (bank >= STEP) {
       bank -= STEP; if (shade > 0) shade -= STEP; input.read(STEP, ask); ask.hold = !!pressed?.[2] && pressed[1] === 'act'; if (drag) drag.t += STEP; ask.want = ask.trim = undefined;

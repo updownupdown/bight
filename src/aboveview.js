@@ -4,16 +4,17 @@ import { FONT } from './type.js';
 import { clamp, seeded } from './util.js';
 import { above } from './above.js';
 import { TRAITS } from './places.js';
+import { north, windrose } from './plain.js';
 import { PLACES, bearing, turn, METRES as M } from './sea.js';
 const KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6', squall: '#9fb0ba' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf', squall: 'squall' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' }, LONG = { land: 160, pale: 240, birds: 400, cloud: 520, glow: 400, surf: 240, squall: 300 };
 const rad = a => a * Math.PI / 180;
 
 export function makeAboveView() {
-  const v = { safe: { top: 12, right: 12, bottom: 14, left: 12 }, open: false, live: false, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0, steer = null, set = null;
+  const v = { safe: { top: 12, right: 12, bottom: 14, left: 12 }, open: false, live: false, foot: 0, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0, steer = null, set = null;
   v.resize = (W, H) => { v.W = W; v.H = H; touch.clear(); steer = set = null; if (g && v.open && !v.live) fit(); };
   /** Metres to the screen and back. */
   v.at = (x, y) => [v.W / 2 + (x - v.x) * v.s, v.H * 0.46 - (y - v.y) * v.s]; v.back = (px, py) => [v.x + (px - v.W / 2) / v.s, v.y - (py - v.H * 0.46) / v.s];
-  const fit = () => { const x = g.x * M, y = g.y * M, xs = [x - 220, x + 220], ys = [y - 260, y + 260]; for (const [a, b] of g.track.slice(-6)) { xs.push(a * M); ys.push(b * M); } const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); v.x = (Math.max(...xs) + Math.min(...xs)) / 2; v.y = (Math.max(...ys) + Math.min(...ys)) / 2; v.s = clamp(Math.min(v.W / w, (v.H - 120) / h), 0.18, 1.6); };
+  const fit = () => { const x = g.x * M, y = g.y * M, xs = [x - 220, x + 220], ys = [y - 260, y + 260]; for (const [a, b] of g.track.slice(-6)) { xs.push(a * M); ys.push(b * M); } const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); v.x = (Math.max(...xs) + Math.min(...xs)) / 2; v.y = (Math.max(...ys) + Math.min(...ys)) / 2; v.s = clamp(Math.min(v.W / w, (v.H - 230) / h), 0.18, 1.6); };
   v.start = (run, live = false) => { g = run; v.open = true; v.live = live; touch.clear(); steer = set = null; if (live) { v.s = own || (v.H > v.W ? 2.6 : 2.2); v.x = g.x * M; v.y = g.y * M; } else fit(); }; v.stop = () => { v.open = false; touch.clear(); steer = set = null; };
   /** Under sail the bottom of the screen is for the sail, and all the rest for steering. */
   v.strip = () => (v.H > v.W ? 132 : 104); const low = y => v.live && y > v.H - v.strip();
@@ -30,7 +31,7 @@ export function makeAboveView() {
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (steer === id) steer = null; if (set?.id === id) set = null; if (!t || lost || t.far > 9 || t.low) return null; const [rx, ry] = v.at(g.x * M, g.y * M);
     if (v.live) { const [ax, ay] = v.anchorAt(); if (!v.hands && Math.hypot(x - ax, y - ay) < 46) return 'anchor'; return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap'; }
-    if (x > v.W - v.safe.right - 60 && y < v.safe.top + 50) return 'close'; if (y < v.safe.top + 48) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
+    if (y < v.safe.top + 46 || y > v.H - v.foot) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
   };
   /** What the thumbs ask of the raft: where to point, and how to set the sail. */
   v.ask = ask => { const t = steer != null && touch.get(steer); if (t) { const [rx, ry] = v.at(g.x * M, g.y * M), [ax, ay] = v.anchorAt(); if (Math.hypot(t.x - rx, t.y - ry) > 34 && Math.hypot(t.x - ax, t.y - ay) > 46) ask.want = bearing(t.x - rx, ry - t.y); } if (set) { const q = touch.get(set.id); if (q) g.trim = ask.trim = clamp(set.from + (q.x - set.x) / 90, -1, 1); } return ask; };
@@ -44,6 +45,11 @@ export function makeAboveView() {
   return v;
 }
 
+/** What stands over the map: the way back, the wind in the middle at the top, and north. */
+export function drawMapHud(u, v, { down } = {}) {
+  const { W, safe } = u, out = [], y = safe.top, A = v.data; if (!A) return out; windrose(u, W / 2, y, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, y + (v.live ? (u.tall ? 142 : 84) : 34), 17);
+  if (!v.live) { const b = { id: 'back', x: safe.left, y, w: 92, h: 42 }; out.push(b); u.button({ ...b, text: 'Raft', icon: 'back', down: down === 'back' }); } return out;
+}
 const say = (c, t, x, y, size, color, weight = 500, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); }, dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.3); c.fill(); }, line = (c, x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
 const mix = (a, b, t) => a.map((q, i) => Math.round(q + (b[i] - q) * t)), rgb = (q, a = 1) => `rgba(${q.join(',')},${a})`;
 
@@ -106,12 +112,7 @@ function words(c, v, A) {
   // The way you mean to go.
   const a = rad(A.raft.want), p0 = Math.max(24, A.raft.length * 0.7 * s + 8); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([2, 7]); line(c, rx + Math.sin(a) * p0, ry - Math.cos(a) * p0, rx + Math.sin(a) * (p0 + 44), ry - Math.cos(a) * (p0 + 44)); c.setLineDash([]); c.save(); c.translate(rx + Math.sin(a) * (p0 + 52), ry - Math.cos(a) * (p0 + 52)); c.rotate(a); c.beginPath(); c.moveTo(-6, 6); c.lineTo(0, -2); c.lineTo(6, 6); c.stroke(); c.restore();
   if (v.live && v.bite) { c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.beginPath(); c.arc(rx, ry, 26 + 4 * Math.sin(v.clock * 10), 0, 6.3); c.stroke(); }
-  if (v.live && v.menu) return; const top = v.safe.top, N = [W - v.safe.right - 22, top + (v.live && v.H > v.W ? 142 : 74)]; say(c, 'N', N[0], N[1] - 14, 15, ink, 700, 'center'); c.strokeStyle = ink; c.lineWidth = 2; line(c, N[0], N[1] + 20, N[0], N[1]); line(c, N[0] - 5, N[1] + 6, N[0], N[1] - 1); line(c, N[0] + 5, N[1] + 6, N[0], N[1] - 1);
-  if (!v.live) {
-    const cx = W - v.safe.right - 24, cy = top + 22; { const g = c.createLinearGradient(0, 0, 0, top + 74); g.addColorStop(0, 'rgba(26,32,42,.94)'); g.addColorStop(0.55, 'rgba(26,32,42,.72)'); g.addColorStop(1, 'rgba(26,32,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, top + 74); } say(c, 'Map', v.safe.left + 6, cy, 21, '#f3ead8', 600); c.strokeStyle = '#f3ead8'; c.lineWidth = 2.6; c.lineCap = 'round'; line(c, cx - 8, cy - 8, cx + 8, cy + 8); line(c, cx + 8, cy - 8, cx - 8, cy + 8);
-    const w = A.wind, wa = rad(w.to); const glass = (x, y, w2, h2) => { c.beginPath(); c.roundRect(x, y, w2, h2, 8); c.fillStyle = 'rgba(26,32,42,.95)'; c.fill(); c.strokeStyle = '#f6eddc1f'; c.lineWidth = 1.3; c.stroke(); }; glass(v.safe.left, H - 86, 126, 72); c.strokeStyle = '#e2685b'; c.lineWidth = 3; c.save(); c.translate(v.safe.left + 30, H - 50); c.rotate(wa); line(c, 0, 18, 0, -18); c.beginPath(); c.moveTo(-6, -10); c.lineTo(0, -19); c.lineTo(6, -10); c.stroke(); c.restore(); say(c, 'Wind', v.safe.left + 60, H - 59, 13, '#e6efe9', 600); say(c, w.force > 1 ? 'strong' : w.force > 0.8 ? 'steady' : 'light', v.safe.left + 60, H - 42, 12.5, '#b3c4bd');
-    return;
-  }
+  if (!v.live || v.menu) return;
   // The sail to set, drawn large, with the wind going through it.
   const y = H - v.strip(), mid = W / 2, k = v.H > v.W ? 13 : 10, g = c.createLinearGradient(0, y - 40, 0, H); g.addColorStop(0, '#04090c00'); g.addColorStop(0.45, '#04090cb0'); g.addColorStop(1, '#04090ce0'); c.fillStyle = g; c.fillRect(0, y - 40, W, v.strip() + 40);
   raftAbove(c, { ...A.raft, heading: 0, length: 5.4, beam: 3.2, speed: 0, outrigger: false, sails: 1, cargo: null }, mid, H - v.strip() / 2 - 4, k, v.clock, { to: turn(A.wind.to - A.raft.heading) });

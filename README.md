@@ -9,14 +9,14 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **Morning: read and choose.** Drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
 - **Sail.** Tap the sail. A raft runs before the wind, and goes well only when the sail is set to it. From the deck you drag the sky to steer and the sail to set it. **From above** you hold a thumb where you want to go and slide along the bottom for the sail. Long, bright streaks on the water are stronger wind. Two fingers zoom.
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
-- **Chest.** What you find goes into the chest, twelve kinds or bundles to a chest. Open it to eat, cook, drink, or throw something out. What has no room lies on deck and can slide off. Everything weighs on the raft where the chest stands.
-- **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Slide a thumb along the raft to place it. Tap a placed piece to move it or take it apart.
-- **Dive.** Press the round buttons, or steer with one thumb and tap or hold with the other: **Buttons** in the menu switches between the two. Your bag holds six things. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. Back on the raft, the chest opens beside the bag, and the arrow between them moves everything over. A new voyage begins over a wreck.
+- **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a stack in the bag to put it away, or a find in a chest to eat, cook, drink, throw it out or take it to the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one. What you wear is always in the same place, near the bag.
+- **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Tap the raft to place it. Tap a placed piece to take it apart.
+- **Dive.** Press the round buttons, or steer with one thumb and hold the other down: **Buttons on screen** in the menu switches between the two. To take something, hold until its ring closes. Your bag holds six stacks. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. If the air runs out, what you carried lies below until you fetch it. Back on the raft, the inventory opens, and the arrow moves everything over. A new voyage begins over a wreck.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
 - **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
-- **The raft carries it all.** It leans to where the weight is, and loaded too low it loses things to the sea. It starts small and can grow to nearly three times its length.
+- **The raft carries it all.** A heavy load slows it, and that is all: it never sinks and never loses a thing. It starts small and can grow to nearly three times its length.
 
 Going hungry or thirsty costs breath the next day. It never kills you.
 
@@ -24,7 +24,7 @@ On a computer: arrows steer and swim, space is the other thumb, Enter dives, N s
 
 ## The tech tree
 
-Tap **Tech tree** on the raft or in the menu. Filled steps work in this build. Dashed ones are planned and do nothing yet. Tap a step to read what it does, what it costs you, which finds you take apart to learn it, and what it leads to.
+Tap **Tech tree** on the raft. All paths lie on one map: one thumb moves it, two zoom, and the row at the top brings a path into sight. Green steps are yours, gold ones can be learned or made now, faint ones are planned and do nothing yet. Time stands still while it is open. Tap a step to read what it does, what it costs you, which finds you take apart to learn it, and what it leads to.
 
 It is plain data in `src/tech.js`, checked by `test/tech.test.mjs`. Set `SHOW_TREE` there to `false` and it is gone from the game, with nothing else changed. When a step gets built, give it `now` and `how`.
 
@@ -68,6 +68,6 @@ Every sound is made by code in `src/sound/bank.js` when the game starts, away fr
 
 ## Hints and dev mode
 
-The first time you do or meet something, one short line says what you could not guess. The words are in `src/hints.js`. **Hints** in the menu switches them off, and **Hints again** starts them over.
+The first time you do or meet something, one short line says what you could not guess. The words are in `src/hints.js`. **Hints** in the menu switches them off, and **Show again** beside it starts them over.
 
 **Dev mode** in the menu goes to a test voyage, which starts as a copy of yours and never touches it. The **Dev** button on deck adds any find to the chest or the bag, teaches or takes back any step, sets the hour, moves the raft to any kind of place, and shows the frame time.

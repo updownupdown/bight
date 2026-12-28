@@ -14,11 +14,11 @@ export function makeRaft(width = 5) {
   r.put = (it, how, x) => {
     const k = THINGS[it.kind], lim = Math.max(0, r.width / 2 - k.w * 0.3);
     if (how === 'widen') { if (r.width >= r.most) return false; r.width = Math.min(r.most, r.width + 0.8); return true; }
-    if (it.kind === 'box') it.goods ||= [];
+    if (it.kind === 'box') { it.goods ||= []; it.no ||= Math.max(0, ...r.boxes().map(b => b.no || 0)) + 1; }
     // The same kind goes in one bundle.
     if (how === 'deck' && k.bulk) { size(it); const b = r.deck.find(a => a.kind === it.kind && a.n + it.n <= k.bulk && Math.abs(a.x - x) < (k.w + a.w) / 2); if (b) { b.n += it.n; size(b); stack(); return true; } }
     if (how === 'under') { x = r.room(it.kind, x, 99); if (x == null) return false; }
-    Object.assign(size(it), { x: clamp(x, -lim, lim), v: 0, y: 0 }); r[how].push(it); stack(); return true;
+    Object.assign(size(it), { x: clamp(x, -lim, lim), v: 0, y: 0 }); r[how].push(it); if (it.kind === 'box') christen(); stack(); return true;
   };
   /** The nearest free place against the hull, where only one row fits: a wider raft has more of it. */
   r.room = (kind, x, reach = 1.3) => {
@@ -27,14 +27,18 @@ export function makeRaft(width = 5) {
     return best;
   };
   // ---- the chests. They count as one store: each kind is packed in bundles, and a bundle takes a place.
-  r.boxes = () => r.deck.filter(a => a.kind === 'box');
+  r.boxes = () => r.deck.filter(a => a.kind === 'box').sort((a, b) => (a.no || 0) - (b.no || 0));
   r.room4 = () => (r.roomy ? Infinity : r.boxes().length * r.places); r.used = () => r.boxes().reduce((n, b) => n + b.goods.length, 0);
-  /** Packs one of a kind into a chest, into whichever keeps the raft most level. Says whether it fitted. */
-  r.pack = kind => pack(kind) && (stack(), true);
-  const pack = kind => {
-    const most = THINGS[kind].bulk || 1, turn = r.load().turn - BODY * r.body, level = (a, b) => Math.abs(turn + THINGS[kind].dry * a.x) - Math.abs(turn + THINGS[kind].dry * b.x), all = r.boxes().sort(level); for (const b of all) { const q = b.goods.find(q => q.kind === kind && q.n < most); if (q) { q.n++; return true; } }
+  /** Packs one of a kind into a chest: into this one if given, or else where more of the same lies, or into the first with a free place. Says whether it fitted. */
+  r.pack = (kind, into = null) => pack(kind, into) && (stack(), true);
+  const pack = (kind, into = null) => {
+    const most = THINGS[kind].bulk || 1, all = into ? [into] : r.boxes(); for (const b of all) { const q = b.goods.find(q => q.kind === kind && q.n < most); if (q) { q.n++; return true; } }
     const b = all.find(b => b.goods.length < r.places || r.roomy); if (!b) return false; b.goods.push({ kind, n: 1 }); return true;
   };
+  /** Takes one of a kind out of a certain chest. */
+  r.unpack = (kind, from) => { const q = from.goods.findLast(q => q.kind === kind); if (!q) return false; if (!--q.n) from.goods.splice(from.goods.indexOf(q), 1); return true; };
+  /** Every chest has a name of its own: yours, or a number. */
+  const christen = () => { for (const b of r.boxes()) if (!b.name) { let n = 1; while (r.boxes().some(o => o.name === `Chest ${n}`)) n++; b.name = `Chest ${n}`; } };
   /** Everything put away or lying loose, one entry for each kind: { kind, n, loose }. */
   r.stores = () => { const m = new Map(), add = (k, n, loose) => { const q = m.get(k) || { kind: k, n: 0, loose: 0 }; q.n += n; if (loose) q.loose += n; m.set(k, q); }; for (const a of r.deck) if (a.goods) a.goods.forEach(q => add(q.kind, q.n)); else if (!THINGS[a.kind].stays) add(a.kind, a.n || 1, true); return [...m.values()]; };
   /** Loose things go into the chests as far as there is room. Says how many are left lying about. */

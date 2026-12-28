@@ -5,7 +5,7 @@ export function makeTouch() {
   const into = (a, x, y) => a && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
   /** Call before drawing: forgets the spots, and lets the scrolling part glide on. */
   t.begin = dt => { t.spots = []; if (t.held?.drags) { if (dt > 0) { t.vel += (-t.held.moved / dt - t.vel) * (1 - Math.exp(-dt * 18)); t.held.moved = 0; } } else if (t.to != null) { t.at += (t.to - t.at) * (1 - Math.exp(-dt * 12)); if (Math.abs(t.to - t.at) < 0.4) { t.at = t.to; t.to = null; } } else { t.at += t.vel * dt; t.vel *= Math.exp(-dt * 4.2); } t.at = clamp(t.at, 0, t.most); };
-  t.spot = (x, y, w, h, act, rolls = false) => { t.spots.push({ x, y, w, h, act, rolls }); };
+  t.spot = (x, y, w, h, act, rolls = false) => { const s = { x, y, w, h, act, rolls }; t.spots.push(s); return s; };
   /** The part that scrolls, and how long its contents are. */
   t.roll = (area, long, axis = 'y') => { t.area = area; t.axis = axis; t.most = Math.max(0, long - (axis === 'y' ? area.h : area.w)); t.at = clamp(t.at, 0, t.most); if (t.to != null) t.to = clamp(t.to, 0, t.most); return t.at; };
   /** Brings the stretch from a to b into sight. */
