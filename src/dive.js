@@ -14,13 +14,14 @@ export function sink(site, dt) {
     it.x += it.vx * dt; it.y += it.vy * dt; const x = it.x, y = it.y; if (push(it, 0.28, site) === 2 && Math.abs(site.ground(x + 0.4) - site.ground(x - 0.4)) < 0.95) { it.x = x; it.y = Math.min(y, site.ground(x) - 0.28); it.vx = it.vy = 0; } if (it.y > site.ground(it.x) - 0.28) { it.y = site.ground(it.x) - 0.28; it.vy = 0; } it.x = clamp(it.x, -34, 34);
   }
 }
-export const SWIM = 2.3, REACH = 1.7, GRASP = 0.4, BAG = 6, BREATH = 48, HEART = 12;
+export const SWIM = 2.3, REACH = 1.7, GRASP = 0.4, BAG = 6, BREATH = 48, HEART = 12, CLOUD = 12;   // CLOUD: how long silt hangs in the water
+
 const PULL = 0.29, BODY = 0.3, LINE = 1.1;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0, night = 0, slow = false } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, fork = false, bell = 0, night = 0, slow = false } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], room: bag, hand: harpoon ? 'harpoon' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, lineX: 0, sp: null,
+    held: [], room: bag, hand: harpoon ? 'harpoon' : fork ? 'fork' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, lineX: 0, sp: null,
   };
   // held: what is in the bag. stone: a rock tied to you, which takes you down fast. It is spent, but it lies where it falls.
   if (stone) d.stone = thing('rock', d.x, 1.4, { pin: 0, loose: true }); for (const h of carried) d.held.push(h);
@@ -49,17 +50,19 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     it.loose = true; it.pin = 0; it.n = 1; d.held.push(it); d.work = null; say('take', { it });
   }
   /** All that a creature gives, into the bag, and beside you what finds no room there. */
-  d.bring = q => { const l = [site.fish, site.hunters].find(l => l.includes(q)); if (l) l.splice(l.indexOf(q), 1); const all = q.gives || sortOf(q).gives; all.forEach((k, i) => { const it = thing(k, d.x + (i % 3 - 1) * 0.4, d.y + 0.3, { pin: 0, loose: true, n: 1 }); if (hasRoom(d.held, k, d.room)) d.held.push(it); else { it.fresh = 0.3; site.things.push(it); } }); say('speared', { it: { kind: 'fish' }, n: all.length, sort: q.sort }); };
+  d.bring = q => { const l = [site.fish, site.hunters].find(l => l.includes(q)); if (l) l.splice(l.indexOf(q), 1); const all = q.gives || sortOf(q).gives; all.forEach((k, i) => { const it = thing(k, d.x + (i % 3 - 1) * 0.4, d.y + 0.3, { pin: 0, loose: true, n: 1 }); if (hasRoom(d.held, k, d.room)) d.held.push(it); else { it.fresh = 0.3; site.things.push(it); } }); say('speared', { it: { kind: 'fish' }, n: all.length, bone: all.filter(k => k === 'bone').length, sort: q.sort }); };
   function letGo(why = 'drop', it = d.held.at(-1)) {
     if (!d.held.includes(it) || THINGS[it.kind].gear) return; d.held.splice(d.held.indexOf(it), 1); it.x = d.x - d.face * 0.3; it.y = d.y + 0.2; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
     site.things.push(it); say(why, { it });
   }
-  d.letGo = letGo; d.dropStone = () => { if (d.stone) dropStone(); };
+  d.letGo = letGo;
+  /** Breaks a jar of silt where you are: a cloud spreads, and whatever hunts you loses you in it. */
+  d.cloud = () => { const i = d.held.findIndex(h => h.kind === 'siltjar'); if (i < 0) return false; d.held.splice(i, 1); (site.clouds ||= []).push({ x: d.x, y: d.y, t: 0, r: 0.5 }); say('cloud'); return true; }; d.dropStone = () => { if (d.stone) dropStone(); };
   /** Breath lost at once, and to what. The gauge names it. */
   const hurt = (n, by) => { const was = d.air; d.air = Math.min(was, Math.max(0.5, was - n)); d.hits.push({ by, n: Math.round(was - d.air), t: 0 }); };
 
   // What is in the hand to throw. d.sp: null without a spear.
-  if (spear || harpoon) d.sp = makeSpear(d, { slow, arm: harpoon ? 'harpoon' : barbs ? 'barbs' : 'spear' });
+  if (spear || harpoon || fork) d.sp = makeSpear(d, { slow, arm: harpoon ? 'harpoon' : fork ? 'fork' : barbs ? 'barbs' : 'spear' });
 
   d.step = (dt, ask) => {
     const real = dt, S = d.sp; if (S) dt = S.time(dt); d.pace = dt / real;
@@ -123,6 +126,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     if (d.stone) { const h = d.stone, k = 1 - Math.exp(-dt * 7); h.x += (d.x - d.vx * 0.2 - h.x) * k; h.y += (d.y + 1.25 - h.y) * k; h.y = Math.min(h.y, site.ground(h.x) - 0.2); }
   }
   function drifters(dt) {
+    if (site.clouds) { for (const q of site.clouds) { q.t += dt; q.r = 0.5 + 2.3 * (1 - Math.exp(-q.t * 1.6)); q.y = Math.min(q.y + 0.05 * dt, site.ground(q.x)); } site.clouds = site.clouds.filter(q => q.t < CLOUD); }
     for (const b of site.burst || []) b.t += dt; if (site.burst?.[0]?.t > 1.2) site.burst.shift(); for (const j of site.jellies) jelly(j, { d, dt, night, hurt, say });
     for (const f of site.fry) { f.x += f.way * 0.5 * dt; if (Math.abs(f.x) > 24) f.way = -Math.sign(f.x); for (const q of f.all) { const dx = f.x + q[0] + q[2] - d.x, dy = f.y + q[1] + q[3] - d.y, r = Math.hypot(dx, dy) || 1, k = r < 2.2 ? (2.2 - r) * 6 : 0; q[2] += (dx / r * k - q[2] * 1.5) * dt; q[3] += (dy / r * k - q[3] * 1.5) * dt; } }
     for (const g of site.glows) { if (g.taken) continue; g.beat += dt; if (Math.hypot(g.x - d.x, g.y - d.y) < 1.2) { g.taken = true; d.jar = Math.min(3, d.jar + 0.2); d.stir = 1; say('glow'); } }

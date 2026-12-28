@@ -7,10 +7,11 @@
 import { clamp } from './util.js';
 import { SORTS, open, sortOf, startle } from './life.js';
 
-/** draw: seconds until the arm is full back. reach: metres. speed: metres a second. hold: what is hit stays on. pierce: goes through plates, and kills a hunter. */
+/** draw: seconds until the arm is full back. reach: metres. speed: metres a second. hold: what is hit stays on. pierce: goes through plates, and kills a hunter. wide: how much further to the side it hits, many: how many small fish it holds at once; on big ones it slides off. */
 export const ARMS = {
   spear: { name: 'Stone spear', draw: 0.55, reach: 5.6, speed: 13, bite: 1, hold: false, pierce: false },
   barbs: { name: 'Bone barbs', draw: 0.55, reach: 6.6, speed: 14, bite: 1.25, hold: true, pierce: false },
+  fork: { name: 'Fork', draw: 0.32, reach: 3.9, speed: 13, bite: 0.6, hold: false, pierce: false, wide: 0.42, many: 3 },
   harpoon: { name: 'Bronze harpoon', draw: 0.95, reach: 7.4, speed: 16, bite: 2.2, hold: true, pierce: true },
 };
 const BELL = 0.42, RIPE = 0.24, FOCUS = 1.5, CORD = 7.5, SLOW = 0.38;
@@ -18,8 +19,8 @@ const BELL = 0.42, RIPE = 0.24, FOCUS = 1.5, CORD = 7.5, SLOW = 0.38;
 /** d: the dive. o: { slow, arm }. ask, once a step: { down, dir: [x, y] or null, off (let go now, and nothing is thrown) } */
 export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
   const A = ARMS[arm], site = d.site, say = (type, more) => d.events.push({ type, ...more });
-  const s = { slow, arm, A, stage: 'ready', t: 0, k: 0, ripe: 0, dir: [d.face || 1, 0], x: d.x, y: d.y, vx: 0, vy: 0, len: 0, prey: null, fight: null, focus: FOCUS, wait: 0, will: null, note: null, hits: 0, throws: 0, down: false };
-  const targets = () => (d.stone ? [] : [...site.fish.filter(q => !(q.hidden > 0.75)), ...site.hunters]), isHunter = q => site.hunters.includes(q), isJelly = q => site.jellies.includes(q), jellies = () => (d.stone ? [] : site.jellies), radius = q => (isJelly(q) ? BELL : isHunter(q) ? SORTS.hunter.r : sortOf(q).r) * (q.grown || 1), spec = q => (isHunter(q) ? SORTS.hunter : sortOf(q));
+  const s = { slow, arm, A, stage: 'ready', t: 0, k: 0, ripe: 0, dir: [d.face || 1, 0], x: d.x, y: d.y, vx: 0, vy: 0, len: 0, prey: null, fight: null, focus: FOCUS, wait: 0, will: null, note: null, hits: 0, throws: 0, down: false, load: [], wills: [] }, SIDE = A.wide || 0;
+  const targets = () => (d.stone ? [] : [...site.fish.filter(q => !(q.hidden > 0.75) && !q.held), ...site.hunters]), isHunter = q => site.hunters.includes(q), isJelly = q => site.jellies.includes(q), jellies = () => (d.stone ? [] : site.jellies), radius = q => (isJelly(q) ? BELL : isHunter(q) ? SORTS.hunter.r : sortOf(q).r) * (q.grown || 1), spec = q => (isHunter(q) ? SORTS.hunter : sortOf(q));
   const unit = (x, y) => { const l = Math.hypot(x, y); return l > 1e-3 ? [x / l, y / l] : null; };
   const power = () => 0.45 + 0.55 * s.k;
 
@@ -27,7 +28,7 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
   const DRAG = 1.15, flown = (v, t) => v * (1 - Math.exp(-DRAG * t)) / DRAG, reachOf = p => A.reach * (0.5 + 0.5 * p);
   /** What it would hit if it went that way now, with everything going on as it goes: { q, t } or null. */
   function foresee(dir, p, wide = 0, among = targets()) {
-    const v = A.speed * (0.6 + 0.4 * p), R = reachOf(p); let best = null; for (const q of among) { const l0 = Math.hypot(q.x - d.x, q.y - d.y); if (l0 > R + 1.2) continue; for (let t = 0.02; t < 1.1; t += 0.03) { const l = flown(v, t) + 0.5; if (l > R) break; const qx = q.x + (q.vx || 0) * t, qy = q.y + (q.vy || 0) * t; if (Math.hypot(d.x + dir[0] * l - qx, d.y + dir[1] * l + 0.25 * t * t - qy) < radius(q) + 0.12 + wide) { if (!best || t < best.t) best = { q, t }; break; } } }
+    const v = A.speed * (0.6 + 0.4 * p), R = reachOf(p); let best = null; for (const q of among) { const l0 = Math.hypot(q.x - d.x, q.y - d.y); if (l0 > R + 1.2) continue; for (let t = 0.02; t < 1.1; t += 0.03) { const l = flown(v, t) + 0.5; if (l > R) break; const qx = q.x + (q.vx || 0) * t, qy = q.y + (q.vy || 0) * t; if (Math.hypot(d.x + dir[0] * l - qx, d.y + dir[1] * l + 0.25 * t * t - qy) < radius(q) + 0.12 + SIDE + wide) { if (!best || t < best.t) best = { q, t }; break; } } }
     return best && open(site, d, best.q) ? best : null;
   }
   /** A little help: when the throw would pass close by something, it bends towards it, by a few degrees at most. */
@@ -48,10 +49,18 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
     const dir = helped(s.dir, p), v = A.speed * (0.6 + 0.4 * p) * (s.clean ? 1.12 : 1); s.dir = dir; s.stage = 'fly'; s.t = 0; s.len = 0; s.max = reachOf(p) * (s.clean ? 1.08 : 1); s.x = d.x + dir[0] * 0.5; s.y = d.y + dir[1] * 0.5; s.vx = dir[0] * v; s.vy = dir[1] * v; d.vx -= dir[0] * 0.7; d.vy -= dir[1] * 0.7; say('fling');
   }
   /** Hits something between two places? */
-  function struck(x0, y0, x1, y1, wide = 0.12) { let best = null, bt = 2; const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1e-6; for (const q of targets()) { const u = clamp(((q.x - x0) * dx + (q.y - y0) * dy) / l2, 0, 1), m = Math.hypot(x0 + dx * u - q.x, y0 + dy * u - q.y); if (m < radius(q) + wide && u < bt) { bt = u; best = q; } } return best; }
+  function struck(x0, y0, x1, y1, wide = 0.12) { let best = null, bt = 2; const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1e-6; for (const q of targets()) { const u = clamp(((q.x - x0) * dx + (q.y - y0) * dy) / l2, 0, 1), m = Math.hypot(x0 + dx * u - q.x, y0 + dy * u - q.y); if (m < radius(q) + wide + SIDE && u < bt) { bt = u; best = q; } } return best; }
   function solid(x, y) { if (y > site.ground(x)) return true; for (const b of site.slabs) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return true; return false; }
-  function back(why) { if (s.popped && why === 'missed') why = null; s.stage = 'back'; s.wait = why === 'missed' ? 0.3 : why === 'stuck' ? 0.45 : 0; if (why) { say(why); s.note = { type: why, x: s.x, y: s.y, t: 0 }; startle(site, s.x, s.y); } }
+  function back(why) { if ((s.popped || s.load.length) && why === 'missed') why = null; if (s.load.length) startle(site, s.x, s.y, 3); s.stage = 'back'; s.wait = why === 'missed' ? 0.3 : why === 'stuck' ? 0.45 : 0; if (why) { say(why); s.note = { type: why, x: s.x, y: s.y, t: 0 }; startle(site, s.x, s.y); } }
 
+  /** Onto the prongs: small ones stay there and the fork goes on. A big one shrugs it off. Says whether it stops there. */
+  function prong(q) {
+    if (spec(q).size > 1) { s.note = { type: 'glance', x: s.x, y: s.y, t: 0 }; say('glance'); if (isHunter(q)) { q.full = Math.max(q.full, 4); q.mood = q.warn = q.dash = 0; q.mark = null; } else { q.scare = 1.6; q.from = { x: d.x, y: d.y }; } back(null); s.wait = 0.35; return true; }
+    s.hits++; q.held = true; q.hidden = 0; q.warn = 0; q.slip = [-0.10 - 0.05 * s.load.length, [0, 0.24, -0.24][s.load.length]]; s.load.push(q); s.note = { type: s.clean ? 'clean' : 'hit', x: q.x, y: q.y, t: 0 }; say('pierce', { it: { kind: 'fish' }, clean: s.clean }); if (s.load.length >= A.many) { back(null); return true; } return false;
+  }
+  /** What is on the prongs goes where they go. */
+  const carry = () => { const l = Math.hypot(s.dir[0], s.dir[1]) || 1, ux = s.dir[0] / l, uy = s.dir[1] / l; s.load = s.load.filter(q => !q.eaten); for (const q of s.load) { q.vx = -ux; q.vy = -uy; q.x = s.x + ux * q.slip[0] - uy * q.slip[1]; q.y = s.y + uy * q.slip[0] + ux * q.slip[1]; } };
+  const unload = () => { for (const q of s.load.splice(0)) { q.held = false; d.bring(q); } };
   function pierce(q) {
     s.hits++; const S = spec(q), ang = Math.atan2(s.vy || s.dir[1], s.vx || s.dir[0]), front = q.sort === 'warden' && !q.rest && (q.look || Math.sign(q.vx) || 1) * Math.cos(ang) < -0.35;
     if (front && !A.pierce && !s.clean && s.k < 0.95) { s.note = { type: 'glance', x: s.x, y: s.y, t: 0 }; say('glance'); q.warn = Math.max(q.warn, 0.6); s.stage = 'back'; s.wait = 0.35; return; }
@@ -90,7 +99,7 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
   function torn() { const q = s.prey; q.held = false; q.scare = 2.5; q.from = { x: d.x, y: d.y }; if (q.rest !== undefined || q.sort === 'warden') q.rest = 3; if (isHunter(q)) { q.full = 6; q.mood = 0; } s.note = { type: 'torn', x: q.x, y: q.y, t: 0 }; s.prey = s.fight = null; s.stage = 'back'; s.wait = 0.4; say('torn'); }
   function caught() { const q = s.prey; s.prey = s.fight = null; q.held = false; s.note = { type: 'got', x: d.x, y: d.y - 0.6, t: 0 }; if (isHunter(q)) { q.sort = 'hunter'; say('killed'); } d.bring(q); s.stage = 'ready'; s.lull = 0.15; }
   /** The dive is over. What is on the line and nearly done comes up with you; the rest swims off. */
-  s.end = home => { const q = s.prey; if (!q) return; if (home) { s.fight = null; caught(); } else { q.held = false; q.scare = 2; s.prey = s.fight = null; } };
+  s.end = home => { if (home) unload(); else for (const q of s.load.splice(0)) { q.held = false; q.scare = 2; } const q = s.prey; if (!q) return; if (home) { s.fight = null; caught(); } else { q.held = false; q.scare = 2; s.prey = s.fight = null; } };
 
   // ---------------------------------------------------------------- one step
   /** Time runs slower while you aim, for as long as your focus lasts. real: seconds on the clock. */
@@ -105,14 +114,14 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
     if (s.stage === 'aim') {
       s.t += real; const was = s.k; s.k = clamp(s.t / A.draw, 0, 1); if (was < 1 && s.k >= 1) { s.ripe = RIPE; say('ripe'); } else if (s.ripe > 0) s.ripe -= real; if (ask.dir && ask.down) { s.dir = ask.dir; s.led = true; } else if (ask.down && !s.led) { const q = nearby(); if (q) s.dir = unit(q.x - d.x, q.y - d.y) || s.dir; }
       if (s.k >= 1 && s.ripe <= 0) { const w = 0.02 * Math.sin(s.t * 11); s.dir = [s.dir[0] - s.dir[1] * w, s.dir[1] + s.dir[0] * w]; }
-      if (ask.off) s.will = null; else { const to = helped(s.dir, power()); s.will = (foresee(to, power()) || foresee(to, power(), 0, jellies()))?.q || null; } s.off = !!ask.off; if (lift) { if (ask.off) cancel(); else loose(); } return;
+      if (ask.off) { s.will = null; s.wills = []; } else { const to = helped(s.dir, power()); s.will = (foresee(to, power()) || foresee(to, power(), 0, jellies()))?.q || null; s.wills = !s.will ? [] : A.many ? targets().filter(q => spec(q).size === 1).map(q => foresee(to, power(), 0, [q])).filter(Boolean).sort((a, b) => a.t - b.t).slice(0, A.many).map(o => o.q) : [s.will]; } s.off = !!ask.off; if (lift) { if (ask.off) cancel(); else loose(); } return;
     }
     if (s.stage === 'fly') {
-      const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy) * dt / 0.12)), h = dt / n; for (let i = 0; i < n; i++) { const x0 = s.x, y0 = s.y; s.x += s.vx * h; s.y += s.vy * h; s.len += Math.hypot(s.x - x0, s.y - y0); s.vx *= Math.exp(-DRAG * h); s.vy = s.vy * Math.exp(-DRAG * h) + 0.5 * h; const q = struck(x0, y0, s.x, s.y); if (q) return pierce(q); const j = site.jellies.find(j => Math.hypot(j.x - s.x, j.y - s.y) < BELL + 0.12); if (j) burst(j); if (solid(s.x, s.y)) return back('stuck'); if (s.y < 0.2) return back('missed'); }
-      if (s.len > s.max) back('missed'); return;
+      const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy) * dt / 0.12)), h = dt / n; for (let i = 0; i < n; i++) { const x0 = s.x, y0 = s.y; s.x += s.vx * h; s.y += s.vy * h; s.len += Math.hypot(s.x - x0, s.y - y0); s.vx *= Math.exp(-DRAG * h); s.vy = s.vy * Math.exp(-DRAG * h) + 0.5 * h; const q = struck(x0, y0, s.x, s.y); if (q && A.many) { if (prong(q)) return carry(); } else if (q) return pierce(q); const j = site.jellies.find(j => Math.hypot(j.x - s.x, j.y - s.y) < BELL + 0.12 + SIDE * 0.7); if (j) burst(j); if (solid(s.x, s.y)) return back('stuck'); if (s.y < 0.2) return back('missed'); }
+      if (s.len > s.max) back('missed'); carry(); return;
     }
     if (s.stage === 'back') {
-      if ((s.wait -= dt) > 0) { s.y = Math.min(s.y + 0.25 * dt, site.ground(s.x) - 0.1); return; } const dx = d.x - s.x, dy = d.y - s.y, l = Math.hypot(dx, dy) || 0.01, v = Math.min(l, (s.prey ? 8 : 9.5) * dt); s.x += dx / l * v; s.y += dy / l * v; s.dir = l > 0.6 ? [-dx / l, -dy / l] : s.dir; if (s.prey) { s.prey.x = s.x; s.prey.y = s.y; s.prey.vx = dx / l; s.prey.vy = dy / l; if (s.prey.eaten) s.prey = null; } if (l < 0.55) { if (s.prey) caught(); s.stage = 'ready'; } return;
+      if ((s.wait -= dt) > 0) { s.y = Math.min(s.y + 0.25 * dt, site.ground(s.x) - 0.1); carry(); return; } const dx = d.x - s.x, dy = d.y - s.y, l = Math.hypot(dx, dy) || 0.01, v = Math.min(l, (s.prey ? 8 : 9.5) * dt); s.x += dx / l * v; s.y += dy / l * v; s.dir = l > 0.6 ? [-dx / l, -dy / l] : s.dir; if (s.prey) { s.prey.x = s.x; s.prey.y = s.y; s.prey.vx = dx / l; s.prey.vy = dy / l; if (s.prey.eaten) s.prey = null; } carry(); if (l < 0.55) { if (s.prey) caught(); unload(); s.stage = 'ready'; } return;
     }
     if (s.stage === 'fight') fight(dt, ask);
     if (s.stage === 'ready') { s.x = d.x; s.y = d.y; if (ask.dir) s.dir = ask.dir; }

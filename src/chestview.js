@@ -4,7 +4,7 @@ import { THINGS, bulk, stacks } from './things.js';
 import { makeTouch } from './touch.js';
 import { bagSpots } from './hud.js';
 
-const ORDER = ['meal', 'fish', 'mussels', 'water', 'timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin'], EMPTY = { hand: 'spear', face: 'goggles', feet: 'fins', belt: 'rock' }, SLOTS = Object.keys(EMPTY), smooth = k => k * k * (3 - 2 * k), rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i; }, GEAR = kind => (kind === 'rock' ? 'belt' : THINGS[kind]?.gear);
+const ORDER = ['meal', 'fish', 'mussels', 'water', 'timber', 'cord', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'siltjar'], EMPTY = { hand: 'spear', face: 'goggles', feet: 'fins', belt: 'rock' }, SLOTS = Object.keys(EMPTY), smooth = k => k * k * (3 - 2 * k), rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i; }, GEAR = kind => (kind === 'rock' ? 'belt' : THINGS[kind]?.gear);
 export function makeChest() {
   // only: the one chest it shows, or null for all. chosen: { box, kind, i }: the place in a chest (box null for what lies loose on deck), { bag, kind, i } in the bag, or { slot, kind } for what you wear.
   // k: how far the bag has grown, 0 to 1. big: where its places are when it is large, for the way back.

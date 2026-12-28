@@ -85,7 +85,7 @@ export function makeSound({ context, loader } = {}) {
     if (d.work && (wait.pry = (wait.pry ?? 0) - dt) <= 0) { wait.pry = 0.6; shot('pry', -8, { through: water, room: 0.3 }); }
   }
   function afloat(g, m, dt) {
-    const sail = g.phase === 'sail', q = g.squall?.() || 0, force = g.wind?.().force ?? 0.8, turn = Math.abs(m.rock - (was?.rock ?? 0)) / Math.max(dt, 0.004), blow = clamp((force - 0.5) / 1.3, 0, 1), near = g.phase !== 'ashore' || (g.walk.inland ?? g.walk.x) < 6;
+    const sail = g.under ?? g.phase === 'sail', q = g.squall?.() || 0, force = g.wind?.().force ?? 0.8, turn = Math.abs(m.rock - (was?.rock ?? 0)) / Math.max(dt, 0.004), blow = clamp((force - 0.5) / 1.3, 0, 1), near = g.phase !== 'ashore' || (g.walk.inland ?? g.walk.x) < 6;
     { const f = g.phase === 'fish' && g.fishing, n = f && f.spin != null ? Math.floor(f.spin / 0.7) : null; if (n != null && wait.spin != null && n !== wait.spin) shot('click', -13, { vary: 0.04, where: 0.3 }); wait.spin = n; if (f && f.strain > 0.7) often('taut', dt, [0.6, 1.1], lerp(-19, -8, clamp((f.strain - 0.7) / 0.3, 0, 1)), { as: 'bend', where: 0.3, vary: 0.06 }); }
     if (near) { wait.creak = Math.min(wait.creak ?? 3, sail || m.rock > 0.05 ? 5 : 14); if (wait.creak < 2.5) wait.creak -= dt * Math.min(3, turn * 14); often('creak', dt, sail ? [2.6, 7] : [6, 16], (sail ? -19 : -23) + Math.min(5, m.rock * 40)); often('knock', dt, sail ? [3, 9] : [6, 17], sail ? -19 : -22); often('wave', dt, sail || q ? [2.5, 7] : [6, 18], lerp(-22, -14, blow) + 3 * q); }
     if (sail) { often('ropes', dt, [5, 14], -22 + 4 * blow); const set = g.sail?.pull?.set ?? 1; if (set < 0.62) often('beat', dt, [0.5, 1.5], lerp(-10, -22, clamp(set / 0.62, 0, 1)) + 3 * blow, { where: 0.1 }); }

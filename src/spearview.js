@@ -6,8 +6,8 @@ const GOLD = '#f2c46d', PALE = '#f6eddc', RED = '#ff7a5c', TAU = Math.PI * 2;
 
 /** What the spear button says just now. */
 export function spearAct(d) {
-  const s = d.sp, f = s.fight, icon = s.arm === 'harpoon' ? 'harpoon' : 'spear'; if (f) return d.sp.prey?.spent ? { id: 'spear', text: 'Yours', icon, fill: 1 } : f.run > 0 ? { id: 'spear', text: 'Ease', icon, hot: f.strain > 0.35, fill: f.strain } : { id: 'spear', text: 'Pull', icon, on: true, fill: 0 };
-  if (s.stage === 'aim') return { id: 'spear', text: s.off ? 'Not now' : 'Let go', icon, on: s.ripe > 0, fill: s.k }; const busy = s.stage !== 'ready'; return { id: 'spear', text: 'Spear', icon, idle: busy, live: true };
+  const s = d.sp, f = s.fight, icon = { harpoon: 'harpoon', fork: 'fork' }[s.arm] || 'spear'; if (f) return d.sp.prey?.spent ? { id: 'spear', text: 'Yours', icon, fill: 1 } : f.run > 0 ? { id: 'spear', text: 'Ease', icon, hot: f.strain > 0.35, fill: f.strain } : { id: 'spear', text: 'Pull', icon, on: true, fill: 0 };
+  if (s.stage === 'aim') return { id: 'spear', text: s.off ? 'Not now' : 'Let go', icon, on: s.ripe > 0, fill: s.k }; const busy = s.stage !== 'ready'; return { id: 'spear', text: s.arm === 'fork' ? 'Fork' : 'Spear', icon, idle: busy, live: true };
 }
 /** o: { X, Y: metres to the glass, px: glass to the metre, t, hand } */
 export function drawSpear(u, d, o) {
@@ -15,9 +15,10 @@ export function drawSpear(u, d, o) {
   c.save(); c.lineCap = 'round'; const x = X(d.x), y = Y(d.y), big = q => (d.site.jellies.includes(q) ? 0.5 : (d.site.hunters.includes(q) ? SORTS.hunter : sortOf(q)).r * 1.15) * px + 6;
   if (s.stage === 'aim' && !s.off) {
     const col = s.ripe > 0 ? GOLD : PALE, [dx, dy] = s.dir, R = (s.reach() + 0.5) * px;
-    { const n = Math.floor(R / 13); c.fillStyle = col; for (let i = 3; i <= n; i++) { c.globalAlpha = 0.85 * (1 - 0.6 * i / n); c.beginPath(); c.arc(x + dx * i * 13, y + dy * i * 13, i === n ? 3.4 : 2.1, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+    // A fork shows how wide it is: a line of dots for each prong.
+    { const n = Math.floor(R / 13), side = (s.A.wide || 0) * px; c.fillStyle = col; for (const w of side ? [-side, 0, side] : [0]) for (let i = 3; i <= n; i++) { c.globalAlpha = 0.85 * (1 - 0.6 * i / n); c.beginPath(); c.arc(x + dx * i * 13 - dy * w, y + dy * i * 13 + dx * w, i === n ? 3.4 : side ? 1.7 : 2.1, 0, TAU); c.fill(); } c.globalAlpha = 1; }
     // What it would hit if you let go now.
-    if (s.will) ring(X(s.will.x), Y(s.will.y), big(s.will), GOLD, 2.5);
+    for (const q of s.wills.length ? s.wills : s.will ? [s.will] : []) ring(X(q.x), Y(q.y), big(q), s.A.many && !s.wills.length && !d.site.jellies.includes(q) ? RED : GOLD, 2.5);
     if (s.slow) { c.globalAlpha = 0.8; ring(x, y, 30, '#a8ecf0', 2.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.focus / 1.5, 0, 1)); c.globalAlpha = 1; }
   }
   // How much fight is left in it, and when to pull.
@@ -31,3 +32,8 @@ export function drawWarnings(u, d, o) {
 }
 /** The knob under the thumb that pulls. */
 export function drawKnob(u, hand) { const f = hand.finger; if (!f) return; const c = u.ctx(); c.strokeStyle = '#f6eddc70'; c.lineWidth = 2; c.beginPath(); c.arc(f.x0, f.y0, FULL, 0, TAU); c.stroke(); c.setLineDash([3, 5]); c.beginPath(); c.arc(f.x0, f.y0, FREE, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = '#f6eddc60'; c.beginPath(); c.arc(f.x, f.y, 17, 0, TAU); c.fill(); }
+/** A cloud of silt, in soft puffs that spread, hang, and settle. It is thickest in the middle, and you see a little through it. */
+export function drawSilt(u, d, o) {
+  const c = u.ctx(), { X, Y, px, t } = o, dark = 1 - 0.55 * (d.night || 0) - Math.min(0.25, d.y * 0.01);
+  for (const q of d.site.clouds || []) { const a = Math.min(1, q.t * 5) * clamp((12 - q.t) / 3, 0, 1), col = [138, 112, 84].map(v => Math.round(v * dark)).join(); for (let i = 0; i < 11; i++) { const w = i * 2.4 + 0.12 * t * (i % 2 ? 1 : -1), k = i ? 0.25 + 0.55 * ((i * 0.618) % 1) : 0, x = X(q.x + Math.cos(w) * q.r * k), y = Y(q.y + Math.sin(w) * q.r * k * 0.8), r = Math.max(2, q.r * (0.62 - 0.02 * i) * px), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${0.42 * a})`); g.addColorStop(0.55, `rgba(${col},${0.24 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } }
+}

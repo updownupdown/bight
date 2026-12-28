@@ -11,6 +11,8 @@ const rad = a => a * Math.PI / 180, mix = (...n) => n.reduce((h, k) => Math.imul
 export const RING = 14;   // every so many miles from the start the sea is a step deeper, richer and rougher
 export const METRES = 40, SIZE = { island: 32, shoal: 45, wreck: 18, town: 36 }, SHORE = 1;
 const SKY = 26;   // empty clouds come round again after so many miles
+/** From how far off, in miles from its middle, the raft can come in to a place by itself. */
+export const REACH = { island: 2.4, shoal: 1.8, wreck: 1.6, town: 1.8 };
 export const PLACES = { island: 'Island', shoal: 'Shallows', wreck: 'Wreck', town: 'Drowned houses' };
 
 /** known: places of this voyage that were found already, by key. They stay as they were found, however the sea is laid out since. */
@@ -84,10 +86,11 @@ export function pull(heading, wind, trim, leeboard = false) {
   const off = turn(heading - wind.to), a = Math.abs(off), last = leeboard ? 118 : 72, power = 1 - ramp(a, last * 0.5, last), best = clamp(-off / 75, -1, 1), set = Math.max(0.2, 1 - Math.abs(trim - best) * 1.15);
   return { off, best, set, power, slide: Math.sin(rad(a)) * (leeboard ? 0.12 : 0.42), go: power * set };
 }
-/** Moves the raft for dt seconds. s holds x, y, heading, want and trim. */
-export function sail(s, wind, dt, { leeboard = false, load = 0.3, slow = 1, stiff = 1 } = {}) {
+const ROW = 0.8, LOOSE = 0.28;   // miles an hour with the oar alone, and what the wind does to a bare raft
+/** Moves the raft for dt seconds under sail. s holds x, y, heading, want and trim. up: whether the sail is set, row: whether someone works the oar. */
+export function sail(s, wind, dt, { leeboard = false, load = 0.3, slow = 1, stiff = 1, up = true, row = false } = {}) {
   s.heading = (s.heading + clamp(turn(s.want - s.heading), -26 * stiff * dt, 26 * stiff * dt) + 360) % 360;
-  const p = pull(s.heading, wind, s.trim, leeboard), v = 3 * wind.force * p.go * (1 - 0.5 * clamp(load, 0, 1.6) / 1.6) * slow, l = 0.75 * wind.force * p.slide * slow;
+  const p = pull(s.heading, wind, s.trim, leeboard), heavy = 1 - 0.5 * clamp(load, 0, 1.6) / 1.6, v = Math.max(up ? 3 * wind.force * p.go * heavy * slow : 0, row ? ROW * heavy : 0), l = up ? 0.75 * wind.force * p.slide * slow : LOOSE * wind.force;
   s.speed += (v - s.speed) * (1 - Math.exp(-dt * 1.6)); s.pull = p; const k = dt * HOURS;
   const dx = (Math.sin(rad(s.heading)) * s.speed + Math.sin(rad(wind.to)) * l) * k, dy = (Math.cos(rad(s.heading)) * s.speed + Math.cos(rad(wind.to)) * l) * k; s.x += dx; s.y += dy; s.gone = (s.gone || 0) + Math.hypot(dx, dy); return s;
 }

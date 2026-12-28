@@ -11,39 +11,42 @@ const KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0
 const rad = a => a * Math.PI / 180;
 
 export function makeAboveView() {
-  const v = { safe: { top: 12, right: 12, bottom: 14, left: 12 }, open: false, live: false, foot: 0, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0;
-  v.resize = (W, H) => { v.W = W; v.H = H; touch.clear(); if (g && v.open && !v.live) fit(); };
+  const v = { safe: { top: 12, right: 12, bottom: 14, left: 12 }, open: false, turning: false, off: [0, 0], foot: 0, W: 412, H: 915, s: 2, x: 0, y: 0, clock: 0, data: null, paint: null }, touch = new Map(); let g = null, own = 0, pinch = 0;
+  v.resize = (W, H) => { v.W = W; v.H = H; touch.clear(); };
   /** Metres to the screen and back. */
   v.at = (x, y) => [v.W / 2 + (x - v.x) * v.s, v.H * 0.46 - (y - v.y) * v.s]; v.back = (px, py) => [v.x + (px - v.W / 2) / v.s, v.y - (py - v.H * 0.46) / v.s];
   const fit = () => { const x = g.x * M, y = g.y * M, xs = [x - 220, x + 220], ys = [y - 260, y + 260]; for (const [a, b] of g.track.slice(-6)) { xs.push(a * M); ys.push(b * M); } const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); v.x = (Math.max(...xs) + Math.min(...xs)) / 2; v.y = (Math.max(...ys) + Math.min(...ys)) / 2; v.s = clamp(Math.min(v.W / w, (v.H - 230) / h), 0.18, 1.6); };
-  v.start = (run, live = false) => { g = run; v.open = true; v.live = live; touch.clear(); if (live) { v.s = own || (v.H > v.W ? 2.6 : 2.2); v.x = g.x * M; v.y = g.y * M; } else fit(); }; v.stop = () => { v.open = false; touch.clear(); };
+  /** all: from far enough off to see where you have been. Otherwise as near as you last had it. */
+  v.start = (run, all = false) => { g = run; v.open = true; touch.clear(); v.off = [0, 0]; if (all) fit(); else v.s = own || (v.H > v.W ? 2.6 : 2.2); v.x = g.x * M; v.y = g.y * M; }; v.stop = () => { v.open = false; v.turning = false; touch.clear(); };
+  /** Moved by hand, so the raft is not in the middle. */
+  v.astray = () => Math.hypot(...v.off) * v.s > 70; v.centre = () => { v.off = [0, 0]; };
   /** Under sail the bottom of the screen is the wheel's. */
   v.strip = () => wheelHigh(v.W, v.H);
   v.down = (id, x, y) => { touch.set(id, { x, y, x0: x, y0: y, far: 0 }); if (touch.size === 2) pinch = 0; };
   v.move = (id, x, y) => {
     const t = touch.get(id); if (!t) return; const dx = x - t.x, dy = y - t.y; t.x = x; t.y = y; t.far = Math.max(t.far, Math.hypot(x - t.x0, y - t.y0)); const open = [...touch.values()];
     if (open.length === 2) { const q = Math.hypot(open[0].x - open[1].x, open[0].y - open[1].y); if (pinch) zoom(q / pinch); if (pinch || open.some(o => o.far > 9)) pinch = Math.max(20, q); return; }
-    if (!v.live && t.far > 9) { v.x -= dx / v.s; v.y += dy / v.s; }
+    if (t.far > 9) { v.off[0] -= dx / v.s; v.off[1] += dy / v.s; v.x -= dx / v.s; v.y += dy / v.s; }
   };
-  v.pinching = () => pinch > 0; const zoom = k => { v.s = clamp(v.s * k, v.live ? 0.8 : 0.18, 7); if (v.live) own = v.s; }; v.zoom = zoom;
+  v.pinching = () => pinch > 0; const zoom = k => { v.s = clamp(v.s * k, 0.18, 7); own = Math.max(0.8, v.s); }; v.zoom = zoom;
   /** Lifting a thumb. Says 'raft' or 'tap' when it was a tap: under sail that is for the hook, never for the course. */
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (!t || lost || t.far > 9) return null; const [rx, ry] = v.at(g.x * M, g.y * M);
-    return !v.live ? null : Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap';
+    return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap';
   };
 
   v.draw = (c, dt) => {
     v.clock += dt; const A = v.data = above(g), a = rad(A.raft.heading);
-    if (v.live) { const lead = 26 / v.s * (v.H > v.W ? 1 : 1.6), k = 1 - Math.exp(-dt * 3); v.x += (A.raft.x + Math.sin(a) * lead - v.x) * k; v.y += (A.raft.y + Math.cos(a) * lead - v.y) * k; }
+    { const lead = 26 / v.s * (v.H > v.W ? 1 : 1.6), k = 1 - Math.exp(-dt * 3); v.x += (A.raft.x + Math.sin(a) * lead + v.off[0] - v.x) * k; v.y += (A.raft.y + Math.cos(a) * lead + v.off[1] - v.y) * k; }
     if (v.paint?.(c, A, v)) over(c, A, v); else plain(c, A, v); if (!A.told) clues(c, A, v); words(c, v, A);
   };
   return v;
 }
 
-/** What stands over the map: the way back, the wind in the middle at the top, and north. */
+/** What stands over the map: the wind in the middle at the top, north, and the way back to the raft once you have moved the map. */
 export function drawMapHud(u, v, { down } = {}) {
-  const { W, safe } = u, out = [], y = u.top, A = v.data; if (!A) return out; windrose(u, u.tall ? W / 2 : (safe.left + topWide(u) + W - safe.right) / 2, u.tall ? y : safe.top, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, u.tall ? y + 30 : safe.top + 34, 17);
-  if (!v.live) { const b = { id: 'back', x: safe.left, y, w: 92, h: 42 }; out.push(b); u.button({ ...b, text: 'Raft', icon: 'back', down: down === 'back' }); } return out;
+  const { W, safe } = u, out = [], y = u.top, A = v.data; if (!A) return out; windrose(u, u.tall ? (safe.left + 150 + W - safe.right - 46) / 2 : (safe.left + topWide(u) + W - safe.right) / 2, u.tall ? y : safe.top, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, u.tall ? y + 30 : safe.top + 34, 17);
+  if (v.astray()) { const b = { id: 'centre', x: W - safe.right - 48, y: (u.tall ? y : safe.top) + 74, w: 48, h: 44 }; out.push(b); u.button({ ...b, icon: 'raft', down: down === 'centre' }); } return out;
 }
 const say = (c, t, x, y, size, color, weight = 500, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); }, dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.3); c.fill(); }, line = (c, x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
 const mix = (a, b, t) => a.map((q, i) => Math.round(q + (b[i] - q) * t)), rgb = (q, a = 1) => `rgba(${q.join(',')},${a})`;
@@ -112,17 +115,19 @@ export function raftAbove(c, r, x, y, s, clock, wind, tint = null) {
 }
 const TINT = { timber: [186, 154, 122], barrel: [122, 80, 78], copper: [196, 112, 78], iron: [150, 84, 66], float: [150, 200, 194], bundle: [150, 186, 198], plastic: [150, 186, 198], cord: [168, 172, 104], cloth: [206, 186, 170], water: [92, 158, 204], fish: [186, 196, 204], meal: [206, 134, 74], mussels: [84, 92, 148], clay: [176, 104, 82], sand: [220, 194, 142], rock: [142, 138, 156], hearth: [255, 156, 66], still: [196, 112, 78] };
 
+/** Where you are heading, and what the wind makes of it: a long, bright line where the sail pulls, a short dotted one where it doesn't. Gold means the wind takes you there. Where else it can take you is a faint light round the raft, brighter while you turn the wheel. */
+function way(c, v, A, rx, ry) {
+  const R = A.raft, a = rad(R.want), p0 = Math.max(24, R.length * 0.7 * v.s + 8), to = q => [rx + Math.sin(a) * q, ry - Math.cos(a) * q], q = clamp(R.speed / 2.6, 0, 1), good = R.sailing && Math.abs(turn(R.want - A.wind.to)) <= A.drives;
+  { const to = v.turning ? 1 : R.sailing ? 0.45 : 0; v.fan = (v.fan || 0) + (to - (v.fan || 0)) * 0.12; } if (v.fan > 0.01) { const w = rad(A.wind.to - 90), n = rad(A.drives), far = Math.min(v.W, v.H) * 0.4; for (let i = 0; i < 9; i++) { const k = 1 - i * 0.085, al = 0.05, g = c.createRadialGradient(rx, ry, p0 * 0.8, rx, ry, far); g.addColorStop(0, `rgba(255,226,160,${al * v.fan})`); g.addColorStop(1, 'rgba(255,226,160,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(rx, ry); c.arc(rx, ry, far, w - n * k, w + n * k); c.closePath(); c.fill(); } }
+  const end = p0 + 34 + 60 * q; c.lineCap = 'round'; for (const [col, extra] of [['rgba(12,17,25,.35)', 2.4], [good ? `rgba(255,214,138,${0.7 + 0.3 * q})` : 'rgba(255,250,236,.72)', 0]]) { c.strokeStyle = col; c.lineWidth = 1.8 + 1.2 * q + extra; c.setLineDash(q > 0.3 ? [] : [1, 8]); line(c, ...to(p0), ...to(end - 6)); c.setLineDash([]); c.save(); c.translate(...to(end)); c.rotate(a); c.beginPath(); c.moveTo(-6, 7); c.lineTo(0, 0); c.lineTo(6, 7); c.stroke(); c.restore(); }
+}
 /** What you marked yourself, the words, and under sail the sail to set. */
 function words(c, v, A) {
-  const { W, H, s } = v, [rx, ry] = v.at(A.raft.x, A.raft.y), ink = '#eef5ef';
-  if (!v.live) { c.strokeStyle = '#f0ddb0'; c.setLineDash([3, 5]); c.lineWidth = 1.8; c.beginPath(); for (const [x, y] of A.track) c.lineTo(...v.at(x, y)); c.stroke(); c.setLineDash([]); }
+  const { s } = v, [rx, ry] = v.at(A.raft.x, A.raft.y), wide = s < 1.3;   // wide: far enough off to be a chart
+  if (wide) { c.strokeStyle = '#f0ddb0'; c.setLineDash([3, 5]); c.lineWidth = 1.8; c.beginPath(); for (const [x, y] of A.track) c.lineTo(...v.at(x, y)); c.stroke(); c.setLineDash([]); }
   // Each sighting is a line from where you were. Where two cross, there is probably something.
-  for (const n of A.notes) { if (v.live && n.age > 1) continue; const a = rad(n.bearing), len = LONG[n.kind], [x0, y0] = v.at(n.x, n.y), [x1, y1] = v.at(n.x + Math.sin(a) * len, n.y + Math.cos(a) * len); c.strokeStyle = KIND[n.kind]; c.globalAlpha = Math.max(0.25, 0.85 - n.age * 0.16) * (v.live ? 0.5 : 1); c.lineWidth = 2; line(c, x0, y0, x1, y1); if (!v.live) say(c, SAY[n.kind], x1 + Math.sin(a) * 10, y1 - Math.cos(a) * 10, 12.5, KIND[n.kind], 600, Math.sin(a) > 0.35 ? 'left' : Math.sin(a) < -0.35 ? 'right' : 'center'); } c.globalAlpha = 1;
-  if (!v.live) for (const p of A.seen) { const [x, y] = v.at(p.x, p.y); c.strokeStyle = SPOT[p.kind]; c.lineWidth = 2; c.beginPath(); c.arc(x, y, Math.max(6, p.r * s), 0, 6.3); c.stroke(); const w = (p.trait ? TRAITS[p.trait].name : PLACES[p.kind]) + (p.locked ? ' · locked chest' : ''); c.fillStyle = '#04090c90'; c.font = `600 13.5px ${FONT}`; const tw = c.measureText(w).width, tx = x + Math.max(6, p.r * s) + 6; c.beginPath(); c.roundRect(tx - 4, y - 11, tw + 8, 22, 8); c.fill(); say(c, w, tx, y, 13.5, SPOT[p.kind], 600); }
+  for (const n of A.notes) { if (!wide && n.age > 1) continue; const a = rad(n.bearing), len = LONG[n.kind], [x0, y0] = v.at(n.x, n.y), [x1, y1] = v.at(n.x + Math.sin(a) * len, n.y + Math.cos(a) * len); c.strokeStyle = KIND[n.kind]; c.globalAlpha = Math.max(0.25, 0.85 - n.age * 0.16) * (wide ? 1 : 0.5); c.lineWidth = 2; line(c, x0, y0, x1, y1); if (wide) say(c, SAY[n.kind], x1 + Math.sin(a) * 10, y1 - Math.cos(a) * 10, 12.5, KIND[n.kind], 600, Math.sin(a) > 0.35 ? 'left' : Math.sin(a) < -0.35 ? 'right' : 'center'); } c.globalAlpha = 1;
+  if (wide) for (const p of A.seen) { const [x, y] = v.at(p.x, p.y); c.strokeStyle = SPOT[p.kind]; c.lineWidth = 2; c.beginPath(); c.arc(x, y, Math.max(6, p.r * s), 0, 6.3); c.stroke(); const w = (p.trait ? TRAITS[p.trait].name : PLACES[p.kind]) + (p.locked ? ' · locked chest' : ''); c.fillStyle = '#04090c90'; c.font = `600 13.5px ${FONT}`; const tw = c.measureText(w).width, tx = x + Math.max(6, p.r * s) + 6; c.beginPath(); c.roundRect(tx - 4, y - 11, tw + 8, 22, 8); c.fill(); say(c, w, tx, y, 13.5, SPOT[p.kind], 600); }
   if (A.raft.length * s < 14) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1.6; c.beginPath(); c.arc(rx, ry, 13, 0, 6.3); c.stroke(); }   // too small to find by itself
-  // The way you mean to go, gold where the wind takes you there. Where else it can take you lies round the raft, as a faint light.
-  const a = rad(A.raft.want), p0 = Math.max(24, A.raft.length * 0.7 * s + 8), off = Math.abs(((A.raft.want - A.wind.to + 540) % 360) - 180), good = off <= A.drives;
-  if (v.live && A.raft.sailing) { const R = p0 + 58, to = rad(A.wind.to) - Math.PI / 2; for (const [k, al] of [[1, 0.05], [0.9, 0.05], [0.8, 0.05], [0.68, 0.05], [0.5, 0.05]]) { const h = rad(A.drives * k), q = c.createRadialGradient(rx, ry, p0 * 0.8, rx, ry, R); q.addColorStop(0, 'rgba(255,226,160,0)'); q.addColorStop(0.35, `rgba(255,226,160,${al})`); q.addColorStop(1, 'rgba(255,226,160,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(rx, ry); c.arc(rx, ry, R, to - h, to + h); c.closePath(); c.fill(); } }
-  c.strokeStyle = good && A.raft.sailing ? '#ffd68a' : '#ffffffb0'; c.lineWidth = good ? 2.4 : 2; c.setLineDash([2, 7]); line(c, rx + Math.sin(a) * p0, ry - Math.cos(a) * p0, rx + Math.sin(a) * (p0 + 44), ry - Math.cos(a) * (p0 + 44)); c.setLineDash([]); c.save(); c.translate(rx + Math.sin(a) * (p0 + 52), ry - Math.cos(a) * (p0 + 52)); c.rotate(a); c.beginPath(); c.moveTo(-6, 6); c.lineTo(0, -2); c.lineTo(6, 6); c.stroke(); c.restore();
-  if (v.live && v.bite) { c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.beginPath(); c.arc(rx, ry, 26 + 4 * Math.sin(v.clock * 10), 0, 6.3); c.stroke(); }
+  way(c, v, A, rx, ry);
 }

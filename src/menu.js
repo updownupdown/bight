@@ -39,10 +39,10 @@ export function drawMenu(u, c, s) {
     u.button({ ...put({ id: 'unask', x, y: bottom, w, h: big }), text: 'Keep this voyage', kind: 'main', down: s.down === 'unask' }); return out;
   }
 }
-/** Under the top bar while you play: the way to the map and back under sail, and Dev mode's button. s: { phase, above, why }. */
+/** Under the top bar while you play: the way to the map and back under sail, and Dev mode's button. s: { phase, above, chart, why }. chart: the map was opened from the deck, and closes to it. */
 export function drawTop(u, c, s) {
   const y = u.top, out = [];
-  if (s.phase === 'sail') { const a = { id: 'over', x: u.safe.left, y, w: 48, h: 44 }; out.push(a); u.button({ ...a, icon: s.above ? 'deck' : 'map' }); }
-  if (s.dev) { const x = u.safe.left + (s.phase === 'sail' ? 56 : 0); if (s.phase === 'deck') { const q = { id: 'devs', x, y, w: 88, h: 44 }; out.push(q); u.button({ ...q, text: 'Dev', icon: 'dev', down: s.down === 'devs' }); } else u.pill('Dev', s.phase === 'dive' ? u.safe.left : x, s.phase === 'dive' ? u.H - u.safe.bottom - 6 : y + 22, 'gold'); }
+  let left = u.safe.left; if (s.phase === 'sail') { const b = { id: 'leave', x: left, y, w: 92, h: 44 }; out.push(b); u.button({ ...b, text: 'Raft', icon: 'back', down: s.down === 'leave' }); left += 100; if (!s.chart) { const a = { id: 'over', x: left, y, w: 48, h: 44 }; out.push(a); u.button({ ...a, icon: s.above ? 'deck' : 'map', down: s.down === 'over' }); left += 56; } }
+  if (s.dev) { const x = left; if (s.phase === 'deck') { const q = { id: 'devs', x, y, w: 88, h: 44 }; out.push(q); u.button({ ...q, text: 'Dev', icon: 'dev', down: s.down === 'devs' }); } else u.pill('Dev', s.phase === 'dive' ? u.safe.left : x, s.phase === 'dive' ? u.H - u.safe.bottom - 6 : y + 22, 'gold'); }
   if (s.why) u.text('Plain version', u.safe.left, u.H - 9, { size: 11, tone: 'gold' }); return out;
 }

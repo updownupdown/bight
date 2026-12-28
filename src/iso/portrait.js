@@ -4,7 +4,7 @@ import { SIZE, makeMesh } from './mesh.js';
 import { MODELS } from './models.js';
 import { PIECES } from './pieces.js';
 import { THINGS3 } from './things.js';
-const AS = { box: 'chest', section: 'deckstep', deck: 'deckstep', glass: 'float', bottles: 'bundle', bundles: 'bundle', boil: 'still', raw: 'fish', floats: 'barrel', keel: 'iron', hull: 'plastic', crates: 'chest' };
+const AS = { siltjar: 'silt', box: 'chest', section: 'deckstep', deck: 'deckstep', glass: 'float', bottles: 'bundle', bundles: 'bundle', boil: 'still', raw: 'fish', floats: 'barrel', keel: 'iron', hull: 'plastic', crates: 'chest' };
 /** From where a thing is seen, where it isn't the usual way: a turn, and how steep. */
 const VIEW = { goggles: [0.35, 0.42], sail2: [0.45, 0.30], log: [0.3, 0.3], star: [0.35, 0.3], line: [0.4, 0.3], bedroll: [0.9, 0.75], skin: [0.6, 0.9], fins: [0.5, 0.95], fish: [0.3, 0.3], net: [0.3, 0.3], air: [0.6, 0.45] };
 const LIGHT = (l => l.map(v => v / Math.hypot(...l)))([-0.62, 0.42, 0.80]), HIGH = [255, 244, 226], LOW = [96, 104, 140];
