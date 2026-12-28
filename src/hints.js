@@ -29,10 +29,10 @@ export const HINTS = [
   { id: 'looked', text: () => 'The lines on your map point to what you saw from up here.' },
   // ---- under sail
   { id: 'wind', times: 3, when: s => s.sail?.pull && s.sail.t > 0.6 && s.sail.pull.power < 0.12, text: s => (s.g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can\'t sail into the wind. Turn the way the streamer blows.') },
-  { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above || s.iso ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },
+  { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above || s.iso ? 'Slide the sail in the middle of the wheel until it fills.' : 'Drag the sail until it fills.') },
   { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
   { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
-  { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above || (s.iso && !s.watch) ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
+  { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above || (s.iso && !s.watch) ? 'Turn the wheel to steer.' : 'Drag the sky to steer.') },
   // ---- fishing
   { id: 'cast', when: s => ['ready', 'load'].includes(s.fish?.stage), text: () => 'Your thumb tips the rod. Bring it back, then swing it forward to cast.' },
   { id: 'strike', times: 3, when: s => s.fish && ['look', 'come'].includes(s.fish.fish.find(q => q.mood === 'come')?.mood), text: () => 'Small tugs are nibbles. Raise the rod quickly when it bends hard.' },

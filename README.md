@@ -1,6 +1,6 @@
 # Bight
 
-A 2D raft and diving game for phones, at an early stage. What is here is one whole day that repeats: read the sea, sail, gather, dive, and work through the evening. The numbers, the look and the story are all still open.
+A 2D raft and diving game for phones, at an early stage. What is here is days that run into each other: read the sea, sail, gather, dive, build and sleep. The numbers, the look and the story are all still open.
 
 **Try it:** https://updownupdown.github.io/bight/ (made for a phone, held either way, and it can be installed)
 
@@ -8,7 +8,7 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 
 - **The raft.** You see it from above and walk about on it: slide a thumb to walk, further out to run, or tap what you want to use. Dive from any edge. Two fingers zoom, and pinching far out opens the map.
 - **Morning: read and choose.** Press Look out and drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
-- **Sail.** Tap Sail at the mast. A raft runs before the wind, and goes well only when the sail is set to it. Hold a thumb where you want to go and slide along the bottom for the sail. On the map, long, bright streaks on the water are stronger wind.
+- **Sail.** Tap Sail at the mast. A raft runs before the wind, and goes well only when the sail is set to it. Turn the wheel to steer, and slide the sail in the middle of it until it fills. The band round the wheel is a compass: light where the wind drives you, dark where it is against you. Round the rim stand the places in sight. You can sail day and night. On the map, long, bright streaks on the water are stronger wind.
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better.
 - **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a thing to see what it is and what you can do with it. Hold it and drag to move it between bag, chests and belt; the place it would land lights up. The arrow empties the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one.
 - **Build.** The raft from straight above, with the world at a standstill. Choose a piece and where it goes, or tap what is there to move, turn or remove it, squares of deck included; all of it comes back, and the last step can be undone. What you don't know yet is learned right there. Only finds are asked for, no time.
@@ -18,7 +18,7 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
-- **Evening.** Eat raw, or cook over a hearth for a full day's food. Drink. Take finds apart to learn a step of the tech tree, then make it. A night is too short for everything.
+- **Time.** The sphere at the top turns with the day. One clock runs everything: food, water, fish, rain, fires and the wind. Night forbids nothing, but you see less, and hunters come nearer. Sleep when you like once it is late, or after a long time awake; without sleep you tire and slow down. Eat raw, or cook over a hearth for more. Take finds apart to learn a step of the tech tree.
 - **The raft carries it all.** A heavy load slows it, and that is all: it never sinks and never loses a thing. More deck carries more, and is a little slower.
 
 Going hungry or thirsty costs breath the next day. It never kills you.
@@ -43,11 +43,13 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | `src/site.js`, `src/dive.js` | A place to dive, and one dive in it |
 | `src/deck.js`, `store.js`, `things.js` | The raft as squares you walk on, what stands on it, the chests, and what everything weighs |
 | `src/deckview.js`, `src/iso/` | Where you look at it from, and the full look from above |
+| `src/clock.js` | Time: the day, food and water, being tired, and sleep |
 | `src/raft.js` | The raft of older voyages, seen from the side. `fromSide` in `deck.js` moves them over |
 | `src/tech.js` | The tech tree, as data |
 | `src/above.js` | The sea from above as plain data, in metres and true to scale |
 | `src/draw.js`, `seaview.js`, `aboveview.js` | Plain drawings of the dive, the deck and the view from above |
 | `src/chestview.js`, `buildview.js`, `treeview.js` | The chest, the build menu and the tech tree. `touch.js` is how a thumb taps and scrolls in them |
+| `src/hud.js` | What stands on the glass everywhere: the sphere, the bars, the bag at the top, and the wheel |
 | `src/build.js` | What can be built, as plain data |
 | `src/input.js`, `sound.js`, `main.js` | Thumbs, a little sound, and the loop |
 | `src/bot.js` | A diver that plays by itself, to test the numbers |
