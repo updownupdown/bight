@@ -1,5 +1,6 @@
 // Someone who walks an island by themselves, to test that everything on it can be reached and is worth the day it takes.
 import { hasRoom } from '../src/things.js';
+import { feller } from '../src/chop.js';
 const REST = { x: 0, y: 0 };
 /** Which way to push to get nearer to a place. */
 export function toward(w, x, y) {
@@ -10,7 +11,7 @@ export function toward(w, x, y) {
 }
 /** Walks to one thing and does what there is to do there. Says whether it worked. */
 export function reach(w, it, step, most = 90) {
-  for (let i = 0; i < most * 60; i++) { if (w.near === it && !w.work && !w.climb && !w.hop && Math.abs(it.x - w.x) < 0.9) { if (['locked', 'full'].includes(w.can())) return false; const had = it.left; for (let k = 0; k < 500 && (had === undefined ? w.isle.things.includes(it) : it.left === had && (had !== Infinity || k < 60)); k++) step({ x: 0, y: 0, hold: true }); step({ x: 0, y: 0 }); return true; } if (Math.abs(it.x - w.x) < 0.3 && w.near && w.near !== it && w.near.kind !== 'raft' && Math.abs(it.y - w.y) < 1.2 && w.can() === 'take') { for (let k = 0; k < 40; k++) step({ x: 0, y: 0, hold: true }); } step(toward(w, it.x, it.y)); if (w.done || !w.isle) return false; } return false;
+  for (let i = 0; i < most * 60; i++) { if (w.near === it && !w.work && !w.climb && !w.hop && Math.abs(it.x - w.x) < 0.9) { if (['locked', 'full'].includes(w.can())) return false; if (it.kind === 'tree') { let was = false; for (let k = 0; k < 60 * 30 && it.left > 0; k++) { was = w.chop ? feller(w.chop, was) : !was; step({ x: 0, y: 0, hold: was }); } for (let k = 0; k < 90; k++) step({ x: 0, y: 0 }); return !(it.left > 0); } const had = it.left; for (let k = 0; k < 500 && (had === undefined ? w.isle.things.includes(it) : it.left === had && (had !== Infinity || k < 60)); k++) step({ x: 0, y: 0, hold: true }); step({ x: 0, y: 0 }); return true; } if (Math.abs(it.x - w.x) < 0.3 && w.near && w.near !== it && w.near.kind !== 'raft' && Math.abs(it.y - w.y) < 1.2 && w.can() === 'take') { for (let k = 0; k < 40; k++) step({ x: 0, y: 0, hold: true }); } step(toward(w, it.x, it.y)); if (w.done || !w.isle) return false; } return false;
 }
 /** One trip: takes what is wanted most for the way, and comes back. want(kind) says how much. */
 export function trip(g, want = () => 1) {

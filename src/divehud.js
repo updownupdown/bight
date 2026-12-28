@@ -32,9 +32,9 @@ export function drawDive(u, g, o) {
   return out;
 }
 
-/** Under sail: hook, line and anchor. lift: how much of the bottom is taken by the sail strip in the view from above. */
+/** Under sail: hook and anchor. lift: how much of the bottom is taken by the sail strip in the view from above. */
 export function drawSail(u, g, o) {
   if (!o.buttons) return []; const { W, H, safe } = u, s = g.sail, out = [], R = 38, x = W - safe.right - R - 6, y = H - (o.lift || safe.bottom) - R - 26, put = (id, px, py, r, a) => { u.round({ x: px, y: py, r, ...a, down: o.down === id }); if (!a.off && !a.idle) out.push({ id, x: px - r - 5, y: py - r - 5, w: r * 2 + 10, h: r * 2 + 10, quick: true }); };
-  const it = g.reach(), bite = g.line.bite > 0; put(bite ? 'line' : 'hook', x, y, R, bite ? { icon: 'handline', text: 'Pull', hot: true } : s.hook ? { kind: s.hook.it.kind, text: 'Hook', off: true } : it ? { kind: it.kind, text: 'Hook' } : { icon: 'hook', idle: true });
-  const r = 28; put('anchor', x - R - r - 16, y + R - r, r, { icon: 'anchor', text: 'Anchor', hot: !!s.near }); if (!bite) put('line', x + R - r, y - R - r - 28, r, { icon: 'handline', text: 'Line', on: g.line.out }); return out;
+  const it = g.reach(); put('hook', x, y, R, s.hook ? { kind: s.hook.it.kind, text: 'Hook', off: true } : it ? { kind: it.kind, text: 'Hook' } : { icon: 'hook', idle: true });
+  const r = 28; put('anchor', x - R - r - 16, y + R - r, r, { icon: 'anchor', text: 'Anchor', hot: !!s.near }); return out;
 }

@@ -62,7 +62,7 @@ export const STEPS = [
 
   // ---- food: enough to stop thinking about it
   { id: 'raw', path: 'food', row: 0, col: 0, name: 'Raw food', now: 'fish', start: true, does: 'Half a day\'s food. Eat two, or stay a little hungry.', cost: 'Hunger shortens your breath the next day.', how: 'Open the chest, choose food, and eat.' },
-  { id: 'handline', path: 'food', row: 0, col: 1, name: 'Hand line', now: true, start: true, does: 'Fishes over the stern while you sail, and through the night.', cost: 'You have to see it pull, and be quick.', how: 'Tap the line at the stern. Tap again when it jerks.' },
+  { id: 'handline', path: 'food', row: 0, col: 1, name: 'Hand line', now: true, start: true, does: 'Fish from the raft wherever it lies. The big ones come up at dawn and dusk.', cost: 'It takes a part of the day, and a strong fish can snap the line.', how: 'Tap Fish at the stern.' },
   { id: 'smoked', path: 'food', row: 2, col: 0, name: 'Smoking rack', needs: ['hearth', 'lashings'], study: f('fish 2', 'cord'), build: f('timber 2', 'cord'), does: 'Fish that keeps, so you can pass poor water without stopping.', cost: 'A tall rack makes the raft top-heavy.' },
   { id: 'trap', path: 'food', row: 2, col: 1, name: 'Fish trap', needs: ['lashings'], study: f('cord 2', 'timber'), build: f('cord 3', 'timber', 'rock'), does: 'Leave it on a ledge and find it full on a later dive.', cost: 'Only pays if you stay, and must be hauled up.' },
   { id: 'net', path: 'food', row: 4, col: 1, name: 'Drag net', needs: ['trap', 'bundles'], study: f('cord 3', 'plastic'), build: f('cord 5', 'plastic 2', 'rock 3'), does: 'Food for days in one crossing.', cost: 'It slows you, and a full net can tip the raft.' },

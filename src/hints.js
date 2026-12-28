@@ -14,7 +14,8 @@ export const HINTS = [
   { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
   { id: 'locked', text: () => 'An iron bar would open this.' },
   { id: 'glow', text: () => 'Glowing things brighten your jar.' },
-  { id: 'hold', when: s => (s.d?.near && s.d.near.kind !== 'chest') || (s.walk?.near && s.walk.near.kind !== 'raft'), text: s => (s.hands ? 'Hold the button until the ring closes.' : 'Hold your other thumb down until the ring closes.') },
+  { id: 'chop', times: 2, when: s => !!s.walk?.chop, text: () => 'Swing as the mark meets the notch. The tree falls away from you.' },
+  { id: 'hold', when: s => (s.d?.near && s.d.near.kind !== 'chest') || (s.walk?.near && !['raft', 'tree'].includes(s.walk.near.kind)), text: s => (s.hands ? 'Hold the button until the ring closes.' : 'Hold your other thumb down until the ring closes.') },
   { id: 'air', when: s => s.d && s.d.way > 4, text: () => 'At the white mark, you have just enough air to get back up.' },
   { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Tap one in your bag to drop it.') },
   { id: 'light', when: s => s.d && pull(s.d) < -2.5, text: () => 'Barrels and floats lift you.' },
@@ -23,7 +24,7 @@ export const HINTS = [
   // ---- ashore on foot
   { id: 'walk', when: s => s.walk && s.walk.far < 4, text: () => 'Slide a thumb to walk.' },
   { id: 'vine', when: s => s.walk?.on === 'ground' && s.walk.isle.climbs.some(c => Math.abs(c.x - s.walk.x) < 1.2 && Math.abs(c.foot - s.walk.y) < 0.8), text: () => 'Push up to climb.' },
-  { id: 'daylight', when: s => s.walk && s.walk.back() > 9 && !s.g.night, text: () => 'At the white mark, you have just enough daylight to walk back.' },
+  { id: 'daylight', when: s => s.walk && !s.walk.chop && s.walk.back() > 9 && !s.g.night, text: () => 'At the white mark, you have just enough daylight to walk back.' },
   { id: 'looked', text: () => 'The lines on your map point to what you saw from up here.' },
   { id: 'darkout', when: s => s.walk && s.g.hour > 19.4, text: () => 'Sleep out here, and you wake hungry, thirsty and short of breath.' },
   // ---- under sail
@@ -32,7 +33,10 @@ export const HINTS = [
   { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
   { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
   { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
-  { id: 'fish', when: s => s.sail && s.g.line.out, text: () => 'Pull the line in when it jerks.' },
+  // ---- fishing
+  { id: 'cast', when: s => s.fish?.stage === 'ready', text: () => 'The dark shapes are fish. Hold, and let go to cast at one.' },
+  { id: 'fish', times: 3, when: s => s.fish && ['wait', 'bite'].includes(s.fish.stage), text: () => 'Small dips are only nibbles. Strike when the float goes under.' },
+  { id: 'fight', times: 3, when: s => s.fish?.stage === 'fight', text: () => 'Hold to pull it in. Ease off while it runs, or the line snaps.' },
   { id: 'gusts', when: s => s.sail && s.above && s.sail.t > 14, text: () => 'Bright streaks are stronger wind.' },
   // ---- on the map
   { id: 'turn', when: s => s.sheet === 'chart', text: () => 'Tap the map to face that way.' },
@@ -80,7 +84,7 @@ export function makeHints(keep, save = () => {}) {
     know: (g, old = {}) => {
       const has = (yes, ...ids) => yes && v.learn(...ids), far = g.day > 1 || g.count.hooked > 0 || g.track.length > 1;
       has(old.steer2 || g.day > 1, 'swim', 'dive'); has(old.take || g.day > 1, 'air', 'climb', 'heavy', 'light'); has(old.rock, 'rockdrop'); has(old.rocks, 'rock'); has(old.air, 'air'); has(old.locked, 'locked'); has(g.jar > 1, 'glow');
-      has(old.sailed || far, 'sail', 'look', 'near'); has(old.steer, 'steer'); has(old.trim, 'trim', 'wind'); has(old.hook || g.count.hooked, 'hook'); has(old.gusts, 'gusts'); has(old.note || g.notes.length, 'mark'); has(old.look, 'look'); has(g.count.fish > 0, 'fish'); has(old.chart, 'turn');
+      has(old.sailed || far, 'sail', 'look', 'near'); has(old.steer, 'steer'); has(old.trim, 'trim', 'wind'); has(old.hook || g.count.hooked, 'hook'); has(old.gusts, 'gusts'); has(old.note || g.notes.length, 'mark'); has(old.look, 'look'); has(old.chart, 'turn');
       has(old.build || g.raft.width > 5.9 || g.raft.under.length, 'build', 'place'); has(old.tree || g.count.studied, 'learn'); has(g.day > 1, 'eat', 'glows'); has(Object.values(g.seen).some(p => p.kind === 'island'), 'errand');
     },
   }; return v;

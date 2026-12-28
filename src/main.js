@@ -19,6 +19,7 @@ import { drawBar, drawGear, barHeight, gearHeight } from './bar.js';
 import { hours } from './plain.js';
 import { askName } from './namebox.js';
 import { drawDive, drawSail } from './divehud.js';
+import { drawFishHud } from './fishview.js';
 import { makeHints } from './hints.js';
 import { makeDev } from './devview.js';
 import { drawIsle } from './isleview.js';
@@ -28,7 +29,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
 view.sea = makeSeaView(view);
@@ -45,7 +46,7 @@ const short = () => (g.phase === 'dive' ? g.dive.near && g.dive.work : g.phase =
 /** You are away from the raft: under water, or on land. */
 const afoot = () => g.phase === 'dive' || g.phase === 'ashore';
 /** A test voyage is kept apart, and never touches the real one. */
-const log = () => (dev.on ? 'bight-dev' : 'bight-run'), save = () => { if (g.phase === 'deck' || g.phase === 'ashore') write(log(), g.save()); }, before = () => `${log()}-old`;
+const log = () => (dev.on ? 'bight-dev' : 'bight-run'), save = () => { if (g.phase === 'deck' || g.phase === 'ashore' || g.phase === 'fish') write(log(), g.save()); }, before = () => `${log()}-old`;
 /** A new sea. The voyage so far is put away, and can be gone back to until the next one. */
 function newSea() { save(); const old = read(log()); if (old && (old.day > 1 || old.hour > 6.2)) write(before(), old); fresh(); save(); menu = asking = false; lastDay = null; holdNew = 0; pressed = null; }
 function lastSea() { save(); const now = read(log()), old = read(before()); if (!old) return; fresh(old); write(before(), now); save(); asking = false; lastDay = null; }
@@ -69,7 +70,7 @@ addEventListener('resize', resize);
 const panel = () => (chest.open ? chest : build.open ? build : devs.open ? devs : null), sheet = () => (tree.open ? tree : chart.open && !chart.live ? chart : null), px = x => (x - view.cam.x) * view.px + W / 2, py = y => (y - view.cam.y) * view.px + H * view.anchor;
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); sound.start(); const [x, y] = point(e), id = e.pointerId;
-  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true, performance.now()]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return; if (sheet()) return sheet().down(id, x, y);
+  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true, performance.now()]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return; if (sheet()) return sheet().down(id, x, y); if (g.phase === 'fish') { pressed = [id, 'act', true, performance.now()]; return; }
   if (panel()) return beside(id, x, y); if (chart.live && chart.open) return chart.down(id, x, y); if (afoot()) return input.down(id, x, y); above(id, x, y);
 });
 cv.addEventListener('pointermove', e => {
@@ -91,7 +92,7 @@ addEventListener('pointerup', () => sound.start());   // on a touch screen, soun
 for (const n of ['contextmenu', 'touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
   if (e.repeat) return; sound.start(); if (sheet()) { if (e.key === 'Escape') close(); return; } if (panel() && e.key === 'Escape') return closePanel(); const deck = g.phase === 'deck' && !menu;
-  if (e.key === 'Enter') { if (menu) press('play'); else if (deck) press('dive'); } else if (e.key === 'g' && deck) press('land'); else if (e.key === 'n' && deck) press('sail'); else if (e.key === 'n' && g.phase === 'sail') press('anchor'); else if (e.key === 'z' && deck) press('sleep'); else if (e.key === 't') openTree(); else if (e.key === 'i') openPanel(chest); else if (e.key === 'b') openPanel(build); else if (e.key === 'c') openChart(); else if (e.key === 'v') press('over'); else if (e.key === '+' || e.key === '=') chart.zoom(1.25); else if (e.key === '-') chart.zoom(0.8); else if (e.key === 'l') press('line'); else if (e.key === 'h' && g.sail) g.hookAt(g.sail.drift.find(d => Math.abs(d.x) < 6)); else if (e.key === 'Escape') press('menu'); else input.press(e.key);
+  if (e.key === 'Enter') { if (menu) press('play'); else if (deck) press('dive'); } else if (e.key === 'g' && deck) press('land'); else if (e.key === 'n' && deck) press('sail'); else if (e.key === 'n' && g.phase === 'sail') press('anchor'); else if (e.key === 'z' && deck) press('sleep'); else if (e.key === 't') openTree(); else if (e.key === 'i') openPanel(chest); else if (e.key === 'b') openPanel(build); else if (e.key === 'c') openChart(); else if (e.key === 'v') press('over'); else if (e.key === '+' || e.key === '=') chart.zoom(1.25); else if (e.key === '-') chart.zoom(0.8); else if (e.key === 'f') press('fish'); else if (e.key === 'h' && g.sail) g.hookAt(g.sail.drift.find(d => Math.abs(d.x) < 6)); else if (e.key === 'Escape') press('menu'); else input.press(e.key);
 });
 addEventListener('keyup', e => input.release(e.key));
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); if (document.hidden) { input.clear(); save(); if (g.phase !== 'deck') menu = true; } });
@@ -105,7 +106,7 @@ function openChart() { if (g.phase !== 'deck') return; if (chart.open) return cl
 function shut() { const was = tree.open; tree.stop(); if (!chart.live) chart.stop(); if (was) save(); }
 /** Under sail, from above: what a tap there does. */
 function over(did, x, y) {
-  if (did === 'anchor') return press('anchor'); if (did !== 'raft' && did !== 'tap') return; if (g.line.bite > 0 && did === 'raft') return g.pullLine();
+  if (did === 'anchor') return press('anchor'); if (did !== 'raft' && did !== 'tap') return;
   const near = chart.data?.drift.map(d => { const [a, b] = chart.at(d.x, d.y); return [d.it, Math.hypot(a - x, b - y)]; }).filter(q => did === 'raft' || q[1] < 44).sort((a, b) => a[1] - b[1]).find(q => g.hookAt(q[0])); if (near) hints.learn('hook');
 }
 function close() { if (!sheet()) return; shut(); if (globalThis.history?.state?.sheet) { skip++; history.back(); } }
@@ -126,7 +127,7 @@ function beside(id, x, y) { const q = panel(), a = q.area; if (a && x >= a.x && 
 // ---- above water: what a thumb lands on
 const local = (x, y) => { const [wx, wy] = view.toWorld(x, y), r = g.raft, dy = wy - (r.low - 0.62), k = Math.cos(-r.tilt), s = Math.sin(-r.tilt); return [wx * k - dy * s, -(wx * s + dy * k)]; };
 function above(id, x, y) {
-  const sail = g.phase === 'sail', r = g.raft, level = view.sea.level(); if (g.line.bite > 0 && Math.hypot(x - px(-r.width / 2 - 1), y - py(r.low - 1.8)) < 62) { g.pullLine(); return; }
+  const sail = g.phase === 'sail', r = g.raft, level = view.sea.level();
   if (sail) { let near = null, bd = 48; for (const it of g.sail.drift) { const q = Math.hypot(px(it.x) - x, (py(0) - y) * 0.7); if (q < bd) { bd = q; near = it; } } if (near) { if (g.hookAt(near)) hints.learn('hook'); else sound.play({ type: 'no' }); return; } }
   const first = view.sea.marks(g).find(m => m.first && Math.abs(px(m.x) - x) < m.wide * view.px && Math.abs(py(m.y) - y) < m.high * view.px); if (first) { mark = { id, m: first, x, y }; return; }
   if (!sail && piecesAt(id, x, y)) return;
@@ -170,7 +171,7 @@ function stow(all) { for (const it of all) g.raft.stow(it); sound.play({ type: '
 // ---- buttons and words
 function press(id, m = {}) {
   if (id === 'play') { menu = false; if (!begun) { begun = true; const el = document.documentElement; if (!matchMedia('(display-mode: fullscreen)').matches && navigator.maxTouchPoints) el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } }
-  if (id === 'menu') { menu = !menu; asking = false; } if (id === 'ask') asking = true; if (id === 'unask') asking = false; if (id === 'lastsea') lastSea(); if (id === 'back') close(); if (id.startsWith('wear:')) { if (!g.swap(id.slice(5))) sound.play({ type: 'no' }); else save(); } if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') hints.again(); if (id === 'dev') switchDev();
+  if (id === 'menu') { menu = !menu; asking = false; } if (id === 'ask') asking = true; if (id === 'unask') asking = false; if (id === 'lastsea') lastSea(); if (id === 'back') { if (g.phase === 'fish') { g.stopFish(); save(); } else close(); } if (id.startsWith('wear:')) { if (!g.swap(id.slice(5))) sound.play({ type: 'no' }); else save(); } if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') hints.again(); if (id === 'dev') switchDev();
   if (g.phase === 'dive') { const d = g.dive; if (id === 'act' && (d.aim || !d.near || d.near.kind === 'chest')) d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', stacks(d.held)[+id.slice(3)]?.items.at(-1)); }
   if (g.phase === 'ashore') { const w = g.walk; if (id === 'act' && ['board', 'locked', 'full'].includes(w.can())) w.act(); if (id === 'letgo') w.letGo(); if (id.startsWith('bag')) w.letGo(stacks(w.held)[+id.slice(3)]?.items.at(-1)); }
   if (id === 'land') { closePanel(); note = null; if (g.land()) { input.clear(); view.cam.ready = false; view.flash = 0.8; } }
@@ -178,7 +179,7 @@ function press(id, m = {}) {
   if (id.startsWith('shape:')) { const to = id.slice(6); keep.shape = to === 'auto' ? null : to; store(); resize(); }
   if (id === 'sound') { keep.quiet = !keep.quiet; sound.set(!keep.quiet); store(); }
   if (id === 'dive') { hints.learn('dive'); closePanel(); note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
-  if (id === 'sail') { if (g.startSail()) { hints.learn('sail'); input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); } if (id === 'anchor') g.anchor(); if (id === 'line') g.toggleLine(); if (id === 'fetch') g.fetch(m.kind);
+  if (id === 'sail') { if (g.startSail()) { hints.learn('sail'); input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); } if (id === 'anchor') g.anchor(); if (id === 'fish' && g.canFish()) { closePanel(); note = null; input.clear(); g.startFish(); } if (id === 'fetch') g.fetch(m.kind);
   if (id === 'sleep') { shade = 1.6; g.sleep(); save(); }
 }
 const tell = (text, long = 3.4, hold = false) => { if (!note?.hold || hold) note = { text, t: long, hold }; };
@@ -187,25 +188,25 @@ const gain = (kind, n = 1, icon = null) => { const q = gains.find(q => q.kind ==
 /** News: only what nothing on the screen says already. What teaches is in hints.js. */
 function hear() {
   for (const e of g.events.splice(0)) {
-    if (e.type === 'anchored') chart.stop(); sound.play(e, g); const kind = e.it?.kind, T = e.type;
+    if (e.type === 'anchored') chart.stop(); sound.play(e.type === 'chop' && e.how !== 'fair' ? { ...e, type: `chop${e.how}` } : e, g); const kind = e.it?.kind, T = e.type; if (T === 'falling') { hints.learn('chop'); if (e.n > 1) tell(e.n > 2 ? 'Three in one!' : 'Two in one!', 2); else if (e.clean) tell('Clean cut: one more log.', 2); }
     if (T === 'take') hints.learn('hold'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save(); if (e.id) tell(e.id === 'rock' ? 'Diving rock' : techStep(e.id).name, 1.4); hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'climb') hints.learn('vine'); if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (T === 'hunted') hints.poke('hunted');
     if (T === 'aboard') { view.cam.ready = false; view.flash = 0.8; } if (T === 'looked') { if (e.n) gain(null, e.n, 'map'); hints.poke('looked'); } if (T === 'tools' && e.id) { tell(techStep(e.id).name, 2.6, true); gain(null, 1, iconOf(e.id)); } if (T === 'dawn' && e.out) { shade = 1.6; view.cam.ready = false; } if (['take', 'felled', 'looked', 'tools', 'opened', 'drop'].includes(T) && g.phase === 'ashore') save();
     if ((T === 'home' || T === 'aboard') && e.n) { openPanel(chest); unpack = 0.35; } if (T === 'blackout') { tell(e.lay ? 'You blacked out. Your finds are waiting down there.' : 'You blacked out.', 5, true); view.flash = 1; }
-    if (T === 'hooked' || T === 'landed') gain(kind); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', 2); if (T === 'toss' && kind && !chest.open) gain(kind, -1);
+    if (T === 'hooked') gain(kind); if (T === 'landed') { gain('fish', e.n); if (e.bone) gain('bone'); hints.learn('cast', 'fish', ...(e.size > 1 ? ['fight'] : [])); save(); } if (T === 'snapped') tell('The line snapped.', 1.8); if (T === 'slipped') tell('It got away.', 1.5); if (T === 'early') tell('Too early.', 1.3); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', 2); if (T === 'toss' && kind && !chest.open) gain(kind, -1);
     if (T === 'nowood') tell('No timber to burn.', 1.8); if (T === 'no' && e.why === 'last') tell('You need one chest.', 1.8); if (T === 'squall') tell('Squall!', 2, true); if (T === 'near') tell(TRAITS[e.place.trait].says, 4, true);
     if (T === 'anchored' && e.why !== 'dusk') tell(e.place ? TRAITS[e.place.trait].name : 'Too deep to dive here.', 2, true); if (T === 'dusk') tell('Dusk', 2.4, true);
-    if (T === 'dawn') { const d = g.breath() - BREATH - Math.min(3, g.raft.pots()) * 6, why = [e.hunger ? 'hungry' : '', e.thirst ? 'thirsty' : '', e.rough ? 'no rest' : '', g.well ? 'well fed' : ''].filter(Boolean).join(', '); if (e.fish) gain('fish'); if (e.rain || e.still) gain('water', (e.rain || 0) + (e.still ? 1 : 0)); const bits = [g.sky.rain ? 'Rain.' : '', d ? `${why[0].toUpperCase()}${why.slice(1)}: ${d > 0 ? '+' : '−'}${Math.abs(d)} s of air.` : ''].filter(Boolean); if (bits.length) tell(bits.join(' '), 4.5, true); }
+    if (T === 'dawn') { const d = g.breath() - BREATH - Math.min(3, g.raft.pots()) * 6, why = [e.hunger ? 'hungry' : '', e.thirst ? 'thirsty' : '', e.rough ? 'no rest' : '', g.well ? 'well fed' : ''].filter(Boolean).join(', '); if (e.rain || e.still) gain('water', (e.rain || 0) + (e.still ? 1 : 0)); const bits = [g.sky.rain ? 'Rain.' : '', d ? `${why[0].toUpperCase()}${why.slice(1)}: ${d > 0 ? '+' : '−'}${Math.abs(d)} s of air.` : ''].filter(Boolean); if (bits.length) tell(bits.join(' '), 4.5, true); }
     if (['fetched', 'home', 'blackout', 'anchored', 'cooked', 'boiled', 'ate', 'drank'].includes(T)) save();
   }
 }
 /** What the hints can see. */
-const scene = () => ({ g, d: g.phase === 'dive' ? g.dive : null, walk: g.phase === 'ashore' ? g.walk : null, sail: g.phase === 'sail' ? g.sail : null, hands: !keep.touch, above: chart.open && g.phase === 'sail', panel: chest.open ? 'chest' : build.open ? 'build' : devs.open ? 'dev' : null, sheet: tree.open ? 'tree' : chart.open && !chart.live ? 'chart' : null, ghost: build.open && !!build.ghost(), picked: build.open && !!build.picked, ready });
+const scene = () => ({ g, d: g.phase === 'dive' ? g.dive : null, walk: g.phase === 'ashore' ? g.walk : null, sail: g.phase === 'sail' ? g.sail : null, fish: g.phase === 'fish' ? g.fishing : null, hands: !keep.touch, above: chart.open && g.phase === 'sail', panel: chest.open ? 'chest' : build.open ? 'build' : devs.open ? 'dev' : null, sheet: tree.open ? 'tree' : chart.open && !chart.live ? 'chart' : null, ghost: build.open && !!build.ghost(), picked: build.open && !!build.picked, ready });
 /** What letting go would do, while something is in the hand. */
 const holding = () => (drag ? { eat: 'Eat', drink: 'Drink', cook: 'Cook' }[feeding()?.how] || '' : '');
 /** Words over the picture: news first, then a hint, with what you gained under them. */
 function words(dt, over = false) {
   const beside = over ? null : panel(), dive = afoot(), tall = view.tall, free = tall || !beside ? W : W - beside.size, say = shade > 0.4 || menu ? '' : note?.text || holding(), hint = shade > 0.4 || menu ? null : hints.now(dt, scene(), !!say), text = say || hint?.text;
-  const l = kit.safe.left + Math.min(330, W * 0.36) + 14, r = W - kit.safe.right - 62, close = tall && beside?.area && beside.area.y < kit.safe.top + 132, mid = dive && !tall ? (l + r) / 2 : close ? (kit.safe.left + W - kit.safe.right - 56) / 2 : free / 2, e = hint ? 28 : 0, room = (dive && !tall ? r - l - 28 : close ? W - kit.safe.left - kit.safe.right - 100 : free - (tall ? 56 : beside ? 90 : 330)) - e; let y = over ? kit.safe.top + (tree.open ? (tall ? 122 : 72) : 68) : chart.open ? kit.safe.top + 92 : dive ? kit.safe.top + (tall ? 130 : 22) : tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22);
+  const l = kit.safe.left + Math.min(330, W * 0.36) + 14, r = W - kit.safe.right - 62, close = tall && beside?.area && beside.area.y < kit.safe.top + 132, mid = dive && !tall ? (l + r) / 2 : close ? (kit.safe.left + W - kit.safe.right - 56) / 2 : free / 2, e = hint ? 28 : 0, room = (dive && !tall ? r - l - 28 : close ? W - kit.safe.left - kit.safe.right - 100 : free - (tall ? 56 : beside ? 90 : 330)) - e; let y = over ? kit.safe.top + (tree.open ? (tall ? 122 : 72) : 68) : chart.open ? kit.safe.top + 92 : g.phase === 'fish' ? kit.safe.top + (tall ? 70 : 112) : dive ? kit.safe.top + (tall ? 130 : 22) : tall ? kit.safe.top + 76 : kit.safe.top + (beside ? 66 : 22);
   if (close) y = kit.safe.top + 18;
   if (text) { const size = 16, parts = []; let row = ''; for (const w of text.split(' ')) { if (row && kit.wide(`${row} ${w}`, size, 600) > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); if (close && parts.length > 1) y -= 9; kit.toast(parts, mid, y, { a: say ? (note ? Math.min(1, note.t * 2) : 1) : hint.a, hint: !!hint }); y += parts.length * 22 + 26; }
   if (beside || over) gains = []; gains = gains.filter(q => (q.t -= dt) > 0); let x = mid - (gains.length - 1) * 44; for (const q of gains) { kit.gain(q, x, y - Math.max(0, 0.4 - q.t) * 30, Math.min(1, q.t * 2.5, (1.8 - q.t) * 8 + 0.2)); x += 88; }
@@ -225,8 +226,8 @@ function hud(dt) {
   const deck = g.phase === 'deck' && (!drag || !!beside) && shade < 0.4, foot = deck ? barHeight(kit) : 0; buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why, dev: dev.on, down: pressed?.[1] }));
   if (deck) lowBar(false);
   const thumb = pressed?.[2] ? pressed[1] : null, o = { buttons: !keep.touch, thumb: !!input.stick, down: thumb, t: view.clock };
-  if (g.phase === 'dive') buttons.push(...drawDive(kit, g, o)); if (g.phase === 'ashore') buttons.push(...drawWalk(kit, g, o)); if (g.phase === 'sail') buttons.push(...drawSail(kit, g, { ...o, lift: chart.open ? chart.strip() + (view.tall ? 0 : 4) : 0 }));
-  kit.W = W; if (g.phase === 'sail') { const w = view.tall ? 190 : 220; hours(kit, W / 2 - w / 2, kit.safe.top + (chart.open ? 48 : 16), w, 12, { hour: g.hour, paused: false }); } if (chart.open) buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] }));
+  if (g.phase === 'dive') buttons.push(...drawDive(kit, g, o)); if (g.phase === 'ashore') buttons.push(...drawWalk(kit, g, o)); if (g.phase === 'fish') buttons.push(...drawFishHud(kit, g, { ...o, press: pressed?.[1] })); if (g.phase === 'sail') buttons.push(...drawSail(kit, g, { ...o, lift: chart.open ? chart.strip() + (view.tall ? 0 : 4) : 0 }));
+  kit.W = W; if (g.phase === 'sail' || g.phase === 'fish') { const w = view.tall ? 190 : 220; hours(kit, W / 2 - w / 2 + (g.phase === 'fish' && view.tall ? 22 : 0), kit.safe.top + (chart.open ? 48 : 16), w, 12, { hour: g.hour, paused: false }); } if (chart.open) buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] }));
   if (beside) { beside.draw(kit, dt, view.tall ? foot : 0, gearHeight(kit) - barHeight(kit)); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
   if (deck && !(view.tall && (build.open || devs.open))) buttons.push(...drawGear(kit, g, { down: pressed?.[1] }));
   words(dt);
@@ -249,7 +250,7 @@ export function frame(now) {
   } else sound.tick(dt, g, 0, true);
   const h = input.hand; ui.thumb = afoot() ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.hold = 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.menu = menu; ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover(); ui.feed = feeding()?.at || null;
-  view.sea.hands = !keep.touch; toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.hands = !keep.touch; chart.menu = menu; chart.draw(cx, menu ? 0 : dt); } else if (g.phase === 'ashore') drawIsle(view, cx, g, ui, menu ? 0 : dt); else view.draw(cx, g, ui, menu ? 0 : dt); hud(dt); count(t0);
+  view.sea.hands = !keep.touch; toPicture(); if (chart.open && g.phase === 'sail') { chart.hands = !keep.touch; chart.menu = menu; chart.draw(cx, menu ? 0 : dt); } else if (g.phase === 'ashore') drawIsle(view, cx, g, ui, menu ? 0 : dt); else view.draw(cx, g, ui, menu ? 0 : dt); hud(dt); count(t0);
 }
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
 /** Dev mode's frame time: how often a picture comes, the longest wait, and how much of it is our own work. */

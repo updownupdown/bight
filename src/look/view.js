@@ -1,5 +1,6 @@
 // Bight's look: the same picture for lying still, sailing and diving, so one runs into the next.
 // It reads the game and never changes it. Where a phone can't do this, the plain drawing takes over.
+import { bend as rodBend } from '../fishview.js';
 import { clamp, lerp, ramp, seeded } from '../util.js';
 import { THINGS } from '../things.js';
 import { FREE, HULL } from '../raft.js';
@@ -109,7 +110,7 @@ export function makeView(newCanvas) {
       if (s.kind === 'surf') { const w = 26 * (0.5 + s.near) * mt; put('crest', a, b + 2 * mt, { sx: w / 0.48, sy: 1.2 * mt / 0.02 / 2, al: 0.3 + 0.45 * Math.max(0, Math.sin(t * 1.3)), far: 1, shine: 0.5 }); }
       if (s.kind === 'birds') { const way = s.place.seed % 2 ? 1 : -1, p = (t * 0.085 + s.place.seed * 0.37) % 1, u = s.way === 'from' ? p : 1 - p, bx = q.at(s.bearing + way * u * 58, g), by = y - 12 - u * rng * 0.5, z = 2.4 + 6 * u, al = Math.min(1, u * 9, (1 - u) * 9); for (let i = 0; i < 5; i++) { const [px, py] = M(bx + (i - 2) * z * 2.6, by + Math.abs(i - 2) * z * 0.8); put('bird', px, py, { sx: z * mt / 0.3, sy: z * mt / 0.3 * (0.7 + 0.6 * Math.sin(t * 9 + i)), al, far: 1, haze: 0.1, col: h > 16.5 || h < 8 ? [96, 78, 92, 255] : [104, 112, 116, 255] }); } s.sx = bx; s.sy = by; }
     }
-    if (g.place?.kind === 'island' && (g.phase === 'deck' || g.phase === 'dive')) { const z = Math.min(W * 0.3, 190, v.H * 0.37) * mt / 1.95, [a, b] = M(W / 2, y + 15); put('soft', a, b + 1 * mt, { sx: z * 9.5, sy: 0.26 * z, col: [232, 206, 156, 255], al: 0.8, far: 1, haze: 0.3 }); island(g.place, a, b, z, 0.34); }
+    if (g.place?.kind === 'island' && (g.phase === 'deck' || g.phase === 'dive' || g.phase === 'fish')) { const z = Math.min(W * 0.3, 190, v.H * 0.37) * mt / 1.95, [a, b] = M(W / 2, y + 15); put('soft', a, b + 1 * mt, { sx: z * 9.5, sy: 0.26 * z, col: [232, 206, 156, 255], al: 0.8, far: 1, haze: 0.3 }); island(g.place, a, b, z, 0.34); }
     const wet = g.phase === 'sail' && g.squall ? g.squall() : 0; if (wet > 0) for (let i = 0; i < 80; i++) { const a = (i * 97.3 + t * 900) % (Y(0) + 40), b = (i * 61.7 + a * 0.4) % W; rope([M(b + 8, a - 20), M(b, a)], 1.2 * mt, [206, 222, 226, 40 + 90 * Math.min(1, wet * 2)], { shine: 1 }); }
     if (rain) for (let i = 0; i < 46; i++) { const a = (i * 97.3 + t * 640) % (Y(0) + 40), b = (i * 61.7 + a * 0.16) % W, p = M(b, a - 16), r = M(b - 2.6, a); rope([p, r], 1 * mt, [206, 222, 222, 80], { shine: 1 }); }
     v.sea.signs = signs.filter(s => s.sx > -10 && s.sx < W + 10);
@@ -204,7 +205,7 @@ export function makeView(newCanvas) {
   let zoom = 1;
   v.resize = (W, Hh) => { plain.resize(W, Hh); v.fresh = true; };
   v.draw = (cx, g, ui, dt) => {
-    if (lost || !E || !['deck', 'dive', 'sail'].includes(g.phase)) return plain.draw(cx, g, ui, dt);
+    if (lost || !E || !['deck', 'dive', 'sail', 'fish'].includes(g.phase)) return plain.draw(cx, g, ui, dt);
     if (v.foot) { v.foot = false; v.fresh = true; } v.clock += dt; t = v.clock; v.dt = dt; const dive = g.phase === 'dive', sail = g.phase === 'sail', d = g.dive, r = g.raft, h = g.hour, was = v.cam.ready;
     // How near we stand: the whole raft fits, however wide it gets, and a dive steps back from you.
     const near = dive ? (v.tall ? 0.90 : 0.86) : v.sea.room(g, ui); zoom += (near - zoom) * (was ? 1 - Math.exp(-dt * (ui.drag ? 9 : 4)) : 1); if (Math.abs(zoom - near) < 0.002) zoom = near; v.sea.zoom = v.zoom = zoom; v.px = v.base * zoom;
@@ -256,8 +257,7 @@ export function makeView(newCanvas) {
   /** If this phone can't keep up, the picture is worked out a little smaller. It never gets less than three fifths. */
   function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = 0.1; } } }
   function line(g, at, sail) {
-    const e = g.raft.width / 2, L = g.line, bite = L.bite > 0, pull = bite ? 0.35 + 0.15 * Math.sin(t * 22) : 0, a = at(-e + 0.1, 0), b = [a[0] - 1.15, a[1] - 1.35 + pull]; rope(curve(a, [a[0] - 0.5, a[1] - 1.3], b), 0.085, [150, 108, 86, 255], { tip: 0.4 });
-    if (L.out) { const f = [b[0] - (sail ? 0.9 : 0.1), 1.6]; rope(curve(b, [(b[0] + f[0]) / 2 - 0.08, 0], f), 0.03, [236, 232, 214, 210], { shine: 0.2 }); }
+    const e = g.raft.width / 2, pull = rodBend(g, t), a = at(-e + 0.1, 0), b = [a[0] - 1.15, a[1] - 1.35 + pull]; rope(curve(a, [a[0] - 0.5, a[1] - 1.3], b), 0.085, [150, 108, 86, 255], { tip: 0.4 });
   }
   function afloat(g) {
     const s = g.sail, e = g.raft.width / 2, f = s.speed; for (const it of s.drift) if (it.x > v.x0 - 1 && it.x < v.x1 + 1) item(it.kind, it.x, wave(it.x + run, t, swell) + 0.09, Math.sin(t * 1.6 + it.bob) * 0.2, 1.1);
