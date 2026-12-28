@@ -5,7 +5,7 @@ import { skyAt } from './seaview.js';
 const TAU = 6.2832; export const SIZE = { 1: 0.55, 2: 0.85, 3: 1.35, 4: 2.1 };   // how long each fish is, in metres
 /** Where the scene lies. X: metres out to the screen, Y: metres deep, s: pixels a metre, sea: the waterline, z: the size of the raft and you. It follows the bait by itself. */
 export function frame(f, W, H, tall, dt = 0) {
-  const k = f.frame ||= {}, edge = W * (tall ? 0.8 : 0.76), sea = H * (tall ? 0.48 : 0.44), wood = f.pole === 'wood', far = wood ? 9.6 : ['ready', 'load', 'fly'].includes(f.stage) ? 18 : clamp(f.bait.x + 4, 9.6, 18.5), s = Math.min((edge - 14) / far, (H - sea - (tall ? 90 : 16)) / (wood ? 3.6 : 6.8)); k.s = k.s && k.W === W ? k.s + (s - k.s) * (1 - Math.exp(-dt * 2.2)) : s;
+  const k = f.frame ||= {}, edge = W * (tall ? 0.8 : 0.76), sea = H * (tall ? 0.48 : 0.44), wood = f.pole === 'wood', still = ['ready', 'load', 'fly'].includes(f.stage), deep = Math.max(f.bait.y, f.hooked?.y || 0), far = still ? (wood ? 9.6 : 18) : clamp(Math.max(f.bait.x, f.hooked?.x || 0) + 2.8, 5.4, 18.5), s = Math.min((sea - 14) / 3.3, (edge - 14) / far, (H - sea - (tall ? 90 : 16)) / (still ? (wood ? 3.6 : 6.8) : clamp(deep + 2, 3.2, 6.8))); k.s = k.s && k.W === W ? k.s + (s - k.s) * (1 - Math.exp(-dt * 2.2)) : s;
   Object.assign(k, { W, H, tall, sea, edge, z: Math.max(k.s, tall ? 34 : 38), X: m => edge - m * k.s, Y: m => sea + m * k.s }); return k;
 }
 /** The pole: where your hands are, its tip, and points along it. */
