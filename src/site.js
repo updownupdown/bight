@@ -35,28 +35,30 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   const gap = r.range(6, 8), shelf = deep * 0.8, far = deep * 0.9, low = deep * 1.28, shore = kind === 'island', mound = kind === 'shoal', floor = shelf + 9 + Math.min(deep * 0.2, 5);
   // The sea bed from edge to edge, along u: metres from the raft towards the side that steps down. It slopes, it never just ends.
   // An island rises to its beach on one side. A shoal is a low hill. Elsewhere a trench runs past, with a bench in each wall and a floor.
-  const T1 = shelf + (floor - shelf) * 0.42, T2 = far + (floor - far) * 0.36, line = shore ? [[-36, -1.4], [-34.6, 0.3], [-33, 1.4], [-28, 2.6], [-24.5, 3.1], [-21, shelf * 0.5], [-14.5, shelf * 0.56], [-10, shelf * 0.86], [-2, shelf], [3, shelf], [7, deep], [15.5, deep * 1.02], [19, low], [24.5, low * 1.02], [28.5, low * 1.24], [32, low * 1.26], [36, low * 1.5]]
+  const T1 = shelf + (floor - shelf) * 0.46, T2 = far + (floor - far) * 0.36, line = shore ? [[-36, -1.4], [-34.6, 0.3], [-33, 1.4], [-28, 2.6], [-24.5, 3.1], [-21, shelf * 0.5], [-14.5, shelf * 0.56], [-10, shelf * 0.86], [-2, shelf], [3, shelf], [7, deep], [15.5, deep * 1.02], [19, low], [24.5, low * 1.02], [28.5, low * 1.24], [32, low * 1.26], [36, low * 1.5]]
     : mound ? [[-36, low * 1.42], [-31, low * 1.2], [-26, low * 1.17], [-20, deep * 1.04], [-15, deep], [-9, shelf], [-2, shelf * 0.94], [3, shelf], [7, deep * 0.95], [15, deep], [20, low], [25, low * 1.03], [29, low * 1.24], [32, low * 1.26], [36, low * 1.45]]
-    : [[-36, far * 0.86], [-32, far * 0.97], [-20.2, far], [-18.2, T2], [-16, T2 + 0.2], [-12.6, floor], [-10.8, floor + 0.2], [-6.9, T1 + 0.2], [-4.6, T1], [-1.6, shelf], [3, shelf], [7, deep], [20.4, deep], [25.6, low], [31.6, low * 1.02], [34, low + 3], [36, low + 4]];
+    : [[-36, far * 0.86], [-32, far * 0.97], [-21, far], [-19, T2], [-17.2, T2 + 0.2], [-13.6, floor], [-12, floor + 0.2], [-7.4, T1 + 0.2], [-5.2, T1], [-1.6, shelf], [3, shelf], [7, deep], [20.4, deep], [25.6, low], [31.6, low * 1.02], [34, low + 3], [36, low + 4]];
   const bare = x => { const u = x * side; let i = 0; while (i < line.length - 2 && u > line[i + 1][0]) i++; const [u0, y0] = line[i], [u1, y1] = line[i + 1], y = lerp(y0, y1, clamp((u - u0) / (u1 - u0), 0, 1)); return y + rough(x) * clamp(y / 6, 0.15, 1); };
   const built = [], add = (make, u) => built.push(make(u * side, bare(u * side), r.chance(0.5) ? 1 : -1));
   const bare0 = kind === 'shoal' || kind === 'island', first = kind === 'wreck' ? ship : kind === 'town' ? house : n % 2 ? house : ship, second = kind ? first : n % 2 ? ship : house;
-  if (!bare0) { add(first, 13.7); if (n >= 1 || kind === 'town') add(second, -26.2 + r.range(0, 0.6)); if (n >= 3) add(house, 28.6); }
+  if (!bare0) { add(first, 13.3); if (n >= 1 || kind === 'town') add(second, -27.4 + r.range(0, 0.4)); if (n >= 3) add(house, 28.6); }
   const bed = [], STEP = 0.5, N = Math.round((HALF + 2) * 2 / STEP);
   for (let i = 0; i <= N; i++) {
     const x = -HALF - 2 + i * STEP; let y = bare(x);
-    for (const b of built) { const reach = b.kind === 'ship' ? 6.4 : 3.8, d = Math.abs(x - b.x) - reach; if (d < 2.5) y = lerp(b.y, y, clamp(d / 2.5, 0, 1)); }
+    for (const b of built) { const reach = b.kind === 'ship' ? 6.4 : 3.8, d = Math.abs(x - b.x) - reach; if (d < 1.5) y = lerp(b.y, y, clamp(d / 1.5, 0, 1)); }
     bed.push(y);
   }
-  // Corners wear round, except where something stands.
-  for (let k = 0; k < 2; k++) { const was = [...bed]; for (let i = 1; i < N; i++) bed[i] = built.some(b => Math.abs(-HALF - 2 + i * STEP - b.x) < 6.6) ? was[i] : (was[i - 1] + 2 * was[i] + was[i + 1]) / 4; }
+  // Corners wear round, and nothing stands steeper than about 65 degrees, except where something was built or cut level.
+  const firm = new Set(), STEEP = 2.2 * STEP; for (let i = 0; i <= N; i++) if (built.some(b => Math.abs(-HALF - 2 + i * STEP - b.x) < (b.kind === 'ship' ? 6.4 : 3.8))) firm.add(i);
+  const wear = rounds => { for (let k = 0; k < rounds; k++) for (let i = 1; i <= N; i++) { const d = bed[i] - bed[i - 1], over = Math.abs(d) - STEEP; if (over <= 0) continue; const a = firm.has(i - 1), b = firm.has(i), q = Math.sign(d) * over / (a || b ? 1 : 2); if (a && b) continue; if (!a) bed[i - 1] += q; if (!b) bed[i] -= q; } };
+  for (let k = 0; k < 2; k++) { const was = [...bed]; for (let i = 1; i < N; i++) if (!firm.has(i)) bed[i] = (was[i - 1] + 2 * was[i] + was[i + 1]) / 4; } wear(60);
   const ground = x => { const u = clamp((x + HALF + 2) / STEP, 0, N - 0.001), i = Math.floor(u); return lerp(bed[i], bed[i + 1], u - i); };
   // Ledges are benches cut level into the slope: where what falls comes to rest.
-  const ledge = (u, w) => { const m = (u + w / 2) * side, y = ground(m); for (let i = 0; i <= N; i++) { const d = Math.abs(-HALF - 2 + i * STEP - m) - w / 2; if (d < 1.3) bed[i] = lerp(y, bed[i], clamp(d / 1.3, 0, 1) ** 1.5); } return { x: m - w / 2, y, w, h: 0.7, rock: true }; };
-  const ledges = shore || mound ? [ledge(-13.5, 3), ledge(mound ? -30.4 : -27, 3), ledge(21, 3), ledge(29, 3)] : [ledge(-6.9, 2.4), ledge(-18.4, 2.4), ledge(-12.8, 2.2), ledge(28.6, 3)];
-  const slabs = built.flatMap(b => b.slabs), things = [], mid = l => l.x + l.w / 2;
+  const ledge = (u, w) => { const m = (u + w / 2) * side, y = ground(m); for (let i = 0; i <= N; i++) { const d = Math.abs(-HALF - 2 + i * STEP - m) - w / 2; if (d < 0.1) firm.add(i); if (d < 1.6) bed[i] = lerp(y, bed[i], clamp(d / 1.6, 0, 1)); } return { x: m - w / 2, y, w, h: 0.7, rock: true }; };
+  const ledges = shore || mound ? [ledge(-13.5, 3), ledge(mound ? -30.4 : -27, 3), ledge(21, 3), ledge(29, 3)] : [ledge(-7.4, 2.2), ledge(-19.2, 2.2), ledge(-13.8, 2), ledge(28.6, 3)];
+  wear(80); const slabs = built.flatMap(b => b.slabs), things = [], mid = l => l.x + l.w / 2;
   const inside = x => built.some(b => Math.abs(x - b.x) < (b.kind === 'ship' ? 6.6 : 4));
-  const SHELVES = [[-1.4, 3], [7, 19.5], shore ? [-27, -9] : mound ? [-26, -9] : [-32.5, -20], [25.8, 31.4]];
+  const SHELVES = [[-1.4, 3], [7, 19.5], shore ? [-27, -9] : mound ? [-26, -9] : [-33, -21], [25.8, 31.4]];
   const open = i => { const [a, b] = SHELVES[i]; let x = 0; for (let k = 0; k < 40; k++) { x = r.range(a, b) * side; if (!inside(x)) break; } return x; };
   const lay = (kind, x, y = ground(x)) => things.push(thing(kind, x, y - 0.3));
   // Rooms hold the good things. Floating things have come to rest against the ceiling.
@@ -80,7 +82,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   // Food that swims, drifters that sting, and a hunter that comes to a bright light.
   const fish = []; for (let i = 0; i < 5; i++) { const x = r.range(-22, 22); fish.push(thing('fish', x, r.range(0.4, 0.85) * Math.min(ground(x), deep), { home: x, dir: r.chance(0.5) ? 1 : -1, scare: 0 })); }
   const jellies = []; for (let i = 0; i < 2 + Math.min(n * 2, 8) + (T.sting || 0); i++) { const x = r.range(-24, 24); jellies.push({ x: Math.abs(x) < 5 ? x + 8 : x, y: r.range(0.3, 0.8) * Math.min(ground(x), deep), beat: r.range(0, 6), sting: 0 }); }
-  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0) + (T.hunt || 0)); i++) { const x = i > 1 ? (built[0]?.x ?? 12 * side) : i ? 24 * side : (shore ? 24 : -11.7) * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
+  const hunters = []; for (let i = 0; i < (bare0 && n < 3 ? 0 : 1 + (n > 3 ? 1 : 0) + (T.hunt || 0)); i++) { const x = i > 1 ? (built[0]?.x ?? 12 * side) : i ? 24 * side : (shore ? 24 : -12.8) * side; hunters.push({ x, y: deep * 1.15, vx: 0, vy: 0, homeX: x, homeY: deep * 1.15, turn: r.range(0, 6), mood: 0, full: 0 }); }
   // Glowing things: some drift, some grow on rock.
   const glows = [], glow = (x, y, grows) => glows.push({ x, y, grows, beat: r.range(0, 6), taken: false });
   for (const l of ledges.slice(0, 2)) glow(mid(l) + 0.6, l.y - 0.3, true); glow(open(3), 0, true); glow(open(2), 0, true); for (const g of glows) if (!g.y) g.y = ground(g.x) - 0.3;
@@ -99,7 +101,7 @@ export function settle(x, y, ground, slabs) {
   return best;
 }
 /** Where a thing from an older save belongs now: on the bed, if the bed has moved since. */
-export const rest = (site, kind, x, y) => (THINGS[kind].wet > 0 ? settle(x, y, site.ground, site.slabs) - 0.3 : Math.min(y, site.ground(x) - 0.3));
+export const rest = (site, kind, x, y) => { const to = THINGS[kind].wet > 0 ? settle(x, y, site.ground, site.slabs) - 0.3 : Math.min(y, site.ground(x) - 0.3); return Math.abs(to - y) > 0.5 ? to : y; };
 /** Pushes a round body out of the sea bed and the slabs. Changes b in place, and says what it touched. */
 export function push(b, r, site) {
   let hit = 0;
