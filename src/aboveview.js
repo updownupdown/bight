@@ -35,7 +35,7 @@ export function makeAboveView() {
   v.draw = (c, dt) => {
     v.clock += dt; const A = v.data = above(g), a = rad(A.raft.heading);
     if (v.live) { const lead = 26 / v.s * (v.H > v.W ? 1 : 1.6), k = 1 - Math.exp(-dt * 3); v.x += (A.raft.x + Math.sin(a) * lead - v.x) * k; v.y += (A.raft.y + Math.cos(a) * lead - v.y) * k; }
-    if (v.paint?.(c, A, v)) over(c, A, v); else plain(c, A, v); clues(c, A, v); words(c, v, A);
+    if (v.paint?.(c, A, v)) over(c, A, v); else plain(c, A, v); if (!A.told) clues(c, A, v); words(c, v, A);
   };
   return v;
 }

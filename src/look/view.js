@@ -11,6 +11,7 @@ import { makeGround, SIDE } from './ground.js';
 import { makeGL } from './gl.js';
 import { makeLand } from './land.js';
 import { makeAshore } from './ashore.js';
+import { makeClues } from './clues.js';
 import { makeAngling } from './angling.js';
 import { catches } from './fishes.js';
 
@@ -107,7 +108,7 @@ export function makeView(newCanvas) {
     for (const s of signs) if (s.kind === 'squall') { const x = q.at(s.bearing, g), z = 26 + 74 * s.near; if (x < -170 || x > W + 170) continue; s.sx = x; s.sy = y - z * 0.6; const [a, b] = M(x, y), k = z * mt, dark = [58, 62, 82, 255], sf = S.at.soft; m[0] = byte(0.12); m[1] = 0; m[2] = 255; E.use('spr', E.T.sheet); for (let i = 0; i < 5; i++) { const u = (i - 2) * 0.30 * k; P.set([a + u - k * 0.34, b - k * 0.75, a + u + k * 0.34, b - k * 0.75, a + u - k * 0.52, b, a + u + k * 0.16, b]); E.quad(P, sf.u0, (sf.v0 + sf.v1) / 2, sf.u1, sf.v1, m, [58, 62, 82, 190]); } for (const [u, w, h2] of [[0, 1.25, 0.62], [-0.3, 0.95, 0.80], [0.28, 0.9, 0.74]]) put('flat', a + u * k, b - h2 * k + k * 0.16, { sx: k * w / 1.3, sy: k * w / 1.5, col: dark, far: 1, haze: 0.10, al: 0.96 }); }
     // The sea hides the feet of everything beyond it.
     const signsOn = []; for (const s of signs) {
-      const x = q.at(s.bearing, g); if (s.kind === 'cloud' || s.kind === 'squall' || x < -240 || x > W + 240) continue; s.sx = x; s.sy = y; const [a, b] = M(x, y);
+      const x = q.at(s.bearing, g); if (s.kind === 'cloud' || s.kind === 'squall' || x < -240 || x > W + 240) continue; s.sx = x; s.sy = y; const [a, b] = M(x, y), mark = signsOf.far(s, a, b, mt, t, night); if (mark != null) { s.sy = y + mark; s.told = true; }
       if (s.kind === 'pale' || s.kind === 'glow') { const gl = s.kind === 'glow', w = (gl ? 11 : 14) * ppd * (0.35 + s.near) * mt, hh = (6 + 20 * s.near) * mt, al = gl ? (0.42 + 0.5 * s.near) * (0.8 + 0.2 * Math.sin(t * 1.7 + s.bearing)) : 0.4 + 0.5 * s.near, k = S.at.soft; m[0] = 0; m[1] = 255; m[2] = 128; E.use('spr', E.T.sheet); P.set([a - w, b, a + w, b, a - w, b + hh, a + w, b + hh]); E.quad(P, k.u0, (k.v0 + k.v1) / 2, k.u1, k.v1, m, gl ? [140, 255, 190, 255 * al] : [176, 240, 214, 255 * al]); if (gl) { P.set([a - w * 0.8, b - hh * 0.9, a + w * 0.8, b - hh * 0.9, a - w * 0.8, b, a + w * 0.8, b]); E.quad(P, k.u0, k.v0, k.u1, (k.v0 + k.v1) / 2, m, [140, 255, 190, 110 * al]); } s.sy = y + 6; }
       if (s.kind === 'land' && !(v.foot && s.place === g.place)) { const size = clamp(74 / Math.max(0.55, s.far), 16, v.tall ? 120 : 110); island(s.place, a, b + 2 * mt, size * mt / 1.95, 0.72 - 0.42 * s.near); s.sy = y - size * 0.3; }
       if (s.kind === 'surf') { const w = 26 * (0.5 + s.near) * mt; put('crest', a, b + 2 * mt, { sx: w / 0.48, sy: 1.2 * mt / 0.02 / 2, al: 0.3 + 0.45 * Math.max(0, Math.sin(t * 1.3)), far: 1, shine: 0.5 }); }
@@ -173,6 +174,7 @@ export function makeView(newCanvas) {
   }
 
   // ---------------------------------------------------------------- from above
+  const signsOf = makeClues({ put, bloom, shine, rope });
   const WX = 14, WY = 28, winds = new Uint8Array(WX * WY * 4), wakeAt = []; let topT = 0, windAge = 0, windBox = [0, 0, 0, 0];
   /** Paints the sea from above. A is what above.js tells, q the view that asks: where it looks (metres) and how near (px to the metre). */
   v.above = (cx, A, q) => {
@@ -192,6 +194,7 @@ export function makeView(newCanvas) {
     }
     // The wind, as strokes of light that run the way it blows: longer and brighter where it is strong.
     const step = 19 * Math.max(1, 1.5 / s), ox = Math.floor(x0 / step) * step, oy = Math.floor(y0 / step) * step; for (let gx = ox; gx < x0 + cam[2] + step; gx += step) for (let gy = oy; gy < y0 + cam[3] + step; gy += step) { const i = Math.round(gx / step), j = Math.round(gy / step), h = Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1, dd = Math.hypot(gx - rx, gy - ry); if (dd > A.far) continue; const [a, force] = wind(gx, gy), p = (t * 0.20 * force + h) % 1, d = (p - 0.5) * step * 1.3, k = clamp((force - 0.45) / 0.9, 0, 1), px = gx + (h - 0.5) * step * 0.9 + Math.sin(a) * d, py = gy + ((h * 7) % 1 - 0.5) * step * 0.9 - Math.cos(a) * d; put('crest', px, py, { a: a - Math.PI / 2, sx: (2.5 + 11 * k) / 0.96 * Math.max(1, 1.3 / s), sy: (0.8 + 1.2 * k) * 4.4 * Math.max(0.42, 1 / s), al: Math.sin(p * Math.PI) * (0.10 + 0.46 * k), shine: 0.2, col: [235, 244, 236, 255] }); }
+    signsOf.water(A, t, s, [rx, ry], night); A.told = true;
     // Behind you, the way you came.
     if (R.sailing && R.speed > 0.05) { const l = wakeAt.at(-1); if (!l || Math.hypot(l[0] - rx, l[1] - ry) > 1.2) wakeAt.push([rx, ry, t]); } while (wakeAt.length && (t - wakeAt[0][2] > 9 || wakeAt[0][2] > t || Math.hypot(wakeAt[0][0] - rx, wakeAt[0][1] - ry) > 200)) wakeAt.shift();
     for (let i = 0; i < wakeAt.length - 1; i++) { const [a, b, at] = wakeAt[i], [c, e] = wakeAt[i + 1], age = (t - at) / 9, dir = Math.atan2(e - b, c - a); put('soft', a, b, { sx: (R.beam * 0.5 + 9 * age) / 0.8, sy: (R.beam * 0.5 + 9 * age) / 0.8, al: 0.20 * (1 - age), col: [214, 236, 226, 255], shine: 0.3 }); for (const z of [-1, 1]) put('crest', a - Math.sin(dir) * z * (R.beam * 0.45 + 7 * age), b + Math.cos(dir) * z * (R.beam * 0.45 + 7 * age), { a: dir + z * 0.25, sx: 3.6, sy: 5 * Math.max(0.5, 1.4 / s), al: 0.42 * (1 - age) ** 1.5 }); }
@@ -201,7 +204,7 @@ export function makeView(newCanvas) {
     // Clouds and birds stand above the haze, with their shadows far below them.
     for (const k of A.clouds) { const x = k.x, y = -k.y, r = k.r; if (x < x0 - r * 2 || x > x0 + cam[2] + r * 2 || y < y0 - r * 2 || y > y0 + cam[3] + r * 2) continue; const dd = Math.hypot(x - rx, y - ry), al = clamp((dd - 30) / 120, 0.12, 1); if (k.squall) { for (let i = 0; i < 26; i++) { const h1 = Math.abs(Math.sin(i * 12.9) * 4375.8) % 1, h3 = Math.abs(Math.sin(i * 78.2) * 4375.8) % 1, p = (t * 1.6 + h1 * 5) % 1; rope([[x + (h1 - 0.5) * r * 1.9 + 3, y + (h3 - 0.5) * r * 1.7 + p * 6 - 4], [x + (h1 - 0.5) * r * 1.9, y + (h3 - 0.5) * r * 1.7 + p * 6]], 1.1 / s, [206, 222, 226, 150], { shine: 1 }); } for (const [u, w, z] of [[-0.35, 0.1, 1], [0.35, -0.12, 0.95], [0, 0.3, 0.8]]) put('bankA', x + u * r, y + w * r, { sx: r * z / 1.9, sy: r * z / 1.9, a: u, al: 0.80 * Math.max(0.35, al), col: [70, 74, 96, 255] }); continue; } put(k.still ? 'bankA' : 'bankB', x, y, { sx: r / 1.9, sy: r / 1.9, a: k.still ? 0 : 0.3, al: al * lerp(0.92, 0.55, night), haze: 0.05 }); }
     for (const b of A.birds) { const a = (b.seed % 360) * Math.PI / 180, p = (t * 0.07 + b.seed * 0.37) % 1, u = b.way === 'from' ? p : 1 - p, al = Math.min(1, u * 8, (1 - u) * 8), z = clamp(5 / s, 1, 6); for (let i = 0; i < 5; i++) { const d = u * b.reach * 0.8 - Math.abs(i - 2) * 5 * z, x = b.x + Math.sin(a) * d + Math.cos(a) * (i - 2) * 6 * z * 0.7, y = -(b.y + Math.cos(a) * d - Math.sin(a) * (i - 2) * 6 * z * 0.7), f = b.way === 'from' ? a : a + Math.PI; put('gull', x + 5, y + 7, { a: f, sx: z * 2.6, sy: z * 2.6, al: al * 0.25, col: [8, 12, 18, 255], shine: 1 }); put('gull', x, y, { a: f, sx: z * (2.4 + 0.7 * Math.sin(t * 8 + i)), sy: z * 2.6, al }); } }
-    layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, Hh); pace(dt); return true;
+    signsOf.air(A, t, s); layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, Hh); pace(dt); return true;
   };
 
   // ---------------------------------------------------------------- one picture
