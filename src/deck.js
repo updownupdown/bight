@@ -7,8 +7,8 @@ import { makeStore } from './store.js';
 
 /** Half the width and half the depth of everything that can stand on deck. A loose bundle is a pile. */
 export const FOOT = { mast: [0.17, 0.17], box: [0.42, 0.28], hearth: [0.47, 0.47], still: [0.42, 0.34], kiln: [0.62, 0.62], solar: [0.55, 0.4], rain: [0.62, 0.55], pole: [0.14, 0.14], bedroll: [0.38, 0.86], pile: [0.3, 0.3] };
-export const RUN = 1.65, PACE = 2.4, GIRTH = 0.2, STEP = 0.25, REACH = 0.62, MOST = 40, WIDE = 96, LEAST = 6, SPAN = 14;   // metres a second, half your width, the grid you find your way on, an arm's length, squares: with and without the outrigger, the fewest, and the longest side
-const FLAT = new Set(['bedroll']), USED = new Set(['box', 'hearth', 'still', 'mast', 'pole', 'bedroll', 'kiln']), SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export const RUN = 1.65, PACE = 2.4, GIRTH = 0.2, STEP = 0.25, REACH = 0.62, MOST = 40, WIDE = 96, LEAST = 6, SPAN = 14, LASHED = 2 / 3, SLICK = 0.25;   // metres a second, half your width, the grid you find your way on, an arm's length, squares: with and without the outrigger, the fewest, the longest side, and what lashing and a smooth hull add
+const FLAT = new Set(['bedroll']), USED = new Set(['box', 'hearth', 'still', 'mast', 'pole', 'bedroll', 'kiln']), NEAR = new Set([...USED, 'rain', 'solar']), SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const key = (i, j) => `${i},${j}`, square = k => k.split(',').map(Number);
 export const foot = (kind, turn = 0) => { const f = FOOT[kind] || FOOT.pile; return turn % 2 ? [f[1], f[0]] : f; };
 
@@ -16,11 +16,14 @@ export const foot = (kind, turn = 0) => { const f = FOOT[kind] || FOOT.pile; ret
 export function plan(n) { const all = []; for (let i = -8; i < 8; i++) for (let j = -8; j < 8; j++) { const x = Math.abs(i + 0.5), y = Math.abs(j + 0.5); all.push([Math.max(x, y * 0.92) + (x + y) * 0.06 + (i > 0 ? 0.001 : 0) + (j > 0 ? 0.002 : 0), i, j]); } return new Set(all.sort((a, b) => a[0] - b[0]).slice(0, n).map(([, i, j]) => key(i, j))); }
 
 export function makeDeck(tiles = plan(16)) {
-  const r = { iso: true, tiles: new Set(tiles), deck: [], under: [], person: { x: 0.1, y: 0.9, face: 1.57, speed: 0, doing: null }, places: 12, roomy: false, most: MOST, arm: 0, load0: 0, t: 0, tilt: 0, low: 0.12, spin: 0, body: 0, near: null, events: [], rev: 0 };
+  const r = { iso: true, tiles: new Set(tiles), skin: new Map(), deck: [], under: [], person: { x: 0.1, y: 0.9, face: 1.57, speed: 0, doing: null }, places: 12, roomy: false, most: MOST, arm: 0, load0: 0, t: 0, tilt: 0, low: 0.12, spin: 0, body: 0, near: null, events: [], rev: 0 };
   let ids = 0, way = null, busy = 0, seen = null; const say = (type, more) => r.events.push({ type, ...more }), has = (x, y) => r.tiles.has(key(Math.floor(x), Math.floor(y)));
   r.things = r.deck; r.size = it => { it.n ||= 1; const k = THINGS[it.kind]; it.w = k.w; it.h = k.h; return it; }; r.settle = () => { r.rev++; r.things = r.deck; }; makeStore(r);
 
-  // ---- the squares
+  // ---- the squares. What a square was given lies in skin: 'l' lashed down, it carries more; 's' smooth below, it slips through the water.
+  r.coats = (i, j) => r.skin.get(key(i, j)) || ''; r.coat = (i, j, f) => { const k = key(i, j), was = r.skin.get(k) || ''; if (!r.tiles.has(k) || was.includes(f)) return false; r.skin.set(k, was + f); r.rev++; return true; };
+  /** Squares that don't have it yet. */
+  r.bare = f => r.squares().filter(([i, j]) => !r.coats(i, j).includes(f)); const coated = f => { let n = 0; for (const k of r.tiles) if (r.skin.get(k)?.includes(f)) n++; return n; };
   r.squares = () => [...r.tiles].map(square); r.has = has;
   r.box = () => { const T = r.squares(), xs = T.map(t => t[0]), ys = T.map(t => t[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1]; };
   /** How long it is from end to end: what a dive, a throw of the hook and the map go by. */
@@ -34,7 +37,7 @@ export function makeDeck(tiles = plan(16)) {
     if (!all.every(([i, j]) => r.tiles.has(key(i, j))) || r.tiles.size - all.length < LEAST) return 'few'; if (r.deck.some(it => all.some(([i, j]) => under(it, i, j)))) return 'used'; const rest = new Set(r.tiles); for (const [i, j] of all) rest.delete(key(i, j)); const first = rest.values().next().value, open = [first], got = new Set(open); while (open.length) { const [a, b] = square(open.pop()); for (const [p, q] of SIDES) { const k = key(a + p, b + q); if (rest.has(k) && !got.has(k)) { got.add(k); open.push(k); } } } if (got.size < rest.size) return 'splits';
     r.tiles = rest; r.rev++; const ok = passable(); r.tiles = new Set([...rest, ...all.map(([i, j]) => key(i, j))]); r.rev++; return ok ? '' : 'used';
   };
-  r.dropTiles = all => { if (!all.length || r.held(all)) return false; for (const [i, j] of all) r.tiles.delete(key(i, j)); r.rev++; nudge(); return true; };
+  r.dropTiles = all => { if (!all.length || r.held(all)) return false; for (const [i, j] of all) { r.tiles.delete(key(i, j)); r.skin.delete(key(i, j)); } r.rev++; nudge(); return true; };
 
   // ---- where you can stand
   const gap = (it, x, y) => { const [a, b] = foot(it.kind, it.turn); return Math.hypot(Math.max(0, Math.abs(x - it.x) - a), Math.max(0, Math.abs(y - it.y) - b)); }, G = GIRTH * 0.9, D = G * 0.72;
@@ -81,9 +84,10 @@ export function makeDeck(tiles = plan(16)) {
 
   // ---- weight. Only goods count, against the size of the deck.
   const dry = a => THINGS[a.kind].dry * (a.n || 1), loadOf = () => 1.5 + r.load0 + r.deck.reduce((m, a) => m + dry(a) + (a.goods && !r.roomy ? a.goods.reduce((q, b) => q + dry(b), 0) : 0), 0);
-  r.heavy = () => loadOf() / (r.tiles.size * 1.05); r.load = () => ({ m: loadOf(), turn: 0, stiff: 99, rest: 0, low: loadOf() / (r.tiles.size * 1.7) }); r.free = () => 0.4;
-  /** How much the size alone slows it: 1 for the raft you set out with. */
-  r.drag = () => Math.max(0.6, 1 - 0.0045 * (r.tiles.size - 16));
+  /** A lashed square carries as much as one and two thirds. */
+  const bears = () => r.tiles.size + coated('l') * LASHED; r.heavy = () => loadOf() / (bears() * 1.05); r.load = () => ({ m: loadOf(), turn: 0, stiff: 99, rest: 0, low: loadOf() / (r.tiles.size * 1.7) }); r.free = () => 0.4;
+  /** How much the size alone slows it: 1 for the raft you set out with. Smooth all over, it is a quarter faster. */
+  r.drag = () => Math.max(0.6, 1 - 0.0045 * (r.tiles.size - 16)) * (1 + SLICK * coated('s') / r.tiles.size);
 
   // ---- walking
   const straight = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.08); for (let i = 1; i <= n; i++) if (!clear(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r.deck, GIRTH - 0.03)) return false; return true; };
@@ -97,7 +101,7 @@ export function makeDeck(tiles = plan(16)) {
   r.going = () => way?.goal || null; r.halt = () => { way = null; };
   /** Something done with your hands for a while, for the picture's sake. */
   r.busy = (doing, long = 1.2) => { r.person.doing = doing; busy = long; };
-  const beside = () => { const p = r.person, ahead = [Math.cos(p.face), Math.sin(p.face)]; let best = null, bs = 1e9; for (const it of r.deck) { if (!USED.has(it.kind)) continue; const d = gap(it, p.x, p.y); if (d > (FLAT.has(it.kind) ? 0.25 : REACH - 0.05)) continue; const l = Math.hypot(it.x - p.x, it.y - p.y) || 1, s = d + 0.3 * (1 - ((it.x - p.x) * ahead[0] + (it.y - p.y) * ahead[1]) / l) + (it.kind === 'bedroll' ? 0.35 : 0); if (s < bs) { bs = s; best = it; } } const e = brink(p.x, p.y); if (e && e.d + 0.25 + 0.3 * (1 - (e.dx * ahead[0] + e.dy * ahead[1])) < bs) best = e; return best; };
+  const beside = () => { const p = r.person, ahead = [Math.cos(p.face), Math.sin(p.face)]; let best = null, bs = 1e9; for (const it of r.deck) { if (!NEAR.has(it.kind)) continue; const d = gap(it, p.x, p.y); if (d > (FLAT.has(it.kind) ? 0.25 : REACH - 0.05)) continue; const l = Math.hypot(it.x - p.x, it.y - p.y) || 1, s = d + 0.3 * (1 - ((it.x - p.x) * ahead[0] + (it.y - p.y) * ahead[1]) / l) + (it.kind === 'bedroll' ? 0.35 : 0); if (s < bs) { bs = s; best = it; } } const e = brink(p.x, p.y); if (e && e.d + 0.25 + 0.3 * (1 - (e.dx * ahead[0] + e.dy * ahead[1])) < bs) best = e; return best; };
   /** ask.way: [x, y] over the floor, up to 1 long. */
   r.step = (dt, ask = {}) => {
     r.t += dt; r.low = 0.12 + 0.02 * Math.sin(r.t * 1.1); const p = r.person, push = ask.way || [0, 0], hard = Math.hypot(...push); if (busy > 0 && (busy -= dt) <= 0) p.doing = null; let vx = 0, vy = 0; if (hard > 0.12) { way = null; const v = PACE * (ask.run ? RUN : 1) * (1 - 0.28 * (r.tired || 0)); vx = push[0] * v; vy = push[1] * v; } else if (way) { const to = way.pts[0]; if (!to) { const goal = way.goal; way = null; const at = goal.it || goal, d = Math.hypot(at.x - p.x, at.y - p.y); if (goal.it?.kind === 'edge') p.face = Math.atan2(goal.it.dy, goal.it.dx); else if (d > 0.1) p.face = Math.atan2(at.y - p.y, at.x - p.x); r.near = goal.it || beside(); p.speed = 0; say('arrived', { goal }); return; } const dx = to[0] - p.x, dy = to[1] - p.y, d = Math.hypot(dx, dy), go = PACE * 1.25; if (d < go * dt + 0.02) { p.x = to[0]; p.y = to[1]; way.pts.shift(); vx = p.vx || 0; vy = p.vy || 0; if (way.pts.length) return; vx = vy = 0; } else { vx = dx / d * go; vy = dy / d * go; } }
@@ -116,7 +120,7 @@ export function settle(r, kinds = FIRST.map(f => f[0])) { for (const [kind, x, y
 const BACK = { barrel: { barrel: 1, cord: 1 }, float: { float: 1, cord: 1 }, bundle: { plastic: 6, cord: 1 }, iron: { iron: 1, cord: 1 } };
 /** A raft from the days when it was seen from the side: a deck to match its length, the same chests and stoves, and its floats and keels as finds. own: the steps already made. */
 export function fromSide(old, own = () => false) {
-  const sections = Math.max(0, Math.round((old.width - 5.8) / 0.8)), r = makeDeck(plan(16 + sections * 2)); r.most = own('outrigger') ? WIDE : MOST; r.places = own('crates') ? 18 : 12; settle(r, ['mast', 'bedroll', 'pole']);
+  const sections = Math.max(0, Math.round((old.width - 5.8) / 0.8)), r = makeDeck(plan(16 + sections * 2)); r.most = own('outrigger') ? WIDE : MOST; settle(r, ['mast', 'bedroll', 'pole']);
   for (const it of old.boxes()) r.put({ kind: 'box', n: 1, goods: it.goods, no: it.no, name: it.name }, 'deck', r.nearest('box', -1.5, 0, 1, null, 9)); for (const it of old.deck) if (it.kind !== 'box' && THINGS[it.kind].stays) r.put({ kind: it.kind, n: 1 }, 'deck');
   for (const it of old.deck) if (!THINGS[it.kind].stays) r.stow({ kind: it.kind, n: it.n || 1 }); for (const it of old.under) for (const [kind, n] of Object.entries(BACK[it.kind] || {})) r.stow({ kind, n }); return r;
 }

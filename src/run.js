@@ -16,6 +16,7 @@ import { makeRaft, ONE_HULL, WIDEST, PLACES as PLACES_IN } from './raft.js';
 import { makeDeck, settle, fromSide, MOST, WIDE } from './deck.js';
 import { TRAITS, GUESTS, RARE } from './places.js';
 import { DAWN, DUSK, RESTING, hang } from './clock.js';
+import { hangStations } from './stations.js';
 import { makeSea, squallAt, signsAt, windOver, sail as sailOn, adrift, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
 
 export { DAWN, DUSK }; export const DIVING = 0.04, FISHING = 1 / 20;      // hours that pass in a second
@@ -164,11 +165,11 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   function underSail(dt, ask) {
     const s = g.sail, r = g.raft, w = g.wind(); s.t += dt; g.pass(dt * HOURS); if (ask.trim != null) s.trim = clamp(ask.trim, -1, 1); if (ask.want != null) s.want = ask.want;
     const p = g.sea.near(s.x, s.y, NEAR + 0.5)[0], fresh = p && p.key !== s.from && Math.hypot(p.x - s.x, p.y - s.y) < NEAR; if (s.from && !g.sea.near(s.x, s.y, NEAR).some(q => q.key === s.from)) s.from = null;
-    sailOn(s, w, dt, { leeboard: own('leeboard'), load: r.heavy() * (own('lashings') ? 0.6 : 1), slow: (fresh ? 0.42 : 1) * (own('sail2') ? 1.3 : 1) * (r.iso ? r.drag() : 1 - 0.022 * (r.width - 5.8)), stiff: own('outrigger') ? 0.6 : 1 });
+    sailOn(s, w, dt, { leeboard: own('leeboard'), load: r.heavy() * (own('lashings') && !r.iso ? 0.6 : 1), slow: (fresh ? 0.42 : 1) * (own('sail2') ? 1.3 : 1) * (r.iso ? r.drag() : 1 - 0.022 * (r.width - 5.8)), stiff: own('outrigger') ? 0.6 : 1 });
     if (p?.kind === 'island') { const ox = s.x - p.x, oy = s.y - p.y, q = Math.hypot(ox, oy) || 1e-6; if (q < SHORE) { s.x = p.x + ox / q * SHORE; s.y = p.y + oy / q * SHORE; s.speed *= 0.96; } }   // the shore turns you aside
     g.x = s.x; g.y = s.y; g.look = s.heading; if (fresh && s.near !== p.key) { s.near = p.key; say('near', { place: p }); } if (!fresh) s.near = null;
     // The swell, and leaning against it.
-    const wet = g.squall(); if (wet > 0 && !s.wet) { s.wet = true; say('squall'); if (own('rain')) { for (let i = 0; i < 2; i++) r.stow(thing('water', 0, 0)); say('caught'); } } else if (!wet) s.wet = false;
+    const wet = g.squall(); if (wet > 0 && !s.wet) { s.wet = true; say('squall'); if (r.iso) g.pour(2); else if (own('rain')) { for (let i = 0; i < 2; i++) r.stow(thing('water', 0, 0)); say('caught'); } } else if (!wet) s.wet = false;
     const a = ((0.022 + 0.034 * w.force + 0.025 * s.pull.slide) * (own('sail2') ? 1.2 : 1) * (1 + 0.05 * g.out()) + 0.05 * wet) * ramp(s.t, 0, 2); s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
     if (r.iso) r.step(dt, { way: ask.way }); else r.step(dt, { swell: a * (Math.sin(s.t * 1.25) + 0.5 * Math.sin(s.t * 2.05 + g.day)), heave: a * 0.7 * Math.sin(s.t * 1.7) });
     // Things adrift come up on the bow and fall behind. There is more of it down the wind from something broken.
@@ -198,12 +199,14 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   let owed = 0; const takes = h => { owed += h; };   // work takes a while: the clock catches up as you do it
   const spend = (kind, from = null) => { const q = inBag(kind); if (q && (from === 'bag' || !g.raft.count(kind))) { g.bag.splice(g.bag.indexOf(q), 1); weigh(); return true; } return g.raft.use(kind); };   // out of the bag, or a chest
   g.eat = (kind, from) => { const k = THINGS[kind]; if (!k?.eat || !g.canEat(kind) || !spend(kind, from)) return false; g.ate(kind); say('ate', { it: { kind } }); return true; };
-  g.drink = from => { if (!g.canDrink() || !spend('water', from)) return false; g.drank(); say('drank'); return true; };
-  g.cook = (kind, from) => { if (!own('hearth') || !['fish', 'mussels'].includes(kind) || !(g.raft.count(kind) || inBag(kind)) || g.phase !== 'deck') return false; if (g.raft.count('timber') < 1) { say('nowood'); return false; } g.raft.use('timber'); spend(kind, from); takes(WORK.cook); g.raft.stow(thing('meal', 0, 0)); say('cooked'); return true; };
-  g.boil = () => { if (!own('boil') || g.phase !== 'deck') return false; if (!g.raft.use('timber')) { say('nowood'); return false; } takes(WORK.boil); g.raft.stow(thing('water', 0, 0)); say('boiled'); return true; };
+  g.drink = from => { if (!g.canDrink()) return false; if (!spend('water', from)) return !from && g.sip(); g.drank(); say('drank'); return true; };
+  hangStations(g, { say, takes, weigh, own });
 
   // ---- learning and making. Finds are taken from the deck.
-  const short = finds => Object.entries(finds).map(([k, n]) => [k, n - g.raft.count(FOUND(k))]).filter(([, n]) => n > 0);
+  /** How many of a kind you have, in the chests, on deck and in the bag, and taking so many of them, out of the chests first. */
+  g.have = kind => g.raft.count(kind) + g.bag.reduce((n, q) => n + (q.kind === kind ? 1 : 0), 0);
+  const pay = finds => { for (const [k, n] of Object.entries(finds)) { const kind = FOUND(k), q = Math.min(n, g.raft.count(kind)); g.raft.use(kind, q); for (let i = q; i < n; i++) g.bag.splice(g.bag.findLastIndex(b => b.kind === kind), 1); } weigh(); };
+  const short = finds => Object.entries(finds).map(([k, n]) => [k, n - g.have(FOUND(k))]).filter(([, n]) => n > 0);
   /** What can be done about a step: { state, act, ok, lacks, before, why }. It is learned once what comes before it is known, and made once that stands or is worn. */
   g.tech = id => {
     const s = techStep(id); if (s.side && g.raft.iso) return { state: 'gone' }; if (!s.now) return { state: 'planned' }; if (own(id)) return { state: 'yours' };
@@ -211,47 +214,47 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
     const act = knows ? 'make' : 'study', lacks = short(knows ? s.build : s.study), ok = !lacks.length && !before.length && g.phase === 'deck';
     return { state: knows ? 'known' : 'open', act, ok, lacks, before, why: before.length ? 'first' : lacks.length ? 'lacks' : ok ? '' : 'busy' };
   };
-  g.study = id => { const t = g.tech(id); if (t.act !== 'study' || !t.ok) return false; for (const [k, n] of Object.entries(techStep(id).study)) g.raft.use(FOUND(k), n); g.known.add(id); g.count.studied++; if (id === 'bundles') { g.made.add(id); fit(); } say('learned', { id }); return true; };
+  g.study = id => { const t = g.tech(id); if (t.act !== 'study' || !t.ok) return false; pay(techStep(id).study); g.known.add(id); g.count.studied++; if (id === 'bundles') { g.made.add(id); fit(); } say('learned', { id }); return true; };
   g.make = (id, x = null) => {
-    const t = g.tech(id); if (t.act !== 'make' || !t.ok) return false; for (const [k, n] of Object.entries(techStep(id).build)) g.raft.use(FOUND(k), n);
-    g.made.add(id); g.count.made++; if (standing(id)) { const it = thing(standing(id), 0, 0, { pin: 0 }); if (x == null) g.raft.stow(it); else g.raft.put(it, 'deck', x); } fit(); wear(); say('made', { id }); return true;
+    const t = g.tech(id); if (t.act !== 'make' || !t.ok) return false; pay(techStep(id).build); g.made.add(id); g.count.made++; if (techStep(id).coat) { if (g.raft.iso) g.raft.coat(...g.raft.squares()[0], techStep(id).coat); } else if (techStep(id).gives) g.raft.stow(thing(techStep(id).gives, 0, 0, { pin: 0 })); else if (id === 'crates') g.raft.put(thing('box', 0, 0, { pin: 0, big: true }), 'deck', x); else if (standing(id)) { const it = thing(standing(id), 0, 0, { pin: 0 }); if (x == null) g.raft.stow(it); else g.raft.put(it, 'deck', x); } fit(); wear(); say('made', { id }); return true;
   };
   /** A square of deck is about half of what a whole section used to be. */
   const costOf = p => (p.id === 'section' && g.raft.iso ? SQUARE : p.cost); g.costOf = costOf;
   /** How things stand with something in the build menu: { ok, done, locked, lacks, full, first: what has to stand before it }. */
   g.plan = id => {
-    const p = piece(id), done = !!p.once && own(p.step), locked = !!p.step && !g.known.has(p.step) && !own(p.step), lacks = short(costOf(p)), full = p.how === 'widen' ? (g.raft.iso ? g.raft.tiles.size : g.raft.width) >= g.raft.most : p.how === 'under' ? g.raft.room(p.kind, 0, 99) == null : false, first = !locked && !done && p.step && p.id !== 'bottles' ? g.tech(p.step).before || [] : [];
-    return { p, done, locked, lacks, full, first, gone: g.raft.iso && p.how === 'under', ok: g.phase === 'deck' && !(g.raft.iso && p.how === 'under') && !done && !locked && !lacks.length && !full && !first.length };
+    const p = piece(id), done = !!p.once && own(p.step), locked = !!p.step && !g.known.has(p.step) && !own(p.step), lacks = short(costOf(p)), full = p.how === 'widen' ? (g.raft.iso ? g.raft.tiles.size : g.raft.width) >= g.raft.most : p.how === 'under' ? g.raft.room(p.kind, 0, 99) == null : p.coat ? !!g.raft.iso && !g.raft.bare(p.coat).length : false, first = !locked && !done && p.step && p.id !== 'bottles' ? g.tech(p.step).before || [] : [];
+    return { p, done, locked, lacks, full, first, n: p.kind && g.raft.iso && p.how === 'deck' ? g.raft.deck.filter(it => it.kind === p.kind && !it.big === !p.big).length : 0, gone: g.raft.iso && p.how === 'under', ok: g.phase === 'deck' && !(g.raft.iso && p.how === 'under') && !done && !locked && !lacks.length && !full && !first.length };
   };
   /** Builds it, at x where that matters. */
   g.build = (id, x = 0) => {
-    const { p, ok } = g.plan(id); if (!ok) return false; if (g.raft.iso && x && typeof x === 'object' && (p.how === 'widen' ? !g.raft.edges().some(q => q[0] === x.x && q[1] === x.y) : p.kind && g.raft.fits(p.kind, x.x, x.y, x.turn))) return false; if (p.once) { const did = g.make(id, x); if (did) say('build', { id, how: p.how }); return did; }
-    if (p.how === 'under' && (x = g.raft.room(p.kind, x, 99)) == null) return false; for (const [k, n] of Object.entries(costOf(p))) g.raft.use(k, n); g.raft.put(thing(p.kind, 0, 0, { pin: 0 }), p.how, x); g.raft.tidy(); say('build', { id, how: p.how }); return true;
+    const { p, ok } = g.plan(id); if (!ok) return false; if (g.raft.iso && x && typeof x === 'object' && (p.how === 'widen' ? !g.raft.edges().some(q => q[0] === x.x && q[1] === x.y) : p.kind && g.raft.fits(p.kind, x.x, x.y, x.turn))) return false; if (p.once || !g.raft.iso && p.step && !own(p.step)) { const did = g.make(id, x); if (did) say('build', { id, how: p.how }); return did; }
+    if (p.coat) { const at = x && typeof x === 'object' ? x : null, [i, j] = at ? [at.x, at.y] : g.raft.bare(p.coat)[0]; if (!g.raft.iso || !g.raft.coat(i, j, p.coat)) return false; pay(p.cost); if (!own(p.step)) { g.made.add(p.step); g.count.made++; } say('build', { id, how: p.how }); return true; }
+    if (p.how === 'under' && (x = g.raft.room(p.kind, x, 99)) == null) return false; pay(costOf(p)); if (p.gives) { if (!away(p.gives)) g.raft.stow(thing(p.gives, 0, 0, { pin: 0 })); } else g.raft.put(thing(p.kind, 0, 0, { pin: 0, ...(p.big && { big: true }) }), p.how, x); if (p.step && !own(p.step)) { g.made.add(p.step); g.count.made++; fit(); } g.raft.tidy(); say('build', { id, how: p.how }); return true;
   };
   /** What a placed thing was made of, or null for what the raft can't do without and for loose finds. */
-  const madeOf = it => { const p = PIECES.find(q => q.kind === it.kind && q.how !== 'widen'); return p ? { p, finds: p.cost } : null; };
+  const madeOf = it => { const p = PIECES.find(q => q.kind === it.kind && q.how !== 'widen' && !q.big === !it.big); return p ? { p, finds: p.cost } : null; };
   /** What you get back for it. */
   g.worth = it => madeOf(it)?.finds || {};
   /** Why it can't be taken off the raft, or '' if it can: 'needed' (mast, bed and pole), 'loose', 'last' (the only chest) or 'goods' (what is in it fits nowhere else). */
-  g.fast = it => { if (!madeOf(it)) return THINGS[it.kind].stays ? 'needed' : 'loose'; if (it.kind !== 'box') return ''; const r = g.raft; if (r.boxes().length < 2) return 'last'; return r.boxes().reduce((n, b) => n + (b === it ? 0 : r.places - b.goods.length), 0) < it.goods.length && r.iso ? 'goods' : ''; };
+  g.fast = it => { if (!madeOf(it)) return THINGS[it.kind].stays ? 'needed' : 'loose'; if (it.kind !== 'box') return ''; const r = g.raft; if (r.boxes().length < 2) return 'last'; return r.boxes().reduce((n, b) => n + (b === it ? 0 : r.placesOf(b) - b.goods.length), 0) < it.goods.length && r.iso ? 'goods' : ''; };
   /** Takes something off the raft again, and gives back all it was made of. What is in a chest moves to the others. */
   g.undo = it => {
     const m = madeOf(it), why = g.phase === 'deck' && g.fast(it); if (g.phase !== 'deck') return false; if (why) { say('no', { why }); return false; }
-    g.raft.take(it); if (m.p.once) g.made.delete(m.p.step); for (const q of it.goods || []) g.raft.stow(thing(q.kind, 0, 0, { n: q.n, pin: 0 })); for (const [k, n] of Object.entries(m.finds)) g.raft.stow(thing(FOUND(k), 0, 0, { n, pin: 0 })); say('undo', { it }); return true;
+    g.raft.take(it); if (m.p.step && !g.raft.deck.some(q => q.kind === it.kind && !q.big === !it.big)) g.made.delete(m.p.step); for (let i = Math.floor(it.jugs || 0); i > 0; i--) g.raft.stow(thing('water', 0, 0)); for (const q of it.goods || []) g.raft.stow(thing(q.kind, 0, 0, { n: q.n, pin: 0 })); for (const [k, n] of Object.entries(m.finds)) g.raft.stow(thing(FOUND(k), 0, 0, { n, pin: 0 })); say('undo', { it }); return true;
   };
   /** Takes squares of deck away, [[i, j], ...], and gives back what they were made of. */
-  g.undoTiles = all => { if (g.phase !== 'deck' || !g.raft.iso || !g.raft.dropTiles(all)) return false; for (const [k, n] of Object.entries(costOf(piece('section')))) g.raft.stow(thing(k, 0, 0, { n: n * all.length, pin: 0 })); say('undo', { it: { kind: 'timber' } }); return true; };
+  g.undoTiles = all => { const coats = all.flatMap(([i, j]) => [...g.raft.coats(i, j)]); if (g.phase !== 'deck' || !g.raft.iso || !g.raft.dropTiles(all)) return false; for (const f of coats) for (const [k, n] of Object.entries(PIECES.find(p => p.coat === f).cost)) g.raft.stow(thing(k, 0, 0, { n, pin: 0 })); for (const [k, n] of Object.entries(costOf(piece('section')))) g.raft.stow(thing(k, 0, 0, { n: n * all.length, pin: 0 })); say('undo', { it: { kind: 'timber' } }); return true; };
   /** Moves something that stands on the raft you walk on. at: { x, y, turn }. */
   g.shift = (it, at) => { if (g.phase !== 'deck' || !g.raft.move(it, at)) return false; say('move', { it }); return true; };
 
   // ---- one step back, for as long as you are building: the raft, its goods and what you know, as they were before the last change
-  let past = null; const shot = () => ({ tiles: new Set(g.raft.tiles), deck: g.raft.deck.map(it => [it, { ...it, goods: it.goods?.map(q => ({ ...q })) }]), known: new Set(g.known), made: new Set(g.made), bag: [...g.bag], gear: { ...g.gear }, count: { ...g.count }, at: [g.raft.person?.x, g.raft.person?.y] });
+  let past = null; const shot = () => ({ tiles: new Set(g.raft.tiles), skin: new Map(g.raft.skin), deck: g.raft.deck.map(it => [it, { ...it, goods: it.goods?.map(q => ({ ...q })) }]), known: new Set(g.known), made: new Set(g.made), bag: [...g.bag], gear: { ...g.gear }, count: { ...g.count }, at: [g.raft.person?.x, g.raft.person?.y] });
   for (const k of ['build', 'undo', 'undoTiles', 'shift', 'study']) { const act = g[k]; g[k] = (...a) => { const was = g.raft.iso ? shot() : null, did = act(...a); if (did && was) past = was; return did; }; }
   g.forget = () => { past = null; }; g.canBack = () => !!past;
-  g.back = () => { const w = past, r = g.raft; if (!w || g.phase !== 'deck') return false; past = null; r.tiles = w.tiles; r.deck.splice(0, r.deck.length, ...w.deck.map(([it, was]) => Object.assign(it, was))); g.known = w.known; g.made = w.made; g.bag = w.bag; g.gear = w.gear; g.count = w.count; [r.person.x, r.person.y] = w.at; r.settle(); fit(); weigh(); say('back'); return true; };
+  g.back = () => { const w = past, r = g.raft; if (!w || g.phase !== 'deck') return false; past = null; r.tiles = w.tiles; r.skin = w.skin; r.deck.splice(0, r.deck.length, ...w.deck.map(([it, was]) => Object.assign(it, was))); g.known = w.known; g.made = w.made; g.bag = w.bag; g.gear = w.gear; g.count = w.count; [r.person.x, r.person.y] = w.at; r.settle(); fit(); weigh(); say('back'); return true; };
   /** Throws one of a kind over the side. Where there is a bottom, it can be fetched again. */
   g.toss = (kind, from) => { if (THINGS[kind].gear) return false; if (from === 'bag') { const q = inBag(kind); return !!q && g.empty(q); } if (from ? !g.raft.unpack(kind, from) : !g.raft.use(kind)) return false; if (g.site && g.phase === 'deck') g.site.things.push(thing(kind, g.raft.width / 2 + 0.8, 0.8, { pin: 0, loose: true })); say('toss', { it: { kind } }); return true; };
-  const fit = () => { g.raft.places = own('crates') ? 18 : PLACES_IN; if (g.raft.iso) { g.raft.most = own('outrigger') ? WIDE : MOST; return; } g.raft.most = own('outrigger') ? WIDEST : ONE_HULL; g.raft.arm = own('outrigger') ? 26 : 0; };
+  const fit = () => { if (!g.raft.iso) g.raft.places = own('crates') ? 18 : PLACES_IN; if (g.raft.iso) { g.raft.most = own('outrigger') ? WIDE : MOST; return; } g.raft.most = own('outrigger') ? WIDEST : ONE_HULL; g.raft.arm = own('outrigger') ? 26 : 0; };
 
   // ---- what you make of the sky
   /** Marks a sign on the chart: a line from here, the way it was seen. Whether it means anything is for you to say. */
@@ -287,20 +290,22 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   // ---- keeping it
   g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: s.land ? `land${LAID}` : LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
     v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.trim, jar: g.jar, ...g.clockSave(), known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
-    width: g.raft.width, deck: g.raft.deck.map(a => [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : [])]), ...(g.raft.iso ? { floor: g.raft.squares(), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => (h.s == null ? h.kind : [h.kind, h.s])), gear: { ...g.gear }, geared: 1,
+    width: g.raft.width, ...(g.raft.iso && { coats: 1 }), deck: g.raft.deck.map(a => { const more = { ...(a.jugs && { jugs: +a.jugs.toFixed(3) }), ...(a.big && { big: true }), ...(a.more && { more: a.more }) }, any = Object.keys(more).length; return [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : any ? [null, null] : []), ...(any ? [more] : [])]; }), ...(g.raft.iso ? { floor: g.raft.squares().map(([i, j]) => { const f = g.raft.coats(i, j); return f ? [i, j, f] : [i, j]; }), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => (h.s == null ? h.kind : [h.kind, h.s])), gear: { ...g.gear }, geared: 1,
     sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), left(s), s.hunters.length]),
   }; };
   let old = 0;   // a voyage from before gear was a thing among others: 2, before there were slots
   /** Voyages from before the sea bed was reshaped: nothing is left inside a slope, or hanging over one. */
   function restore(d) {
     for (const k of ['day', 'hour', 'x', 'y', 'look', 'trim', 'jar', 'notes', 'track', 'seen', 'count']) if (d[k] !== undefined) g[k] = d[k];
-    g.clockLoad(d); g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); const aboard = ([k, , n, goods, name]) => ({ kind: k, n: n || 1, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }); if (d.floor) { g.raft = makeDeck(d.floor.map(([i, j]) => `${i},${j}`)); d.deck.forEach((a, i) => g.raft.lay(aboard(a), { x: a[1], y: d.lay[i][0], turn: d.lay[i][1] })); [g.raft.person.x, g.raft.person.y] = d.stand; } else g.raft = makeRaft(d.width); if (!d.floor) for (const [k, x, n, goods, name] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => (Array.isArray(k) ? thing(k[0], 0, 0, { pin: 0, n: 1, s: k[1] }) : thing(k, 0, 0, { pin: 0, n: 1 }))); if (d.gear) Object.assign(g.gear, d.gear); else g.gear.belt = d.rock ? 'rock' : null; if (!d.geared) old = d.gear ? 1 : 2; weigh();
+    g.clockLoad(d); g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); const aboard = ([k, , n, goods, name, more]) => ({ kind: k, n: n || 1, ...more, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }); if (d.floor) { g.raft = makeDeck(d.floor.map(([i, j]) => `${i},${j}`)); for (const [i, j, f] of d.floor) for (const q of f || '') g.raft.coat(i, j, q); d.deck.forEach((a, i) => g.raft.lay(aboard(a), { x: a[1], y: d.lay[i][0], turn: d.lay[i][1] })); [g.raft.person.x, g.raft.person.y] = d.stand; } else g.raft = makeRaft(d.width); if (!d.floor) for (const [k, x, n, goods, name] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => (Array.isArray(k) ? thing(k[0], 0, 0, { pin: 0, n: 1, s: k[1] }) : thing(k, 0, 0, { pin: 0, n: 1 }))); if (d.gear) Object.assign(g.gear, d.gear); else g.gear.belt = d.rock ? 'rock' : null; if (!d.geared) old = d.gear ? 1 : 2; weigh();
     for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, rest(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); keepOnly(site, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
     luck = seeded(seed * 31 + g.day * 101 + 7);
   }
   /** The chest you set out with. A voyage from before there were chests is given as many as its goods need. */
   const chest = x => g.raft.put(thing('box', 0, 0, { pin: 0 }), 'deck', x);
   if (saved) { restore(saved); fit(); if (g.raft.iso) { /* it is all there */ } else if (!g.raft.boxes().length) { chest(-0.85); g.raft.tidy(); if (g.raft.deck.some(a => !THINGS[a.kind].stays)) { chest(1.4); g.raft.tidy(); } } if (iso && !g.raft.iso) { g.raft = fromSide(g.raft, own); fit(); for (const [id, kind] of Object.entries(CATCH)) if (own(id)) g.raft.put(thing(kind, 0, 0), 'deck'); weigh(); } } else { if (!g.raft.iso) chest(-0.85); g.look = g.sea.blows; for (const k of ['water', 'fish', 'cord', 'cord', 'plastic', 'plastic', 'plastic']) g.raft.stow(thing(k, 0, 0, { pin: 0 })); }
+  // A voyage from when cord lashed all of the raft at once, and racks stood in every chest, keeps both.
+  if (saved && !saved.coats && g.raft.iso) { if (own('lashings')) for (const [i, j] of g.raft.squares()) g.raft.coat(i, j, 'l'); if (own('crates')) for (const b of g.raft.boxes()) b.more = 6; }
   if (old) { if (g.gear.belt && !g.raft.use('rock')) g.gear.belt = null; wear(old > 1); weigh(); }
   g.sky = g.sea.day(g.day); g.eve = g.day > 1 ? g.sea.day(g.day - 1) : null; fit(); here(); return g;
 }

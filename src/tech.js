@@ -6,6 +6,7 @@
 //
 // piece: what it opens in the build menu.
 // side:  only for the raft seen from the side. deck: words that differ on the raft you walk on.
+// coat:  it is given to one square of deck at a time.   many, gives: a thing you can make again and again, for the bag.
 // needs: steps that come first.   row: how far down it sits, 0 at the surface.   col: which column of its path.
 // does:  what changes for you, and nothing else: no story, no remarks.
 // study: finds taken apart to learn it: always more than one, and of more than one kind.
@@ -29,9 +30,10 @@ export const STEPS = [
   { id: 'deck', path: 'raft', row: 0, col: 0, piece: 'section', name: 'Wider deck', now: 'timber', start: true, does: 'More room, and a steadier raft.', how: 'Build a raft section, in the build menu.', deck: { name: 'More deck', does: 'More room, and a load slows it less.', how: 'Build a deck square, in the build menu.' } },
   { id: 'keel', side: true, path: 'raft', row: 0, col: 1, piece: 'iron', name: 'Iron keel', now: 'iron', start: true, does: 'Weight hung low keeps the raft level.', how: 'Build an iron keel, in the build menu.' },
   { id: 'floats', side: true, path: 'raft', row: 0, col: 2, piece: 'barrel', name: 'Lashed floats', now: 'barrel', start: true, does: 'A barrel or glass float lifts the side it is under.', how: 'Build a float, in the build menu.' },
-  { id: 'lashings', path: 'raft', row: 1, col: 1, name: 'Twisted cord', now: true, needs: [], study: f('cord 2', 'plastic'), build: f('cord 3'), does: 'Everything lashed down tight. A heavy load slows the raft much less.', how: 'It works by itself.' },
+  { id: 'lashings', path: 'raft', row: 1, col: 1, name: 'Lashed square', now: true, coat: 'l', needs: [], study: f('cord 2', 'plastic'), build: f('cord 2'), does: 'A deck square lashed down tight. It carries more, so a load slows the raft less.', how: 'Give it to as many squares as you like.' },
+  { id: 'hull', path: 'raft', row: 3, col: 2, name: 'Smooth square', now: true, coat: 's', needs: ['lashings'], study: f('plastic 3', 'cord'), build: f('plastic 2', 'cord'), does: 'A deck square with a smooth skin below. The raft sails faster, a quarter if all have it.', how: 'Give it to as many squares as you like.' },
   { id: 'bundles', side: true, path: 'raft', row: 2, col: 0, piece: 'bottles', name: 'Bottle bundles', now: 'bundle', needs: ['lashings'], study: f('plastic 2', 'cord'), build: f('plastic 6', 'cord'), does: 'Netted plastic lifts more than a barrel in the same space.', how: 'Build a bottle float, in the build menu.' },
-  { id: 'crates', path: 'raft', row: 2, col: 2, name: 'Chest racks', now: true, needs: ['lashings'], study: f('timber', 'iron'), build: f('timber 2', 'iron'), does: 'Racks inside every chest: eighteen places, not twelve.', how: 'It works by itself.' },
+  { id: 'crates', path: 'raft', row: 2, col: 2, name: 'Big chest', now: true, needs: ['lashings'], study: f('timber', 'iron'), build: f('timber 4', 'iron 2', 'cord'), does: 'Twenty-four places, not twelve.', how: 'Build as many as you like.' },
   { id: 'leeboard', path: 'raft', row: 2, col: 1, name: 'Leeboard', now: true, needs: ['lashings'], study: f('timber', 'iron'), build: f('timber 2', 'iron', 'cord'), does: 'Sail across the wind and not only before it, so more places are in reach.', how: 'It works by itself, whenever you sail across the wind.' },
   { id: 'sail2', path: 'raft', row: 3, col: 1, name: 'Second sail', now: true, needs: ['leeboard'], study: f('cloth 2', 'timber'), build: f('cloth 3', 'timber', 'cord 2'), does: 'Faster crossings, so less food and water used on the way.', how: 'It works by itself.' },
   { id: 'outrigger', path: 'raft', row: 3, col: 0, name: 'Outrigger', now: true, needs: ['leeboard'], study: f('timber 2', 'plastic', 'cord'), build: f('timber 6', 'plastic 3', 'cord 4'), does: 'A second hull on an arm. The raft can grow far past what one hull can carry.', how: 'Build more raft sections: the raft can now grow to nearly three times its first size.', deck: { does: 'A second hull on an arm. The deck can grow to 96 squares, not 40.', how: 'Build more deck squares.' } },
@@ -71,12 +73,12 @@ export const STEPS = [
   { id: 'animals', path: 'food', row: 5, col: 0, name: 'Goat and hens', later: true, needs: ['crates', 'rain'], study: f('timber 2', 'cord'), build: f('timber 3', 'cord 2'), does: 'Milk and eggs, brought from an island.' },
 
   // ---- water: islands always have it, these let you stay away longer
-  { id: 'rain', path: 'water', row: 1, col: 0, name: 'Rain cloth', now: true, needs: [], study: f('cloth', 'plastic'), build: f('cloth 2', 'barrel'), does: 'Two jugs of fresh water every rainy morning.', how: 'It works by itself, when it rains.' },
-  { id: 'boil', path: 'water', row: 2, col: 0, name: 'Steam still', now: 'still', needs: ['hearth'], study: f('copper', 'clay'), build: f('copper', 'clay 2'), does: 'Boils seawater and catches the steam: a jug of fresh water in an hour.', how: 'Tap the still.' },
-  { id: 'solar', path: 'water', row: 3, col: 0, name: 'Sun still', now: true, needs: ['rain'], study: f('glass', 'clay'), build: f('glass 2', 'clay 2'), does: 'A jug of fresh water every dry morning, for nothing.', how: 'It works by itself, on dry days.' },
+  { id: 'rain', path: 'water', row: 1, col: 0, name: 'Rain catcher', now: true, needs: [], study: f('cloth', 'plastic'), build: f('cloth 2', 'barrel'), does: 'Fills up to four jugs by itself when it rains. Walk up to it to drink or take them.', how: 'Walk up to it to drink, or to take the jugs.' },
+  { id: 'boil', path: 'water', row: 2, col: 0, name: 'Steam still', now: 'still', needs: ['hearth'], study: f('copper', 'clay'), build: f('copper', 'clay 2'), does: 'Boils seawater into fresh water: a piece of timber and an hour for each jug.', how: 'Walk up to it to boil.' },
+  { id: 'solar', path: 'water', row: 3, col: 0, name: 'Sun still', now: true, needs: ['rain'], study: f('glass', 'clay'), build: f('glass 2', 'clay 2'), does: 'Fills a jug by itself on every dry day, up to two. Walk up to it to drink or take them.', how: 'Walk up to it to drink, or to take the jugs.' },
 
   // ---- fire: slow, heavy, and most things lead back to it
-  { id: 'hearth', path: 'make', row: 0, col: 0, name: 'Hearth', now: 'hearth', needs: [], study: f('rock', 'clay'), build: f('rock 2', 'clay'), does: 'A fire on deck. Cooked food is a whole day\'s food, and gives you longer breath.', how: 'Open the chest, choose raw food, and cook.' },
+  { id: 'hearth', path: 'make', row: 0, col: 0, name: 'Hearth', now: 'hearth', needs: [], study: f('rock', 'clay'), build: f('rock 2', 'clay'), does: 'Cook over timber. Cooked food fills you twice as much, and gives you longer breath.', how: 'Walk up to it to cook.' },
   { id: 'pots', path: 'make', row: 1, col: 0, name: 'Clay pots', now: true, needs: ['hearth'], study: f('clay 2', 'sand'), build: f('clay 2', 'sand'), does: 'Bring three jugs of water from a spring, not two.', how: 'They work by themselves.' },
   { id: 'kiln', path: 'make', row: 2, col: 0, name: 'Kiln', now: 'kiln', needs: ['pots'], study: f('clay 2', 'rock 2'), build: f('clay 5', 'rock 4'), does: 'Hot enough to melt copper. Iron stays out of reach.', how: 'It stands on deck. Keep it from sliding off.' },
   { id: 'bronze', path: 'make', row: 3, col: 0, name: 'Bronze casting', now: true, needs: ['kiln'], study: f('copper', 'pewter'), build: f('copper', 'pewter', 'sand 2'), does: 'A bronze edge cuts things free in half the time, and makes harpoons.', how: 'It works by itself.' },

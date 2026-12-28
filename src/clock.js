@@ -26,8 +26,9 @@ export function hang(g, { own, stow, say, newDay, here, bed }) {
 
   function tick(dt) {
     const was = g.hour; g.hour += dt; g.food = Math.max(0, g.food - dt / LASTS); g.water = Math.max(0, g.water - dt / LASTS); body(dt); if (!g.asleep) { const t = g.awake; g.awake += dt; if (t < LATE + 2 && g.awake >= LATE + 2) say('tired'); }
+    if (g.raft.iso) g.brew(dt); else {
     if (own('rain') && g.rain > 0.3 && (g.soaked += dt / 6.5) >= 1) { g.soaked = 0; stow('water'); say('caught', { n: 1 }); }
-    if (own('solar') && g.isDay() && g.rain < 0.3 && (g.stilled += dt / 12.4) >= 1) { g.stilled = 0; stow('water'); say('caught', { n: 1 }); }
+    if (own('solar') && g.isDay() && g.rain < 0.3 && (g.stilled += dt / 12.4) >= 1) { g.stilled = 0; stow('water'); say('caught', { n: 1 }); } }
     if (was < DUSK && g.hour >= DUSK) say('dusk'); if (g.hour >= 30 - 1e-9) { g.hour -= 24; g.day++; g.eve = g.sky; newDay(); if (!g.asleep) say('newday', { day: g.day }); }
   }
   /** Lets so many hours go by. */
@@ -43,7 +44,7 @@ export function hang(g, { own, stow, say, newDay, here, bed }) {
   g.canSleep = () => g.phase === 'deck' && !g.asleep && (g.hour >= NIGHTFALL || g.awake >= LATE);
   /** Lies down until morning, or for eight hours by day. Whoever is hungry or thirsty eats and drinks first, raw if need be. Without a hold for the anchor the raft drifts through the night. */
   g.lieDown = (faint = false) => {
-    if (g.phase !== 'deck' || g.asleep) return false; const r = g.raft, at = k => r.count(k) > 0; while (g.food <= 0.6) { const k = ['meal', 'fish', 'mussels'].find(at); if (!k || !g.eat(k)) break; } if (g.water <= 0.4 && at('water')) g.drink();
+    if (g.phase !== 'deck' || g.asleep) return false; const r = g.raft, at = k => r.count(k) > 0; while (g.food <= 0.6) { const k = ['meal', 'fish', 'mussels'].find(at); if (!k || !g.eat(k)) break; } if (g.water <= 0.4) g.drink();
     const long = faint || (g.hour < NIGHTFALL && g.awake >= LATE) ? 8 : 30 - g.hour, held = g.holds(), w = g.wind(), a = w.to * Math.PI / 180; g.asleep = { left: long, long, rate: Math.max(1.4, long / 6.5), rough: !held, faint, by: held ? [0, 0] : [Math.sin(a) * 2.4 * w.force, Math.cos(a) * 2.4 * w.force] }; if (!held) g.place = g.site = null; bed(true); say(faint ? 'faint' : 'sleep'); return true;
   };
   /** You passed out: eight hours on the raft. You wake with a third of your health and something in you, so that it can't go round and round. */
