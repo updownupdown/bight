@@ -2,7 +2,8 @@
 import { clamp, lerp, ramp } from './util.js';
 import { THINGS } from './things.js';
 import { skyAt } from './seaview.js';
-import { REST, FALLS } from './chop.js';
+import { FALLS } from './chop.js';
+import { swingRing } from './chopview.js';
 
 const HILL = ['#7f9a92', '#5f7f78'], SOIL = '#3a4a42', DEEP = '#1f2b2a', TURF = '#6f8f63', SAND = '#cdb88c', STONE = '#8b8a80', DARK = '#23292c';
 const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), q = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return `rgb(${p.map((v, i) => Math.round(lerp(v, q[i], t))).join(',')})`; };
@@ -11,16 +12,16 @@ const mix = (a, b, t) => { const p = [1, 3, 5].map(i => parseInt(a.slice(i, i + 
 export function drawIsle(v, c, g, ui, dt) {
   const w = g.walk; if (!w) return;
   /** You stand low in the picture on the way up, and higher when there is a drop below you. */
-  const place = () => { v.close = (v.close ?? 0) + ((w.chop ? 1 : 0) - (v.close ?? 0)) * Math.min(1, dt * 4); const s = v.px = v.base * (v.tall ? 1 : 0.92) * (1 + 0.06 * v.close), I = g.isle, ahead = w.chop?.picking ? w.chop.tree.x : w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); v.zoom = 1; v.kit.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2); return s; };
+  const place = () => { v.close = (v.close ?? 0) + ((w.chop ? 1 : 0) - (v.close ?? 0)) * Math.min(1, dt * 4); const s = v.px = v.base * (v.tall ? 1 : 0.92) * (1 + 0.06 * v.close), I = g.isle, ahead = w.x + w.face * 1.4, drop = I.ground(ahead + w.face * 1.5) - w.y, want = (v.tall ? 0.6 : 0.64) - clamp(drop, -2, 3) * 0.03 - (w.climb ? w.vy * 0.03 : 0); v.zoom = 1; v.kit.camera(v.tall ? lerp(-0.7, ahead, ramp(w.x, 1.6, 7)) : Math.max(ahead, 2), w.y - 1, want, dt, 3.2); return s; };
   if (!v.ashore?.(c, g, ui, dt, place)) plainly(v, c, g, ui, dt, place); if (!ui.menu) marks(v, c, g, ui);
 }
 /** What the button would work on, and how far along it is. */
 function marks(v, c, g, ui) {
-  const { X, Y, circle } = v.kit, w = g.walk, s = v.px, n = w.work?.it || w.near; if (!w.chop && n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.min(s, Math.max(q.w, q.h) * s * 0.62 + 5) : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
-  if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff40'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff40'; circle(bx, by, 16); }
+  const { X, Y, circle } = v.kit, w = g.walk, s = v.px, n = w.work?.it || w.near; if (w.chop) swingRing(c, X(w.chop.tree.x), Y(w.chop.tree.y - 1), Math.max(24, s * 0.55), w.chop); if (!w.chop && n && n.kind !== 'raft') { const q = THINGS[n.kind], up = n.kind === 'tree' ? 1 : n.left !== undefined ? (n.kind === 'look' || n.kind === 'tools' ? 0.6 : 0.1) : -0.2 + (q ? q.h / 2 : 0.3), nx = X(n.x), ny = Y(n.y - up), r = q ? Math.min(s, Math.max(q.w, q.h) * s * 0.62 + 5) : s * 0.72; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash([4, 5]); if (!w.work) c.stroke(); c.setLineDash([]); if (w.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * Math.min(1, w.work.t / w.work.long)); c.stroke(); } c.globalAlpha = 1; }
+  if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff40'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); if (ui.run) { c.strokeStyle = '#f2c46dc0'; c.beginPath(); c.arc(ax, ay, ui.far, 0, 6.3); c.stroke(); } c.fillStyle = ui.run ? '#f2c46d90' : '#ffffff40'; circle(bx, by, 16); }
 }
 /** How high the axe is: it comes down at once, and goes up slowly. */
-export const lifted = c => { const q = (REST - Math.max(0, c.rest)) / REST; return c.hits.length ? clamp((q - 0.3) / 0.7, 0, 1) : clamp(q, 0, 1); };
+export const lifted = c => c.lift;
 /** How far over a falling tree is, in radians, or null when it stands or lies. Counts on by itself. */
 export function fallen(q, dt) { const f = q.falls; if (!f) return null; f.t = (f.t || 0) + dt; const k = (f.t - f.late) / FALLS; if (k > 1.12) { q.falls = null; return null; } return 1.48 * clamp(k, 0, 1) ** 2.6; }
 /** The same in plain shapes, for a phone that can't do the full look. */
@@ -75,7 +76,7 @@ function plainly(v, c, g, ui, dt, place) {
   function tree(q) {
     const x = X(q.x), y = Y(q.y) + 4, r = (q.id * 0.37) % 1, trunk = mix('#6b5540', '#1b1d20', g.night * 0.7), leaf = mix('#47694c', '#142019', g.night * 0.8), light = mix('#64885a', '#1a2a20', g.night * 0.8), sway = Math.sin(t * 0.7 + q.id) * 0.05, down = fallen(q, dt); if (down !== null) { c.save(); c.translate(x, y - s * 0.3); c.rotate(down * q.falls.way); c.translate(-x, -y + s * 0.3); crown(); c.restore(); c.globalAlpha = 1; } if (!(q.left > 0)) { c.fillStyle = trunk; c.fillRect(x - s * 0.2, y - s * 0.4, s * 0.4, s * 0.45); c.fillStyle = '#b79a6e'; c.beginPath(); c.ellipse(x, y - s * 0.4, s * 0.2, s * 0.07, 0, 0, 6.3); c.fill(); return; }
     crown();
-    function crown() { if (down !== null) c.globalAlpha = Math.min(1, (1.55 - down) * 12 + 0.15); const shake = w.chop?.tree === q ? Math.exp(-(0.36 - Math.max(0, w.chop.rest)) * 9) * Math.sin(t * 40) * 0.05 : 0, tall = (3.6 + r) * s; c.strokeStyle = trunk; c.lineWidth = s * 0.34; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * (0.2 - r * 0.4), y - tall * 0.4, x + s * (sway + shake), y - tall * 0.75); c.stroke(); c.lineWidth = s * 0.14; line(x, y - tall * 0.45, x + s * 0.8, y - tall * 0.72);
+    function crown() { if (down !== null) c.globalAlpha = Math.min(1, (1.55 - down) * 12 + 0.15); const shake = w.chop?.tree === q ? Math.exp(-w.chop.struck * 9) * Math.sin(t * 40) * 0.05 : 0, tall = (3.6 + r) * s; c.strokeStyle = trunk; c.lineWidth = s * 0.34; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * (0.2 - r * 0.4), y - tall * 0.4, x + s * (sway + shake), y - tall * 0.75); c.stroke(); c.lineWidth = s * 0.14; line(x, y - tall * 0.45, x + s * 0.8, y - tall * 0.72);
     for (const [col, k2] of [[leaf, 1], [light, 0.66]]) { c.fillStyle = col; for (const [a, b, z] of [[-0.9, 0.78, 0.75], [0.85, 0.8, 0.72], [0, 1, 0.95], [-0.35, 0.72, 0.7], [0.4, 0.68, 0.6]]) circle(x + s * (a + sway * 2 + shake * 2 - (1 - k2) * 0.35), y - tall * b - (1 - k2) * s * 0.4, s * z * k2); } }
   }
   function walker() {

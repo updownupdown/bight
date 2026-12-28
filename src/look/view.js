@@ -5,7 +5,6 @@ import { THINGS } from '../things.js';
 import { FREE, HULL } from '../raft.js';
 import { turn } from '../sea.js';
 import { makeView as makePlain } from '../draw.js';
-import { makeFelling } from './felling.js';
 import { hour, INK } from './hours.js';
 import { makeSheet, makeNoise, makeFar } from './paint.js';
 import { makeGround, SIDE } from './ground.js';
@@ -254,10 +253,6 @@ export function makeView(newCanvas) {
     walk.draw(g, { t, night, day: light * (1 - night), eye: -((y - v.H * v.anchor) / v.px + v.cam.y), raft: () => { const r = g.raft, x = -(r.width / 2 + 0.75); if (v.x0 < 0.5) raft(g, r.low, Math.sin(t * 0.7) * 0.008, x); } });
     layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
   };
-  // ---------------------------------------------------------------- felling
-  const felling = makeFelling(newCanvas);
-  /** The close view of the tree you cut. */
-  v.chopping = (cx, g, ui, dt) => { if (lost || !E || !g.walk?.chop) return false; const h = g.hour, n = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1); return felling(cx, g, { W: v.W, H: v.H, tall: v.tall, dt, colours: hour(tone(h)), dark: n, rain: g.sky?.rain && h < 20 ? 1 : 0 }); };
   // ---------------------------------------------------------------- fishing
   const angling = makeAngling(v, { sheet: () => S, put, bend, rope, item, shine, bloom, curve });
   /** Fishing, seen on its own. frame says where metres go on the screen: X(out), Y(deep), s px to the metre. You look towards the sun or the moon. */
@@ -271,7 +266,7 @@ export function makeView(newCanvas) {
       uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, v.town, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, 0], uSea: [0, 0, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0],
     } });
     v.eyes = y; try { horizon(g, sun, moon); } finally { v.eyes = null; } if (g.site) under(g);
-    angling.draw(g, { t, night, swell }); flecks(g, dt, false); layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
+    angling.draw(g, { t, night, swell }); { const r = angling.rod(); v.rod = r && { hx: X(r.but[0]), hy: Y(r.but[1]), tip: [X(r.tip[0]), Y(r.tip[1])], L: r.L * v.px }; } flecks(g, dt, false); layLamps(); E.end(pw, ph); cx.drawImage(glass, 0, 0, W, v.H); pace(dt); v.kit.use(cx); return true;
   };
   /** The water takes the colour of the place, slowly. */
   function hue(p) { const kind = p?.kind, to = OWN[p?.trait] || HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }
@@ -290,5 +285,5 @@ export function makeView(newCanvas) {
   }
   // If any of this fails while playing, the game goes on in plain shapes, and says so.
   const safe = (f, other) => (...a) => { if (E) try { return f(...a); } catch (e) { E = null; v.why = String(e?.message || e).slice(0, 300); if (globalThis.console) console.warn('The full look stopped:', e); } return other(...a); };
-  v.draw = safe(v.draw, plain.draw); v.ashore = safe(v.ashore, () => false); v.above = safe(v.above, () => false); v.fishing = safe(v.fishing, () => false); v.chopping = safe(v.chopping, () => false); return v;
+  v.draw = safe(v.draw, plain.draw); v.ashore = safe(v.ashore, () => false); v.above = safe(v.above, () => false); v.fishing = safe(v.fishing, () => false); return v;
 }

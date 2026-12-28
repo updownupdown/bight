@@ -7,7 +7,7 @@ import { stacks } from './things.js';
 
 const DO = { board: { text: 'Raft', icon: 'raft' }, take: { text: 'Hold' }, cut: { text: 'Chop', kind: 'timber' }, dig: { text: 'Dig' }, fill: { text: 'Fill', kind: 'water' }, look: { text: 'Look', icon: 'spyglass' }, learn: { text: 'Learn', icon: 'tree' }, open: { text: 'Open', icon: 'bar' }, locked: { text: 'Locked', icon: 'lock', off: true }, full: { text: 'Full', icon: 'bag', off: true } };
 /** What the big button would do just now. */
-export function walkAct(g) { const w = g.walk, n = w.work?.it || w.near, can = w.can(); if (!can) return { id: 'act', icon: 'take', idle: true }; return { id: 'act', kind: DO[can].icon ? undefined : n.kind, ...DO[can], ...(w.chop ? { text: 'Swing', hot: true } : {}), fill: w.chop ? w.chop.cut : w.work ? clamp(w.work.t / w.work.long, 0, 1) : 0 }; }
+export function walkAct(g) { const w = g.walk, n = w.work?.it || w.near, can = w.can(); if (!can) return { id: 'act', icon: 'take', idle: true }; return { id: 'act', kind: DO[can].icon ? undefined : n.kind, ...DO[can], ...(w.chop ? { hot: true } : {}), fill: w.chop ? w.chop.cut : w.work ? clamp(w.work.t / w.work.long, 0, 1) : 0 }; }
 
 /** Daylight as a bar that runs out, with a mark for the way back. At night, a moon: the hours until you fall asleep. */
 export function daylight(u, x, y, w, { left, full, way, night }) {

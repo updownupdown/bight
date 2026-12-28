@@ -10,7 +10,6 @@ import { clamp, seeded } from './util.js';
 import { thing } from './site.js';
 import { THINGS } from './things.js';
 import { chestOf } from './places.js';
-import { chain } from './chop.js';
 
 /** Goes up when islands are laid out anew. */
 export const LAID = 2, STEPUP = 0.45, HOP = 1.5, DROP = 1.7, PACE = 3.2, CLIMB = 2.4, SIZE = 32;
@@ -72,5 +71,3 @@ export function makeLand(seed, n = 0) {
   const dry = [...cells.values()].filter(c => ['grass', 'wood', 'sand', 'rock', 'clay'].includes(c.kind)); for (let i = 0; i < 240; i++) { const c = dry[r.int(0, dry.length - 1)], x = c.i + r.next(), y = c.j + r.next(); if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 0.7) || climbs.some(q => Math.hypot(q.x - x, q.y - y) < 0.6)) continue; plants.push({ kind: c.kind === 'grass' ? r.pick(['grass', 'grass', 'fern', 'bush', 'flower']) : c.kind === 'wood' ? r.pick(['grass', 'fern', 'fern', 'bush']) : r.pick(['grass', 'stone']), x, y, tall: r.range(0.25, 0.8), lean: r.range(0, 6.3) }); }
   for (let i = 0; i < 5; i++) { const w = find(c => meadow(c) || wood(c) || summit(c), 2); if (w) { taken.pop(); L.birds.push({ x: w[0], y: w[1], up: 0, vx: 0, vy: 0, wait: r.range(0, 5), side: 1 }); } } return L;
 }
-/** The trees that come down when one falls to a side of the screen, 1 for right and -1 for left: itself, then each it falls against. */
-export function topple(land, tree, way) { const u0 = toYou(tree.x, tree.y), row = land.spots.filter(q => q.kind === 'tree' && Math.abs(toYou(q.x, q.y) - u0) < 1.1).map(q => ({ q, x: across(q.x, q.y) * Math.SQRT2, y: -land.ground(q.x, q.y), left: q === tree ? 1 : q.left })); return chain(row.find(q => q.q === tree), way, row).map(q => q.q); }

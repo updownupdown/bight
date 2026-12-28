@@ -157,7 +157,7 @@ export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
   g.startFish = () => { if (!g.canFish()) return false; g.phase = 'fish'; g.fishing = makeFishing({ luck, pole: own('reel') ? 'reel' : 'wood', rich: g.place?.trait === 'fishing', deep: g.site?.deep ?? 40, dim: g.hour < 8 || (g.hour > 16.8 && g.hour < 20) }); say('fishing'); return true; };
   g.stopFish = () => { if (g.phase !== 'fish') return false; g.phase = 'deck'; g.fishing = null; say('reeled'); return true; };
   function fishing(dt, ask) {
-    const f = g.fishing; if (f.stage !== 'ready' && f.stage !== 'load') g.hour += dt * FISHING; f.step(dt, ask.thumb);
+    const f = g.fishing; if (f.stage !== 'ready' && f.stage !== 'load') g.hour += dt * FISHING; f.step(dt, ask.thumb, ask.crank ?? null);
     for (const e of f.events.splice(0)) { if (e.type === 'landed') { for (let i = 0; i < e.n; i++) g.raft.stow(thing('fish', 0, 0)); g.count.fish += e.n; for (let i = 0; i < e.bones; i++) g.raft.stow(thing('bone', 0, 0)); } say(e.type, e); }
     late(); if (g.hour >= NIGHT - 0.5 && f.stage === 'ready') g.stopFish();
   }

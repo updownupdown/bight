@@ -1,7 +1,6 @@
 // Ashore on foot, in Bight's look: the hills behind, the house, the ground, what grows and moves, and you walking.
 // Everything is laid down with the tools view.js hands over (T). It reads the game and never changes it.
 import { fallen, lifted } from '../isleview.js';
-import { REST } from '../chop.js';
 import { clamp, lerp, ramp } from '../util.js';
 import { THINGS } from '../things.js';
 import { SIDE } from './land.js';
@@ -48,7 +47,7 @@ export function makeAshore(v, T, land) {
   }
   const airy = () => 0.6 + 0.5 * (g.wind?.().force ?? 0.8);
   function tree(q) {
-    const r = hash(q.id, 3), s = 1.05 + 0.22 * r, f = hash(q.id, 4) < 0.5 ? -1 : 1, y = I.ground(q.x) + 0.06, struck = w.chop?.tree === q && w.chop.hits.length && w.chop.rest > 0 ? REST - w.chop.rest : 9;
+    const r = hash(q.id, 3), s = 1.05 + 0.22 * r, f = hash(q.id, 4) < 0.5 ? -1 : 1, y = I.ground(q.x) + 0.06, struck = w.chop?.tree === q ? w.chop.struck : 9;
     if (!(q.left > 0)) { put('stump', q.x, y, { sx: s * f, sy: s }); const down = fallen(q, v.dt); if (down === null) return; const a = down * (q.falls?.way || 1), o = { a, sx: s * f, sy: s, al: Math.min(1, (1.52 - down) * 14 + 0.2) }; put('trunk', q.x, y - 0.3, o); put('canopy', q.x, y - 0.3, o); if (down > 1.1 && down < 1.45) leaves(q.x + Math.sin(a) * 2.4, y - 0.6, 3); return; }
     const hit = Math.exp(-struck * 9) * 0.06, sway = (Math.sin(t * 0.8 + q.id * 1.7) * 0.012 + Math.sin(t * 2.1 + q.id) * 0.004) * airy() + hit * Math.sin(t * 50) * 0.5; put('trunk', q.x, y, { a: sway * 0.5, sx: s * f, sy: s }); put('canopy', q.x, y, { a: sway * 1.6, sx: s * f * (1 + 0.012 * Math.sin(t * 1.3 + q.id)), sy: s });
     if (hit > 0.05) leaves(q.x, y - 2.6 * s, 1);
@@ -86,13 +85,13 @@ export function makeAshore(v, T, land) {
   // ---------------------------------------------------------------- you
   const HIP = 0.64, THIGH = 0.31, SHIN = 0.35, ARM = 0.27, FORE = 0.24;
   function walker(dt) {
-    const f = w.face, go = w.climb || w.hop || w.on === 'air' ? 0 : clamp(Math.abs(w.vx) / 2.4, 0, 1), a = w.stride * 2.7, job = w.chop ? 'tree' : w.work?.it.kind, wt = w.work?.t || 0, load = Math.min(8, w.held.length);
-    let lean = go * 0.10 + 0.01 * load * go, legs, arms, tool = null;
-    const leg = e => { const p = Math.sin(a + e) * 0.62 * go, bent = Math.max(0, Math.cos(a + e)) * 0.95 * go; return [p + 0.05 * go, p - bent]; }; legs = [leg(Math.PI), leg(0)]; const sw = go * 0.55, br = Math.sin(t * 1.7) * 0.03; arms = [[Math.sin(a) * sw - 0.05 + br, Math.sin(a) * sw + 0.25 + 0.35 * go], [-Math.sin(a) * sw - 0.05 + br, -Math.sin(a) * sw + 0.25 + 0.35 * go]];
+    const f = w.face, go = w.climb || w.hop || w.on === 'air' ? 0 : clamp(Math.abs(w.vx) / 2.4, 0, 1), a = w.stride * 2.7, job = w.chop ? 'tree' : w.work?.it.kind, wt = w.work?.t || 0, load = Math.min(8, w.held.length), fast = go && clamp((Math.abs(w.vx) - 3.5) / 1.6, 0, 1);
+    let lean = go * 0.10 + 0.01 * load * go + 0.16 * fast, legs, arms, tool = null;
+    const leg = e => { const p = Math.sin(a + e) * (0.62 + 0.2 * fast) * go, bent = Math.max(0, Math.cos(a + e)) * (0.95 + 0.5 * fast) * go; return [p + 0.05 * go, p - bent]; }; legs = [leg(Math.PI), leg(0)]; const sw = go * 0.55, br = Math.sin(t * 1.7) * 0.03; arms = [[Math.sin(a) * sw - 0.05 + br, Math.sin(a) * sw + 0.25 + 0.35 * go], [-Math.sin(a) * sw - 0.05 + br, -Math.sin(a) * sw + 0.25 + 0.35 * go]];
     if (!go && !w.work && !w.chop) legs = [[-0.13, -0.16], [0.10, 0.02]];
     if (w.hop || w.on === 'air') { const up = w.hop ? w.hop.t : 0.5; legs = [[0.5 + 0.7 * up, -0.5], [1.25 - 0.5 * up, 0.1]]; arms = [[lerp(2.7, 0.9, up), lerp(2.9, 0.6, up)], [lerp(2.5, 0.7, up), lerp(2.8, 0.4, up)]]; lean = 0.28; }
     if (w.climb) { const b = Math.sin(a * 1.1), c = Math.cos(a * 1.1); legs = [[1.05 + b * 0.38, -0.5 + b * 0.1], [1.05 - b * 0.38, -0.5 - b * 0.1]]; arms = [[2.45 + b * 0.42, 2.75 + b * 0.2], [2.45 - b * 0.42, 2.75 - b * 0.2]]; lean = 0.05 + c * 0.015; }
-    if (job === 'tree') { const k = lifted(w.chop), p = w.chop.hits.length && w.chop.rest > REST - 0.05 ? 0 : 0.5, A = lerp(1.15, 2.75, k); arms = [[A, A + 0.12], [A - 0.18, A + 0.05]]; tool = ['axe', A + 0.35 - k * 0.5]; legs = [[-0.35, -0.42], [0.42, 0.12]]; lean = lerp(0.24, -0.12, k); if (p < 0.06) grit(w.x + f * 0.75, w.y - 1.0, w.chop.last === 'clean' ? 3 : 1, [214, 170, 126, 255]); }
+    if (job === 'tree') { const k = lifted(w.chop), p = w.chop.struck < 0.05 ? 0 : 0.5, A = lerp(1.15, 2.75, k); arms = [[A, A + 0.12], [A - 0.18, A + 0.05]]; tool = ['axe', A + 0.35 - k * 0.5]; legs = [[-0.35, -0.42], [0.42, 0.12]]; lean = lerp(0.24, -0.12, k); if (p < 0.06) grit(w.x + f * 0.75, w.y - 1.0, w.chop.last === 'deep' ? 4 : 1, [214, 170, 126, 255]); }
     if (job === 'clay' || job === 'sand') { const p = (wt % 0.62) / 0.62, k = p < 0.45 ? ramp(p, 0, 0.45) : 1 - ramp(p, 0.45, 1); arms = [[0.55 + 0.35 * k, 0.8 + 0.5 * k], [0.95 + 0.45 * k, 1.25 + 0.4 * k]]; tool = ['spade', 0.30 + 0.75 * k]; legs = [[-0.42, -0.62], [0.72, -0.05]]; lean = 0.62 - 0.28 * k; if (p > 0.4 && p < 0.5) grit(w.x + f * 0.6, w.y - 0.15, 2, job === 'clay' ? [190, 112, 88, 255] : [230, 206, 158, 255]); }
     if (job === 'spring') { legs = [[0.15, -1.35], [1.5, -0.12]]; arms = [[0.75, 1.0], [0.85 + 0.08 * Math.sin(t * 5), 1.15]]; tool = ['jug', 0]; lean = 0.55; }
     if (job === 'look') { legs = [[-0.13, -0.16], [0.10, 0.02]]; arms = [[1.75, 2.35], [1.45, 1.9]]; tool = ['scope', 0]; lean = -0.04; }

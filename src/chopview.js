@@ -1,60 +1,9 @@
-// Felling, seen from close by: the trunk, the notch and the axe. The axe drifts up and down past the notch; it bites where it is when you swing.
-// First the choice, out among the trees: which side it falls to. The rules are in chop.js. A fuller drawing may take the place of closeup() (v.chopping).
-import { clamp, lerp } from './util.js';
-import { skyAt } from './seaview.js';
-import { chain, CLEAN, FAIR, REST } from './chop.js';
-const rgb = a => (a[0] === '#' ? [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)) : a.match(/[\d.]+/g).slice(0, 3).map(Number)), mix = (a, b, t) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(lerp(v, q[i], t))).join(',')})`; };
-const TAU = 6.2832, GOLD = '#f2c46d', PALE = '#f6eddc';
-
-/** Which side? A ghost of the fallen tree on each, the trees it takes along, and the logs you get. Hands back both buttons. */
-export function drawSides(v, u, c, g, o) {
-  const { X, Y } = v.kit, { W, H } = u, q = g.walk.chop, T = q.tree, trees = g.isle.spots.filter(k => k.kind === 'tree'), { at: [x, y], s, all: fall, of } = o.sides || { at: [X(T.x), Y(T.y)], s: v.px, all: way => chain(T, way, trees), of: k => [X(k.x), Y(k.y)] }, out = [], top = Math.max(u.safe.top + 60, y - s * 3.4), sway = Math.sin(o.t * 2.2);
-  for (const way of [-1, 1]) {
-    if (!q.ways.includes(way)) continue; const all = fall(way), a = way * (1.2 + 0.05 * sway), L = s * 3.3;
-    c.save(); c.translate(x + way * s * 0.1, y - s * 0.3); c.rotate(a); c.globalAlpha = 0.5; c.fillStyle = PALE; c.beginPath(); c.roundRect(-s * 0.15, -L * 0.72, s * 0.3, L * 0.72, 4); c.fill(); c.beginPath(); for (const [p, r] of [[0.72, 0.62], [0.95, 0.72], [1.14, 0.5]]) { c.moveTo(r * s, -L * p); c.arc(0, -L * p, r * s, 0, TAU); } c.fill(); c.restore(); c.globalAlpha = 1;
-    c.strokeStyle = GOLD; c.lineWidth = 3; for (const k of all.slice(1)) { c.beginPath(); { const [a, b] = of(k); c.arc(a, b - s * 1.02, s * 0.5, 0, TAU); }; c.stroke(); }
-    const R = 34, bx = clamp(x + way * Math.max(s * 2.6, 96), u.safe.left + R + 4, W - u.safe.right - R - 4), by = Math.min(y + s * 0.55 + R + 26, H - u.safe.bottom - R - 40), id = `side:${way}`; u.round({ x: bx, y: by, r: R, icon: way > 0 ? 'next' : 'back', hot: true, down: o.press === id });
-    const n = all.length * (q.clean ? 3 : 2); u.item?.('timber', bx - 13, by + R + 20, 26); u.pill(`×${n}`, bx + 17, by + R + 20, 'ink', 'center'); out.push(way < 0 ? { id, x: 0, y: top, w: x, h: H - top, quick: true } : { id, x, y: top, w: W - x, h: H - top, quick: true });
-  }
-  return out;
-}
-
-const rnd = i => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); };
-/** The close look. o: { W, H, tall, dt }. */
-export function closeup(c, g, { W, H, tall, dt }) {
-  const q = g.walk.chop, F = q.fx ||= { t: 0, bits: [], seen: 0, y: 0, jolt: 0 }, way = q.way, t = F.t += dt, n = g.night || 0, tw = Math.min(W * 0.4, H * 0.36), cx = W * 0.5 + way * tw * 0.42, cy = H * (tall ? 0.47 : 0.5), half = Math.min(H * (tall ? 0.15 : 0.27), 150), edge = cx - way * tw / 2, dim = (a, k = 0.72) => mix(a, '#0d1722', n * k);
-  // A wood in haze behind.
-  const [hi, lo] = skyAt(g.hour), back = c.createLinearGradient(0, 0, 0, H); back.addColorStop(0, mix(hi, '#2d4a46', 0.35)); back.addColorStop(0.55, mix(lo, '#5f8274', 0.35)); back.addColorStop(1, dim('#27433b')); c.fillStyle = back; c.fillRect(0, 0, W, H);
-  for (const [d, col, m, w0] of [[0, '#7f9c8d', 7, 0.05], [1, '#5b7c6e', 5, 0.09]]) { c.fillStyle = dim(col); c.globalAlpha = 0.6 + d * 0.15; for (let i = 0; i < m; i++) { const x = W * ((i + 0.3 + rnd(i + d * 9) * 0.6) / m), w = Math.max(W, 500) * w0 * (0.5 + rnd(i * 3 + d)); c.fillRect(x - w / 2, 0, w, H); c.beginPath(); c.ellipse(x, H * (0.02 + 0.1 * rnd(i + 4)), w * 3.4, H * (0.13 + 0.06 * d), 0, 0, TAU); c.fill(); } } c.globalAlpha = 1;
-  if (n < 0.6 && !g.sky?.rain) { c.fillStyle = '#fff2cf'; for (let i = 0; i < 4; i++) { const x = W * (0.1 + i * 0.26) + Math.sin(t * 0.2 + i) * 10; c.globalAlpha = 0.07 * (1 - n); c.beginPath(); c.moveTo(x + W * 0.1, 0); c.lineTo(x + W * 0.24, 0); c.lineTo(x - W * 0.04, H); c.lineTo(x - W * 0.26, H); c.fill(); } c.globalAlpha = 1; }
-  c.fillStyle = dim('#2f5240'); c.beginPath(); c.moveTo(0, H); c.lineTo(0, H * 0.86); c.quadraticCurveTo(W * 0.5, H * 0.8, W, H * 0.87); c.lineTo(W, H); c.fill();
-  // What a swing just did.
-  const struck = q.hits.length ? clamp((REST - q.rest) / REST, 0, 1) : 1; if (q.hits.length > F.seen) { F.seen = q.hits.length; const [at, how] = q.hits.at(-1); F.jolt = how === 'glance' ? 0.5 : 1; for (let i = 0; i < (how === 'clean' ? 16 : how === 'fair' ? 9 : 4); i++) F.bits.push({ x: edge, y: cy + at * half, vx: -way * (60 + Math.random() * 300), vy: -120 - Math.random() * 260, a: Math.random() * 6, s: 5 + Math.random() * (how === 'glance' ? 4 : 11), col: how === 'glance' ? '#6b4a36' : i % 3 ? '#efd6a6' : '#d3a86d', g: 900 }); for (let i = 0; i < 7; i++) F.bits.push({ x: Math.random() * W, y: -20 - Math.random() * 120, vx: -20 + Math.random() * 40, vy: 60 + Math.random() * 60, a: Math.random() * 6, s: 7 + Math.random() * 6, col: i % 2 ? '#6f9a5c' : '#4d7a4d', g: 20, leaf: true }); }
-  F.jolt = Math.max(0, F.jolt - dt * 3); const shake = Math.sin(t * 70) * F.jolt * 4, gone = q.down ? clamp(q.over / 0.6, 0, 1) : 0, lean = way * (q.cut * 0.022 + gone * gone * 0.42), deep = tw * (0.06 + 0.74 * q.cut) * (q.cut ? 1 : 0), gape = half * (0.12 + 0.3 * q.cut), hinge = [edge + way * deep, cy];
-  // The trunk: a stump that stays, and the rest, which leans as the notch grows.
-  const bark = c.createLinearGradient(cx - tw / 2, 0, cx + tw / 2, 0); bark.addColorStop(0, dim('#a9774f')); bark.addColorStop(0.35, dim('#8a5c40')); bark.addColorStop(1, dim('#4c3229')); const furrow = (y0, y1) => { c.strokeStyle = dim('#3b2620'); c.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = cx + (rnd(i) - 0.5) * tw * 0.86, y = lerp(y0, y1, rnd(i + 50)), l = 26 + rnd(i + 9) * 80; c.lineWidth = 2 + rnd(i + 3) * 3; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(x, Math.max(y0, y)); c.quadraticCurveTo(x + (rnd(i + 7) - 0.5) * 12, y + l / 2, x + (rnd(i + 2) - 0.5) * 6, Math.min(y1, y + l)); c.stroke(); } c.globalAlpha = 1; };
-  const foot = H * 0.9; c.fillStyle = bark; c.beginPath(); c.moveTo(cx - tw / 2, cy); c.lineTo(cx + tw / 2, cy); c.quadraticCurveTo(cx + tw * 0.52, foot - 60, cx + tw * 0.78, foot); c.quadraticCurveTo(cx, foot + 26, cx - tw * 0.78, foot); c.quadraticCurveTo(cx - tw * 0.52, foot - 60, cx - tw / 2, cy); c.fill(); furrow(cy + 8, foot - 24);
-  if (q.cut || gone) { c.fillStyle = dim('#efd6a6'); c.beginPath(); c.moveTo(edge - way, cy + gape); c.lineTo(...hinge); if (gone) c.lineTo(edge + way * tw, cy); c.lineTo(edge - way, cy); c.fill(); }
-  c.save(); c.translate(...hinge); c.rotate(lean); c.translate(-hinge[0] + shake, -hinge[1]); c.fillStyle = bark; c.fillRect(cx - tw / 2, -H * 0.6, tw, cy + H * 0.6 + 1); furrow(-20, cy - 4);
-  if (q.cut) { c.fillStyle = dim('#dcb67f'); c.beginPath(); c.moveTo(edge - way, cy - gape); c.lineTo(...hinge); c.lineTo(edge - way, cy + 1); c.fill(); c.strokeStyle = '#a97b4c'; c.lineWidth = 1.5; c.globalAlpha = 0.6; for (const k of [0.3, 0.55, 0.8]) { c.beginPath(); c.moveTo(edge, cy - gape * k); c.lineTo(edge + way * deep * (1 - k) * 0.9, cy - gape * k * 0.6); c.stroke(); } c.globalAlpha = 1; } c.restore();
-  if (gone) { c.strokeStyle = '#efd6a6'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { const x = hinge[0] + way * i * tw * 0.04; c.beginPath(); c.moveTo(x, cy + 2); c.lineTo(x + way * 3, cy - 10 - rnd(i) * 22 * (1 - gone)); c.stroke(); } }
-  // Where it went wrong stays in the bark.
-  for (const [at, how] of q.hits) if (how !== 'clean') { const y = cy + at * half, d = tw * (how === 'fair' ? 0.16 : 0.07), h = how === 'fair' ? 9 : 5; c.fillStyle = dim('#dcb67f'); c.beginPath(); c.moveTo(edge - way, y - h); c.lineTo(edge + way * d, y); c.lineTo(edge - way, y + h); c.fill(); }
-  // The place to hit: gold bites deep, pale bites a little.
-  if (!q.down) { const band = (r, col, a) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.roundRect(way > 0 ? edge - 7 : edge - 9, cy - r * half, 16, r * 2 * half, 5); c.fill(); }, near = Math.abs(q.at) < CLEAN && q.rest <= 0; band(FAIR + 0.03, '#141a22', 0.55); band(FAIR, PALE, 0.6); band(CLEAN, GOLD, 1); if (near) { c.globalAlpha = 0.35; c.fillStyle = GOLD; c.beginPath(); c.arc(edge, cy, CLEAN * half + 16, 0, TAU); c.fill(); } c.globalAlpha = 1; }
-  // The axe. It waits a little away from the wood, and goes in where it is.
-  if (!gone) { const hit = q.hits.at(-1), biting = q.rest > 0 && hit && q.t > 0.05, inn = biting ? (struck < 0.55 ? 1 : 1 - (struck - 0.55) / 0.45) : 0, deepIn = biting ? (hit[1] === 'clean' ? deep : tw * (hit[1] === 'fair' ? 0.16 : 0.07)) : 0, y = cy + (biting ? hit[0] : q.at) * half, gap = Math.min(W * 0.13, 62), x = edge + way * lerp(-gap, deepIn, inn), k = Math.min(W / 412, H / 420, 1.25) * (tall ? 1 : 1.05), tilt = q.at * 0.16;
-    c.save(); c.translate(x, y); c.scale(way * k, k); c.rotate(biting ? 0 : tilt); c.lineCap = 'round'; c.strokeStyle = dim('#5d3f2b'); c.lineWidth = 19; c.beginPath(); c.moveTo(-34, -30); c.quadraticCurveTo(-60, 90, -150, 250); c.stroke(); c.strokeStyle = dim('#b98553'); c.lineWidth = 13; c.stroke();
-    const iron = c.createLinearGradient(-60, 0, 4, 0); iron.addColorStop(0, dim('#3f4a57')); iron.addColorStop(0.72, dim('#66747f')); iron.addColorStop(1, dim('#dfe7e6')); c.fillStyle = iron; c.beginPath(); c.moveTo(-60, -18); c.lineTo(-26, -16); c.quadraticCurveTo(-10, -26, 0, -40); c.quadraticCurveTo(9, 0, 0, 40); c.quadraticCurveTo(-12, 22, -26, 15); c.lineTo(-60, 17); c.closePath(); c.fill(); c.strokeStyle = '#141a2280'; c.lineWidth = 1.5; c.stroke();
-    for (const [hx, hy, a] of [[-86, 122, 1.05], [-128, 208, 1.12]]) { c.save(); c.translate(hx, hy); c.rotate(a); c.strokeStyle = dim('#33506b'); c.lineWidth = 34; c.beginPath(); c.moveTo(-30, 16); c.lineTo(-520, 224); c.stroke(); c.strokeStyle = dim('#c8574a'); c.lineWidth = 35; c.lineCap = 'butt'; c.beginPath(); c.moveTo(-34, 18); c.lineTo(-48, 24); c.stroke(); c.fillStyle = dim('#e7c19b'); c.beginPath(); c.roundRect(-24, -17, 44, 34, 14); c.fill(); c.strokeStyle = '#9a6d4a80'; c.lineWidth = 2; for (const f of [-8, 1, 10]) { c.beginPath(); c.moveTo(f, -13); c.lineTo(f, 6); c.stroke(); } c.restore(); } c.restore();
-    if (!q.hits.length || q.rest <= 0) { c.strokeStyle = PALE; c.globalAlpha = 0.45; c.setLineDash([3, 7]); c.lineWidth = 2; c.beginPath(); c.moveTo(x + way * 8, y); c.lineTo(edge, y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; } if (biting && hit[1] === 'clean') { c.strokeStyle = GOLD; c.lineWidth = 5; c.globalAlpha = 1 - struck; c.beginPath(); c.arc(edge, y, 20 + struck * 90, 0, TAU); c.stroke(); c.globalAlpha = 1; } }
-  // Chips and leaves.
-  F.bits = F.bits.filter(b => { b.vy += b.g * dt; b.x += (b.vx + (b.leaf ? Math.sin(t * 3 + b.a) * 40 : 0)) * dt; b.y += b.vy * dt; b.a += dt * (b.leaf ? 1.5 : 9); return b.y < H + 30; }); for (const b of F.bits) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.fillStyle = dim(b.col); c.beginPath(); if (b.leaf) c.ellipse(0, 0, b.s, b.s * 0.45, 0, 0, TAU); else { c.moveTo(-b.s, 0); c.lineTo(b.s * 0.6, -b.s * 0.5); c.lineTo(b.s, b.s * 0.3); } c.fill(); c.restore(); }
-  const veil = c.createRadialGradient(W / 2, cy, Math.min(W, H) * 0.45, W / 2, cy, Math.max(W, H) * 0.72); veil.addColorStop(0, '#0c161c00'); veil.addColorStop(1, '#0c161ca8'); c.fillStyle = veil; c.fillRect(0, 0, W, H);
-}
-/** What you can press while you stand at the tree. */
-export function drawChop(v, u, c, g, o) {
-  const q = g.walk.chop, { W, H, safe } = u, out = []; const back = { id: 'back', x: safe.left, y: safe.top, w: 92, h: 42 }; if (!q.down) { u.button({ ...back, text: 'Leave', icon: 'back', down: o.press === 'back' }); out.push(back); }
-  if (q.picking) return [...out, ...drawSides(v, u, c, g, o)];
-  const R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!q.down) u.round({ x: mx, y: my, r: R, kind: 'timber', text: 'Swing', hot: true, fill: q.cut, down: o.press === 'act' }); return [...out, { id: 'act', x: 0, y: safe.top + 60, w: W, h: H - safe.top - 60, quick: true }];
+// The swing of the axe, as a ring by the notch: it fills as the axe goes up, and lights up when letting go bites deeper. The rules are in chop.js.
+import { GOLD, TOP } from './chop.js';
+const TAU = 6.2832, PALE = '#f6eddc', LIT = '#f2c46d';
+/** x, y: where the axe bites, on the glass. r: how large the ring is. */
+export function swingRing(c, x, y, r, q) {
+  const from = -1.57, at = k => from + TAU * k, k = Math.min(1, q.up / TOP), gold = q.gold, arc = (a, b, w, col, al = 1) => { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); }; c.lineCap = 'butt';
+  arc(0, TAU, 9, '#0c1119', 0.5); arc(at(GOLD[0] / TOP), at(GOLD[1] / TOP), gold ? 10 : 6, LIT, gold ? 1 : 0.75); if (q.phase === 'lift' && k > 0.02) { arc(from, at(k), 4, PALE); c.globalAlpha = 1; c.fillStyle = gold ? LIT : PALE; c.beginPath(); c.arc(x + Math.cos(at(k)) * r, y + Math.sin(at(k)) * r, gold ? 7 : 5, 0, TAU); c.fill(); }
+  if (q.last && q.struck < 0.35) { const s = q.struck / 0.35, deep = q.last === 'deep'; c.globalAlpha = 1 - s; c.strokeStyle = deep ? LIT : PALE; c.lineWidth = deep ? 5 : 2; c.beginPath(); c.arc(x, y, r + s * (deep ? 34 : 14), 0, TAU); c.stroke(); } c.globalAlpha = 1;
 }

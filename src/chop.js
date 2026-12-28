@@ -1,19 +1,22 @@
-// Felling a tree, and nothing but the rules of it. A mark sweeps past the notch; swing as it meets it, and the axe bites deep.
-// The tree falls away from you, so where you stand decides where it goes, and it takes along any tree it falls against.
+// Chopping, and nothing but the rules of it. Hold, and the axe goes up and comes down by itself, again and again: that always works.
+// Let go as it reaches the top and it bites twice as deep, so a good rhythm fells a tree in about half the swings.
 // How it looks, from the side or from above, is somebody else's business.
-export const CLEAN = 0.17, FAIR = 0.45, REST = 0.36, REACH = 4.4, FALLS = 1.15;   // how near is clean and fair (of 1), seconds between swings, how far a tree reaches when it falls, and how long that takes
-const BITE = { clean: 0.36, fair: 0.22, glance: 0.08 };
+export const LIFT = 0.32, TOP = 0.46, GOLD = [0.23, 0.42], FALL = 0.08, STUCK = 0.08, FALLS = 0.85;   // seconds: to the top, until it comes down by itself, when letting go is best, down, in the wood, and how long a tree takes to fall
+export const PLAIN = 0.2, DEEP = 0.34;
 
 /** One tree under the axe. cut: how deep it was already. keen: a better axe. */
-export function makeChop({ cut = 0, clean = true, keen = false } = {}) {
-  const c = { cut, clean, t: 0, at: 1, rest: REST, hits: [], last: null, down: false }; let turn = 1.57;
-  c.pace = () => Math.min(4.1, 2.5 + c.hits.length * 0.22);
-  c.step = dt => { c.t += dt; if (c.rest > 0) c.rest -= dt; else turn += dt * c.pace(); c.at = Math.sin(turn); };
-  /** A swing. Says how it went, or nothing while you still lift the axe. */
-  c.swing = () => { if (c.rest > 0 || c.down) return null; const q = Math.abs(c.at), how = q < CLEAN ? 'clean' : q < FAIR ? 'fair' : 'glance'; c.hits.push([c.at, how]); c.last = how; if (how !== 'clean') c.clean = false; c.cut = Math.min(1, c.cut + BITE[how] * (keen ? 1.5 : 1)); c.rest = REST; if (c.cut >= 0.995) c.down = true; return how; };
-  return c;
+export function makeChop({ cut = 0, keen = false } = {}) {
+  const c = { cut, t: 0, phase: 'lift', up: 0, lift: 0, hits: [], last: null, down: false, idle: 0, struck: 9 }; let bite = 0, how = 'plain';
+  const drop = h => { how = h; bite = (h === 'deep' ? DEEP : PLAIN * Math.min(1, c.up / LIFT)) * (keen ? 1.5 : 1); c.phase = 'fall'; c.t = 0; };
+  /** hold: whether the button is down. Hands back how a swing went, in the step in which it lands. */
+  c.step = (dt, hold) => {
+    c.t += dt; c.struck += dt; c.idle = hold || c.phase !== 'lift' || c.up > 0 ? 0 : c.idle + dt; if (c.down) return null;
+    if (c.phase === 'lift') { if (hold) { c.up += dt; c.lift = Math.min(1, c.up / LIFT); if (c.up >= TOP) drop('plain'); } else if (c.up > 0) drop(c.up >= GOLD[0] && c.up <= GOLD[1] ? 'deep' : 'plain'); return null; }
+    if (c.phase === 'fall') { c.lift = Math.max(0, c.lift - dt / FALL); if (c.t < FALL) return null; c.phase = 'stuck'; c.t = c.up = c.lift = c.struck = 0; c.cut = Math.min(1, c.cut + bite); c.hits.push([c.hits.length, how]); c.last = how; if (c.cut >= 0.995) c.down = true; return how; }
+    if (c.t >= STUCK) { c.phase = 'lift'; c.t = 0; } return null;
+  };
+  /** Letting go right now would bite deep. */
+  Object.defineProperty(c, 'gold', { get: () => c.phase === 'lift' && c.up >= GOLD[0] && c.up <= GOLD[1] }); return c;
 }
-/** The trees that come down when this one falls that way: itself first, then each it falls against. */
-export function chain(tree, way, trees) { const all = [tree]; for (let last = tree; ;) { const next = trees.filter(t => t.left > 0 && !all.includes(t) && (t.x - last.x) * way > 0.2 && Math.abs(t.x - last.x) < REACH && t.y - last.y < 2.6 && last.y - t.y < 1.3).sort((a, b) => Math.abs(a.x - last.x) - Math.abs(b.x - last.x))[0]; if (!next) return all; all.push(last = next); } }
-/** What to press, for anyone who knows how. */
-export const feller = (c, was) => !was && (c.picking || c.rest <= 0 && Math.abs(c.at) < 0.13);
+/** The button, for someone with a good rhythm. */
+export const feller = c => !(c.phase === 'lift' && c.up >= 0.31);
