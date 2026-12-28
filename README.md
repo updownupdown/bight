@@ -8,10 +8,12 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 
 - **Morning: read and choose.** Drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
 - **Sail.** Tap the sail. A raft runs before the wind, and goes well only when the sail is set to it. From the deck you drag the sky to steer and the sail to set it. **From above** you hold a thumb where you want to go and slide along the bottom for the sail. Long, bright streaks on the water are stronger wind. Two fingers zoom.
-- **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
+- **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better.
 - **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a stack in the bag to put it away, or a find in a chest to eat, cook, drink, throw it out or take it to the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one. What you wear is always in the same place, near the bag.
 - **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Tap the raft to place it. Tap a placed piece to take it apart.
 - **Dive.** Press the round buttons, or steer with one thumb and hold the other down: **Buttons on screen** in the menu switches between the two. To take something, hold until its ring closes. Your bag holds six stacks. Iron in it drags you down and barrels lift you; tap one to let it go. The gauge counts the seconds of air, and the mark on it is what you need to get back up. Air runs at the same pace at every depth, but jellyfish and hunters take some. With a rock from the chest you sink fast; drop it on the way and you can fetch it again. If the air runs out, what you carried lies below until you fetch it. Back on the raft, the inventory opens, and the arrow moves everything over. A new voyage begins over a wreck.
+- **Fish.** Tap the rod at the stern. The dark shapes are fish, and the bigger ones feed you longer. Hold to swing the rod and let go to cast at one. Small dips are nibbles; strike when the float goes under. Then hold to pull it in and ease off while it runs, or the line snaps. The big ones come up at dawn and dusk.
+- **Trees.** On a green island, chop swings the axe: press as the mark meets the notch. Three clean swings give one more log. The tree falls away from you, and takes along any tree it falls against.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
 - **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
@@ -20,7 +22,7 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 
 Going hungry or thirsty costs breath the next day. It never kills you.
 
-On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, L is the line, I the chest, B the build menu, C the chart, T the tree, Z sleeps.
+On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, F fishes, I the inventory, B the build menu, C the chart, T the tree, Z sleeps.
 
 ## The tech tree
 
