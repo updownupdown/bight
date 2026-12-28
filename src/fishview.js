@@ -5,10 +5,11 @@ import { clamp, lerp, ramp } from './util.js';
 import { skyAt } from './seaview.js';
 import { HIGH, LOW, WAY } from './fishing.js';
 const TAU = 6.2832; export const SIZE = { 1: 0.55, 2: 0.85, 3: 1.35, 4: 2.1 };   // how long each fish is, in metres
-/** Where the scene lies. X: metres out to the screen, Y: metres deep, s: pixels a metre, sea: the waterline, z: the size of the raft and you. It follows the bait by itself. */
+/** Where the scene lies. X: metres out to the screen, Y: metres deep, s: pixels a metre, sea: the waterline, z: the size of the raft and you. */
 export function frame(f, W, H, tall, dt = 0) {
-  const k = f.frame ||= {}, edge = W * (tall ? 0.74 : 0.74), sea = H * (tall ? 0.51 : 0.46), wood = f.pole === 'wood', still = ['ready', 'load', 'fly'].includes(f.stage), deep = Math.max(f.bait.y, f.hooked?.y || 0), far = still ? (wood ? 9.6 : 18) : clamp(Math.max(f.bait.x, f.hooked?.x || 0) + 2.8, 5.4, 18.5), s = Math.min((sea - 6) / 3.75, (edge - 14) / far, (H - sea - (tall ? 90 : 16)) / (still ? (wood ? 3.6 : 6.8) : clamp(deep + 2, 3.2, 6.8))); k.s = k.s && k.W === W ? k.s + (s - k.s) * (1 - Math.exp(-dt * 2.2)) : s;
-  Object.assign(k, { W, H, tall, sea, edge, z: Math.max(k.s, Math.min(tall ? 74 : 66, (sea - 6) / 3.75)), X: m => edge - m * k.s, Y: m => sea + m * k.s }); return k;
+  const k = f.frame ||= {}, edge = W * (tall ? 0.74 : 0.74), sea = H * (tall ? 0.51 : 0.46), wood = f.pole === 'wood', span = edge - 14, z = Math.min(tall ? 64 : 48, (sea - 6) / 3.75), s = Math.min(40, span / (wood ? 9.2 : 11), (H - sea - (tall ? 90 : 16)) / (wood ? 3.6 : 6.8));
+  // Nothing grows or shrinks while you fish. What is far out lies closer together, as it does to the eye, so that all of it stays in sight.
+  const far = wood ? 14.5 : 23, a = Math.max(0, (far * s / span - 1) / far), F = m => (m > 0 ? m / (1 + a * m) : m); Object.assign(k, { W, H, tall, sea, edge, s, z, F, X: m => edge - F(m) * s, Y: m => sea + m * s }); return k;
 }
 /** The pole: where your hands are, its tip, and points along it. */
 export function pole(f, k, t) {
