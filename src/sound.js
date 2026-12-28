@@ -4,8 +4,12 @@ export function makeSound() {
   let a = null, noise, low, vol, next = 0; const s = { on: true };
   s.start = () => {
     if (a) { a.resume?.(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; a = new AC();
-    vol = a.createGain(); vol.connect(a.destination); vol.gain.value = s.on ? 0.8 : 0; const b = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), d = b.getChannelData(0); let q = 0; for (let i = 0; i < d.length; i++) { q = q * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = q * 6 * Math.min(1, i / 4000, (d.length - i) / 4000); }
-    noise = a.createBufferSource(); noise.buffer = b; noise.loop = true; low = a.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 900; const g = a.createGain(); g.gain.value = 0.16; noise.connect(low).connect(g).connect(vol); noise.start();
+    vol = a.createGain(); vol.connect(a.destination); vol.gain.value = s.on ? 0.8 : 0; const N = a.sampleRate * 9 | 0, F = a.sampleRate * 2 | 0, b = a.createBuffer(1, N, a.sampleRate), d = b.getChannelData(0), raw = new Float32Array(N + F);
+    // The end is mixed into the beginning, so the loop has no seam: it used to fade to silence every three seconds.
+    let q = 0; for (let i = 0; i < raw.length; i++) { q = q * 0.97 + (Math.random() * 2 - 1) * 0.03; raw[i] = q * 6; } for (let i = 0; i < N; i++) { const f = i < F ? i / F : 1; d[i] = raw[i] * Math.sqrt(f) + (i < F ? raw[N + i] * Math.sqrt(1 - f) : 0); }
+    noise = a.createBufferSource(); noise.buffer = b; noise.loop = true; low = a.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 420; const g = a.createGain(); g.gain.value = 0.034; noise.connect(low).connect(g).connect(vol); noise.start();
+    // Slow swells that never line up, so it breathes instead of hissing.
+    for (const [f, k] of [[0.071, 0.012], [0.113, 0.009]]) { const o = a.createOscillator(), h = a.createGain(); o.frequency.value = f; h.gain.value = k; o.connect(h).connect(g.gain); o.start(); }
   };
   s.set = on => { s.on = on; if (a) vol.gain.setTargetAtTime(on ? 0.8 : 0, a.currentTime, 0.05); };
   s.sleep = off => { if (a) off ? a.suspend?.() : a.resume?.(); };
@@ -22,7 +26,7 @@ export function makeSound() {
     if (e.type === 'place') { tone(140, 90, 0.14, 0.35); buzz(12); } if (e.type === 'overboard') { tone(240, 60, 0.35, 0.35, 'triangle'); buzz(40); } if (e.type === 'arrive') { tone(330, 330, 0.7, 0.1); tone(440, 440, 0.9, 0.1, 'sine', 0.2); }
   };
   s.tick = (dt, depth, fear) => {
-    if (a) low.frequency.setTargetAtTime(depth == null ? 1100 : lerp(700, 130, Math.min(1, depth / 30)), a.currentTime, 0.2);
+    if (a) low.frequency.setTargetAtTime(depth == null ? 420 : lerp(360, 120, Math.min(1, depth / 30)), a.currentTime, 0.2);
     if (!(fear > 0.08)) { next = 0; return; } next -= dt; if (next <= 0) { next = lerp(1.05, 0.42, fear); const l = 0.35 + 0.6 * fear; tone(62, 40, 0.16, l); tone(54, 36, 0.18, l * 0.7, 'sine', 0.17); buzz(fear > 0.45 ? [14, 90, 10] : 9); }
   };
   return s;
