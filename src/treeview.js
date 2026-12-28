@@ -3,6 +3,7 @@ import { clamp } from './util.js';
 import { STEPS, PATHS, step, leadsTo, list, onRaft, fitsRaft } from './tech.js';
 import { makeTouch } from './touch.js';
 import { FOUND } from './run.js';
+import { piece } from './build.js';
 
 const LOOK = { raft: 'raft', arms: 'spear', dive: 'goggles', light: 'jar', food: 'raw', water: 'drink', make: 'hearth', sight: 'spyglass' };
 export const iconOf = id => (id === 'deck' ? 'deckstep' : id);
@@ -82,7 +83,7 @@ export function makeTree() {
     const tight = h < 270; let at = y + 62; at += u.text(s.does, L, at, { size: 14.5, wide: room, lead: 1.28, most: 5 }) + 5; const bh = tight ? 40 : 46, by = y + h - bh - 11; 
     const press = (text, kind, off, act, icon) => { u.button({ x: L, y: by, w: w - p * 2, h: bh, text, icon, kind, off, down: !off && t.on(L, by, w - p * 2, bh) }); if (!off) t.spot(L, by, w - p * 2, bh, act).id = 'press'; };
     const chips = (label, all) => { u.text(label, L, by + bh / 2, { size: 13, tone: 'dim' }); let q = L + u.wide(label, 13) + 10; for (const k of all) { const cw = u.wide(k.name, 13.5, 600) + 24; if (q + cw > x + w - p + 4) break; u.button({ x: q, y: by + 4, w: cw, h: bh - 8, text: '' }); u.text(k.name, q + cw / 2, by + bh / 2 + 1, { size: 13.5, weight: 600, align: 'center', tone: knows(mine(k)) ? 'good' : 'ink' }); t.spot(q, by, cw, bh, () => { v.choose(k.id); return 'tap'; }).id = `to:${k.id}`; q += cw + 7; } };
-    if (a.state === 'yours') { u.text(s.how || '', L, Math.min(at + 4, by - 24), { size: 13.5, wide: room, lead: 1.28, most: 2 }); if (s.piece && s.id !== 'keel') press('Build', 'plain', false, () => ({ build: s.piece }), 'build'); else if (leadsTo(s.id).filter(q => fitsRaft(q, g.raft.iso)).length) chips('Leads to', leadsTo(s.id).filter(q => fitsRaft(q, g.raft.iso))); return; }
+    if (a.state === 'yours') { u.text(s.how || '', L, Math.min(at + 4, by - 24), { size: 13.5, wide: room, lead: 1.28, most: 2 }); const more = s.piece || (piece(s.id) && !piece(s.id).once ? s.id : null); if (more && s.id !== 'keel') press('Build', 'plain', false, () => ({ build: more }), 'build'); else if (leadsTo(s.id).filter(q => fitsRaft(q, g.raft.iso)).length) chips('Leads to', leadsTo(s.id).filter(q => fitsRaft(q, g.raft.iso))); return; }
     let ry = y + 58; const rx = x + w - p - side, row = (label, finds, dim) => { c.globalAlpha = dim ? 0.5 : 1; u.text(label, rx, ry, { size: 13, weight: 600, tone: dim ? 'dim' : 'gold' }); ry += 21; cost(finds).forEach(([f, n], i) => { const cx = rx + (i % 2) * (side / 2), cy = ry + Math.floor(i / 2) * 27, got = g.have(f); u.find(f, cx + 11, cy, 22); u.text(`${Math.min(got, 99)}/${n}`, cx + 25, cy + 1, { size: 13, weight: 700, tone: got >= n ? 'good' : 'bad' }); }); ry += Math.ceil(cost(finds).length / 2) * 27 + 3; c.globalAlpha = 1; };
     if (a.state !== 'known') row('Learn', s.study, a.state !== 'open'); if (ry < by - 40) row('Build', s.build, a.state !== 'known');
     if (a.state === 'locked' || a.state === 'planned') { const first = s.needs.map(step).filter(q => !knows(mine(q))); if (first.length) chips('First', first); else if (s.needs.length) chips('After', s.needs.map(step)); return; }
