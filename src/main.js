@@ -225,7 +225,7 @@ export function frame(now) {
   } else sound.tick(dt, g, 0, true);
   const h = input.hand; ui.thumb = g.phase === 'dive' ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.hold = g.dive && g.phase === 'dive' && h && g.dive.held.length ? clamp(g.dive.wait / 0.32, 0, 1) : 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.menu = menu; ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover(); ui.feed = feeding()?.at || null;
-  toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.hands = !keep.touch; chart.draw(cx, menu ? 0 : dt); } else view.draw(cx, g, ui, menu ? 0 : dt); hud(); count(t0);
+  view.sea.hands = !keep.touch; toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.hands = !keep.touch; chart.draw(cx, menu ? 0 : dt); } else view.draw(cx, g, ui, menu ? 0 : dt); hud(); count(t0);
 }
 function toPicture() { if (turned && back) cx.setTransform(0, -res, res, 0, 0, cv.height); else if (turned) cx.setTransform(0, res, -res, 0, cv.width, 0); else cx.setTransform(res, 0, 0, res, 0, 0); }
 function count(t0) { if (opts.has('stats')) { spent += performance.now() - t0; if (++frames % 60 === 0) { stat = `${(spent / 60).toFixed(1)} ms`; spent = 0; } view.words(stat, 40, H - 20, 13, '#fff'); view.words(sound.says(), W / 2, H - 20, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); } }

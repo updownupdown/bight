@@ -21,7 +21,7 @@ export function makeSeaView(v) {
 
   /** The places on the raft and around it that do something, in metres. */
   q.marks = g => {
-    const e = g.raft.width / 2, list = [], low = g.raft.low; if (g.phase === 'sail') return [{ id: 'anchor', x: 0, y: 3, r: 56, text: 'Drop anchor', call: !!g.sail.near }, { id: 'line', x: -e - 0.75, y: low - 1.7, r: 40 }];
+    const e = g.raft.width / 2, list = [], low = g.raft.low; if (g.phase === 'sail') return [...(q.hands ? [] : [{ id: 'anchor', x: 0, y: 3, r: 56, text: 'Drop anchor', call: !!g.sail.near }]), { id: 'line', x: -e - 0.75, y: low - 1.7, r: 40 }];
     if (g.phase !== 'deck') return list; list.push({ id: 'line', x: -e - 0.75, y: low - 1.7, r: 38 });
     if (g.canDive()) list.push({ id: 'dive', side: 1, x: e + 0.95, y: 0.95, r: 56, text: 'Dive' }, { id: 'dive', side: -1, x: -e - 0.95, y: 0.95, r: 56, text: 'Dive' });
     if (g.canSail()) list.push({ id: 'sail', first: true, x: 0, y: low - 3.5, wide: 1.5, high: 0.75, text: 'Sail' }); if (g.hour > 17.2) list.push({ id: 'sleep', first: true, x: g.raft.body, y: low - 2.2, wide: 0.9, high: 0.55, text: 'Sleep' });
@@ -104,7 +104,7 @@ export function makeSeaView(v) {
       const f = g.sail.speed; c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = Math.min(0.8, f * 0.4); for (const i of [0, 1, 2]) { c.beginPath(); c.moveTo(X(e), Y(0.1)); c.quadraticCurveTo(X(e + 0.4 + i * 0.25 * f), Y(-0.25 - 0.1 * i), X(e + 0.8 + i * 0.4 * f), Y(0.12)); c.stroke(); } c.globalAlpha = 1;
     }
     if (night > 0.3) { c.fillStyle = `rgba(4,8,18,${0.32 * night})`; c.fillRect(0, Y(-4.2), W, v.H); const h = g.raft.deck.find(a => a.kind === 'hearth'); if (h) { const x = X(h.x), yy = Y(g.raft.low - 1), g2 = c.createRadialGradient(x, yy, 0, x, yy, 4.4 * v.px); g2.addColorStop(0, 'rgba(255,170,90,0.42)'); g2.addColorStop(1, 'rgba(255,150,80,0)'); c.fillStyle = g2; c.fillRect(x - 5 * v.px, yy - 5 * v.px, 10 * v.px, 10 * v.px); } }
-    if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); q.hints(ctx, g, ui, t, night);
+    if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); if (!ui.menu) q.hints(ctx, g, ui, t, night);
   };
   /** A word you can press, in the same dress as the buttons. */
   const pill = (text, x, y, a = 1) => { c.font = `600 15px ${FONT}`; const w = c.measureText(text).width + 26, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = '#242c3ef2'; c.beginPath(); c.roundRect(x - w / 2, y - 16, w, 32, 14); c.fill(); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); words(text, x, y + 0.5, 15, '#f3ead8', 'center', 600); c.globalAlpha = was; };
