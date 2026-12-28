@@ -21,6 +21,7 @@ export function makeSeaView(v) {
 
   /** The places on the raft and around it that do something, in metres. */
   q.marks = g => {
+    if (q.bare) return [];
     const e = g.raft.width / 2, list = [], low = g.raft.low; if (g.phase === 'sail') return [...(q.hands ? [] : [{ id: 'anchor', x: 0, y: 3, r: 56, text: 'Drop anchor', call: !!g.sail.near }])];
     if (g.phase !== 'deck') return list; if (g.canFish()) list.push({ id: 'fish', x: -e - 0.75, y: low - 2.15, r: 40, text: 'Fish' });
     if (g.canDive()) list.push({ id: 'dive', side: 1, x: e + 0.95, y: 0.95, r: 56, text: 'Dive' }, { id: 'dive', side: -1, x: -e - 0.95, y: 0.95, r: 56, text: 'Dive' });
@@ -93,10 +94,10 @@ export function makeSeaView(v) {
     if (g.place?.kind === 'island' && !sail) { land(W / 2, y + 16, Math.min(W * 0.36, 230), blend(SOIL[g.place.trait]?.[1] || '#64806f', '#152028', night), g.place.trait); c.fillStyle = blend('#d9c58f', '#2a3036', night); c.beginPath(); c.ellipse(W / 2, y + 17, Math.min(W * 0.5, 320), 7, 0, 0, 6.3); c.fill(); }
     // The water in front, cut open to show what hangs below.
     const top = Y(0), wash = c.createLinearGradient(0, top, 0, top + 20 * v.px), pale = g.place && !sail ? 0.35 : 0; wash.addColorStop(0, blend(blend('#2f6d72', '#0c1c26', night), '#6fb5a8', pale * (1 - night))); wash.addColorStop(0.4, blend('#123740', '#060f16', night)); wash.addColorStop(1, '#040a0e'); c.fillStyle = wash; const swell = sail ? 0.13 + 0.1 * g.wind().force : 0.07; c.beginPath(); c.moveTo(0, v.H); for (let px = 0; px <= W + 10; px += 10) c.lineTo(px, Y(k.wave((px - W / 2) / v.px + (sail ? g.sail.t * g.sail.speed * 0.95 : 0), t, swell))); c.lineTo(W, v.H); c.fill();
-    if (!sail && g.site) { c.strokeStyle = '#b9a67f'; c.lineWidth = 2; line(X(0), top + 0.7 * v.px, X(0), v.H); }
-    k.raft(g, t, 0, ui.hover);
+    if (!sail && g.site && !q.bare) { c.strokeStyle = '#b9a67f'; c.lineWidth = 2; line(X(0), top + 0.7 * v.px, X(0), v.H); }
+    if (!q.bare) k.raft(g, t, 0, ui.hover);
     // The line over the stern.
-    const e = g.raft.width / 2, rx = X(-e + 0.1), ry = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e), tx = rx - v.px * 1.15, ty = ry - v.px * 1.35; c.strokeStyle = '#d9c79c'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx, ry); c.quadraticCurveTo(rx - v.px * 0.5, ry - v.px * 1.3, tx, ty); c.stroke();
+    const e = g.raft.width / 2, rx = X(-e + 0.1), ry = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e), tx = rx - v.px * 1.15, ty = ry - v.px * 1.35; if (!q.bare) { c.strokeStyle = '#d9c79c'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx, ry); c.quadraticCurveTo(rx - v.px * 0.5, ry - v.px * 1.3, tx, ty); c.stroke(); }
     c.strokeStyle = '#e8f3ec'; c.globalAlpha = 1 - night * 0.6; c.lineWidth = 2; c.beginPath(); for (let px = -4; px <= W + 8; px += 10) c.lineTo(px, Y(k.wave((px - W / 2) / v.px + (sail ? g.sail.t * g.sail.speed * 0.95 : 0), t, swell))); c.stroke(); c.globalAlpha = 1;
     if (sail) {
       for (const it of g.sail.drift) { const x = X(it.x), yy = Y(k.wave(it.x + g.sail.t * g.sail.speed * 0.95, t, swell)) + 3; if (x < -40 || x > W + 40) continue; k.item(it.kind, x, yy, v.px * 1.1, Math.sin(t * 1.6 + it.bob) * 0.2); }

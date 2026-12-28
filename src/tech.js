@@ -88,6 +88,8 @@ export const STEPS = [
   { id: 'spyglass', path: 'sight', row: 1, col: 1, name: 'Spyglass', now: true, needs: [], study: f('glass 2', 'sand'), build: f('glass 2', 'copper'), does: 'Signs show from much further off, in time to steer for them.', cost: 'Glass and copper that would have been floats and air.', how: 'It works by itself, whenever you look round.' },
 ].map(s => ({ needs: [], ...s }));
 
+/** A step in the words that fit the raft it is on, and whether that raft has it at all. */
+export const onRaft = (s, iso) => (iso && s.deck ? { ...s, ...s.deck } : s), fitsRaft = (s, iso) => !(iso && s.side);
 export const step = id => STEPS.find(s => s.id === id);
 export const leadsTo = id => STEPS.filter(s => s.needs.includes(id));
 /** Everything that has to come before a step. */

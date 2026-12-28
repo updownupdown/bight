@@ -8,7 +8,7 @@ import { STEPS } from './tech.js';
 export const TABS = [{ id: 'raft', name: 'Raft', icon: 'raft' }, { id: 'deck', name: 'On deck', icon: 'deck' }, { id: 'gear', name: 'Gear', icon: 'gear' }];
 const KIND = { hearth: 'hearth', boil: 'still', kiln: 'kiln' };
 export const PIECES = [
-  { id: 'section', tab: 'raft', icon: 'deckstep', name: 'Raft section', how: 'widen', kind: 'timber', cost: { timber: 3, cord: 1 }, does: 'More room, and a load slows it less.' },
+  { id: 'section', tab: 'raft', icon: 'deckstep', name: 'Raft section', how: 'widen', kind: 'timber', cost: { timber: 3, cord: 1 }, does: 'More room, and a load slows it less.', deck: { name: 'Deck square', does: 'More room to build on, and a load slows it less.' } },
   { id: 'barrel', tab: 'raft', name: 'Barrel float', how: 'under', kind: 'barrel', cost: { barrel: 1, cord: 1 }, does: 'Lashed under the raft, it carries weight, so you sail faster.' },
   { id: 'glass', tab: 'raft', name: 'Glass float', how: 'under', kind: 'float', cost: { float: 1, cord: 1 }, does: 'Carries a little weight, so you sail faster.' },
   { id: 'bottles', tab: 'raft', name: 'Bottle float', how: 'under', kind: 'bundle', cost: { plastic: 6, cord: 1 }, step: 'bundles', does: 'Six bottles in a net. It carries more than a barrel.' },

@@ -69,7 +69,7 @@ export function makeView(newCanvas) {
 
   // ---------------------------------------------------------------- the raft, whatever its size
   function raft(g, low, tilt, berth = 0) {
-    const r = g.raft, w = r.width, c = Math.cos(tilt), s = Math.sin(tilt), oy = -FREE + low, at = (x, y) => [berth + x * c - y * s, oy + x * s + y * c], T = (n, x, y, o = {}) => { const [a, b] = at(x, y); put(n, a, b, { ...o, a: tilt + (o.a || 0) }); }, dive = g.phase === 'dive', sail = g.phase === 'sail', logs = Math.max(4, Math.round(w / 0.8)), step = w / logs;
+    const r = g.raft.side?.() || g.raft, w = r.width, c = Math.cos(tilt), s = Math.sin(tilt), oy = -FREE + low, at = (x, y) => [berth + x * c - y * s, oy + x * s + y * c], T = (n, x, y, o = {}) => { const [a, b] = at(x, y); put(n, a, b, { ...o, a: tilt + (o.a || 0) }); }, dive = g.phase === 'dive', sail = g.phase === 'sail', logs = Math.max(4, Math.round(w / 0.8)), step = w / logs;
     if (w > 7.2) T('shelter', w / 2 - 1.75, -0.02, { sx: 1.05, sy: 1.05 });
     for (const a of r.under) { const [x, y] = at(a.x, HULL + 0.02 + a.y + a.h / 2); item(a.kind, x, y, tilt); }
     // Mast, then the sail in front of it, then the deck in front of both.

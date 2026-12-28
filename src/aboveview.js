@@ -113,9 +113,13 @@ function words(c, v, A) {
   const a = rad(A.raft.want), p0 = Math.max(24, A.raft.length * 0.7 * s + 8); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([2, 7]); line(c, rx + Math.sin(a) * p0, ry - Math.cos(a) * p0, rx + Math.sin(a) * (p0 + 44), ry - Math.cos(a) * (p0 + 44)); c.setLineDash([]); c.save(); c.translate(rx + Math.sin(a) * (p0 + 52), ry - Math.cos(a) * (p0 + 52)); c.rotate(a); c.beginPath(); c.moveTo(-6, 6); c.lineTo(0, -2); c.lineTo(6, 6); c.stroke(); c.restore();
   if (v.live && v.bite) { c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.beginPath(); c.arc(rx, ry, 26 + 4 * Math.sin(v.clock * 10), 0, 6.3); c.stroke(); }
   if (!v.live || v.menu) return;
-  // The sail to set, drawn large, with the wind going through it.
+  setSail(c, v, A);
+  if (v.hands) return; const [ax, ay] = v.anchorAt(), call = A.places.some(p => p.call); c.strokeStyle = c.fillStyle = call ? '#fff' : '#ffffff90'; c.lineWidth = 2.4; c.beginPath(); c.arc(ax, ay - 15, 4, 0, 6.3); c.moveTo(ax, ay - 11); c.lineTo(ax, ay + 12); c.moveTo(ax - 12, ay + 2); c.quadraticCurveTo(ax - 10, ay + 13, ax, ay + 13); c.quadraticCurveTo(ax + 10, ay + 13, ax + 12, ay + 2); c.moveTo(ax - 6, ay - 5); c.lineTo(ax + 6, ay - 5); c.stroke(); if (call) { c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 27 + 2 * Math.sin(v.clock * 4), 0, 6.3); c.stroke(); } say(c, 'Anchor', ax, ay + 32, 12.5, c.fillStyle, 600, 'center');
+}
+/** The sail to set, along the bottom of the screen. v: { W, H, clock, strip() }. */
+export function setSail(c, v, A) {
+  const { W, H } = v;
   const y = H - v.strip(), mid = W / 2, k = v.H > v.W ? 13 : 10, g = c.createLinearGradient(0, y - 40, 0, H); g.addColorStop(0, '#04090c00'); g.addColorStop(0.45, '#04090cb0'); g.addColorStop(1, '#04090ce0'); c.fillStyle = g; c.fillRect(0, y - 40, W, v.strip() + 40);
   raftAbove(c, { ...A.raft, heading: 0, length: 5.4, beam: 3.2, speed: 0, outrigger: false, sails: 1, cargo: null }, mid, H - v.strip() / 2 - 4, k, v.clock, { to: turn(A.wind.to - A.raft.heading) });
   c.strokeStyle = A.raft.set > 0.85 ? '#ffffff30' : '#ffffffc0'; c.lineWidth = 2.4; for (const q of [-1, 1]) { const x = mid + q * 84, yy = H - v.strip() / 2 - 4; c.beginPath(); c.moveTo(x, yy - 8); c.lineTo(x + q * 8, yy); c.lineTo(x, yy + 8); c.stroke(); }
-  if (v.hands) return; const [ax, ay] = v.anchorAt(), call = A.places.some(p => p.call); c.strokeStyle = c.fillStyle = call ? '#fff' : '#ffffff90'; c.lineWidth = 2.4; c.beginPath(); c.arc(ax, ay - 15, 4, 0, 6.3); c.moveTo(ax, ay - 11); c.lineTo(ax, ay + 12); c.moveTo(ax - 12, ay + 2); c.quadraticCurveTo(ax - 10, ay + 13, ax, ay + 13); c.quadraticCurveTo(ax + 10, ay + 13, ax + 12, ay + 2); c.moveTo(ax - 6, ay - 5); c.lineTo(ax + 6, ay - 5); c.stroke(); if (call) { c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 27 + 2 * Math.sin(v.clock * 4), 0, 6.3); c.stroke(); } say(c, 'Anchor', ax, ay + 32, 12.5, c.fillStyle, 600, 'center');
 }

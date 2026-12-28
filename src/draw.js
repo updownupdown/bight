@@ -80,13 +80,13 @@ export function makeView(newCanvas) {
 
   /** On the glass over the raft: how many lie in a bundle, and where a thing in the hand would go. */
   function counts(g, hover, at = 0) {
-    const r = g.raft, s = v.px, w = r.width * s; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt);
+    const r = g.raft.side?.() || g.raft, s = v.px, w = r.width * s; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt);
     if (hover) { const k = THINGS[hover.kind]; if (hover.ghost) { c.globalAlpha = 0.6 + 0.2 * Math.sin(v.clock * 4); if (hover.how === 'widen') { c.fillStyle = '#c99a63'; c.fillRect(hover.side > 0 ? w / 2 : -w / 2 - s * 0.8, 0, s * 0.8, s * HULL); } else item(hover.kind, hover.x * s, (hover.how === 'under' ? HULL + k.h / 2 : -k.h / 2) * s, s); c.globalAlpha = 1; } c.strokeStyle = hover.ghost ? '#f2c46d' : '#fff'; c.setLineDash([5, 5]); c.lineWidth = 2; if (hover.how === 'widen') c.strokeRect(hover.side > 0 ? w / 2 : -w / 2 - s * 0.8, 0, s * 0.8, s * HULL); else if (hover.how === 'under') c.strokeRect((hover.x - k.w / 2) * s, HULL * s, k.w * s, k.h * s); else c.strokeRect((hover.x - k.w / 2) * s, -k.h * s, k.w * s, k.h * s); c.setLineDash([]); }
     if (g.phase !== 'dive') for (const a of r.deck) { const n = a.n || 1; if (n > 1) { c.save(); c.translate((a.x + a.w * 0.42) * s, -(a.y + a.h) * s); c.rotate(-r.tilt); c.fillStyle = '#07151acc'; c.beginPath(); c.roundRect(-7.5, -7, 15, 14, 7); c.fill(); words(String(n), 0, 0.5, 11, '#fff', 'center', 600); c.restore(); } }
     c.restore();
   }
   function raft(g, t, at = 0, hover) {
-    const r = g.raft, s = v.px; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt); const w = r.width * s;
+    const r = g.raft.side?.() || g.raft, s = v.px; c.save(); c.translate(X(0), Y(at - FREE + r.low)); c.rotate(r.tilt); const w = r.width * s;
     // Lashed under the hull: floats and barrels lift, iron steadies.
     for (const a of r.under) item(a.kind, a.x * s, (HULL + 0.02 + a.y + a.h / 2) * s, s);
     c.fillStyle = '#6a5236'; c.strokeStyle = '#4a3a26'; c.lineWidth = 2; for (let x = -w / 2; x < w / 2 - 2; x += s * 0.8) { const q = Math.min(s * 0.8, w / 2 - x); c.beginPath(); c.roundRect(x, s * 0.1, q, s * HULL - s * 0.1, q * 0.3); c.fill(); c.stroke(); } c.fillStyle = '#a5855c'; c.fillRect(-w / 2, 0, w, s * 0.17);

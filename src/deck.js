@@ -6,7 +6,7 @@ import { THINGS } from './things.js';
 import { makeStore } from './store.js';
 
 /** Half the width and half the depth of everything that can stand on deck. A loose bundle is a pile. */
-export const FOOT = { mast: [0.17, 0.17], box: [0.42, 0.28], hearth: [0.42, 0.42], still: [0.32, 0.32], kiln: [0.5, 0.5], solar: [0.42, 0.36], rain: [0.45, 0.45], pole: [0.14, 0.14], bedroll: [0.38, 0.86], pile: [0.3, 0.3] };
+export const FOOT = { mast: [0.17, 0.17], box: [0.42, 0.28], hearth: [0.47, 0.47], still: [0.42, 0.34], kiln: [0.62, 0.62], solar: [0.55, 0.4], rain: [0.62, 0.55], pole: [0.14, 0.14], bedroll: [0.38, 0.86], pile: [0.3, 0.3] };
 export const PACE = 2.4, GIRTH = 0.2, STEP = 0.25, REACH = 0.62, MOST = 40, WIDE = 96, LEAST = 6, SPAN = 14;   // metres a second, half your width, the grid you find your way on, an arm's length, squares: with and without the outrigger, the fewest, and the longest side
 const FLAT = new Set(['bedroll']), USED = new Set(['box', 'hearth', 'still', 'mast', 'pole', 'bedroll', 'kiln']), SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const key = (i, j) => `${i},${j}`, square = k => k.split(',').map(Number);
@@ -59,9 +59,10 @@ export function makeDeck(tiles = plan(16)) {
   };
   /** Whether a thing can stand here: '' if so, or 'taken' or 'blocks' (you could no longer get past). skip: the thing itself, when it only moves. */
   r.fits = (kind, x, y, turn = 0, skip = null) => { if (!lies(kind, x, y, turn, skip)) return 'taken'; return FLAT.has(kind) || passable([...r.deck.filter(it => it !== skip), { kind, x, y, turn }]) ? '' : 'blocks'; };
-  const snap = v => Math.round(v / STEP) * STEP; let asked = null;
+  /** How far a place is from the outline of a thing. */
+  r.gap = gap; const snap = v => Math.round(v / STEP) * STEP; let asked = null;
   /** The nearest place where it can stand, or null. */
-  r.nearest = (kind, x, y, turn = 0, skip = null, far = 1.6) => { x = snap(x); y = snap(y); const k = `${kind},${x},${y},${turn},${skip?.id},${r.rev}`; if (asked?.k === k) return asked.at; const all = []; for (let u = -far; u <= far; u += STEP) for (let w = -far; w <= far; w += STEP) all.push([Math.hypot(u, w), x + u, y + w]); all.sort((a, b) => a[0] - b[0]); let at = null, tries = 0; for (const [d, p, q] of all) { if (d > far || tries > 14) break; if (!lies(kind, p, q, turn, skip)) continue; tries++; if (!r.fits(kind, p, q, turn, skip)) { at = { x: p, y: q, turn }; break; } } asked = { k, at }; return at; };
+  r.nearest = (kind, x, y, turn = 0, skip = null, far = 1.6) => { x = snap(x); y = snap(y); const k = `${kind},${x},${y},${turn},${skip?.id},${r.rev}`; if (asked?.k === k) return asked.at; const all = []; const most = Math.ceil(far / STEP) * STEP; for (let u = -most; u <= most; u += STEP) for (let w = -most; w <= most; w += STEP) all.push([Math.hypot(u, w), x + u, y + w]); all.sort((a, b) => a[0] - b[0]); let at = null, tries = 0; for (const [d, p, q] of all) { if (d > far || tries > 24) break; if (!lies(kind, p, q, turn, skip)) continue; tries++; if (!r.fits(kind, p, q, turn, skip)) { at = { x: p, y: q, turn }; break; } } asked = { k, at }; return at; };
   /** A place for it when nobody says where: along the rim, on the far side, where it hides nothing. */
   r.spot = (kind, near = null) => { const [a, b, c, d] = r.box(), mx = (a + c) / 2, my = (b + d) / 2, all = []; for (const turn of [0, 1]) for (let x = a + STEP; x < c; x += STEP) for (let y = b + STEP; y < d; y += STEP) if (lies(kind, x, y, turn, null)) all.push([near ? Math.hypot(x - near.x, y - near.y) + turn * 0.3 : (x - mx + y - my) * 0.35 - Math.max(Math.abs(x - mx) / (c - a), Math.abs(y - my) / (d - b)) * 5 + turn * 0.2, x, y, turn]); all.sort((p, q) => p[0] - q[0]); for (const [, x, y, turn] of all) if (!r.fits(kind, x, y, turn)) return { x, y, turn }; return all.length ? { x: all[0][1], y: all[0][2], turn: all[0][3] } : null; };
   /** Puts something down: at a place given as { x, y, turn }, or wherever there is room. */
