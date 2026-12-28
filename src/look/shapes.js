@@ -11,7 +11,7 @@ export function curve(P, closed = true, seg = 7) {
   }
   if (!closed) o.push(P[n - 1].slice(0, 2)); return o;
 }
-function pen(seed = 1) {
+export function pen(seed = 1) {
   const R = seeded(seed), S = [], r = R.range, seams = d => d.map(l => ({ l: curve(l, false), w: l.w || 1 }));
   const g = {
     S, r,
