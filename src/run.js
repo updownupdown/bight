@@ -28,7 +28,7 @@ export const GEAR = { spear: 'hand', harpoon: 'hand', bar: 'hand', goggles: 'fac
 /** Steps that put something on the deck: on the raft seen from above, these catch sun and rain in plain sight. */
 const CATCH = { solar: 'solar', rain: 'rain' };
 const STANDS = { hearth: 'hearth', boil: 'still', kiln: 'kiln' };
-/** Islands you walk over yourself. On the others it is still a matter of errands. */
+/** Islands you walk over yourself, for everybody. With land: true it is every island; on the others it is still a matter of errands. */
 export const WALKED = ['green'];
 const SQUARE = { timber: 2, cord: 1 };
 const ERRANDS = ['water', 'timber', 'rock', 'sand', 'clay', 'float'], LAND = 2;
@@ -59,7 +59,8 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   const here = () => { const p = g.sea.near(g.x, g.y, NEAR)[0] || null; g.place = p; g.site = p ? siteOf(p) : null; if (p) { g.seen[p.key] ||= { kind: p.kind, x: p.x, y: p.y, trait: p.trait, left: { ...TRAITS[p.trait].give } }; } return p; };
   /** A new voyage begins over the nearest wreck, with one rock to dive with, so there is something to do at once. */
   g.begin = () => { const p = g.sea.near(0, 0, 12).filter(q => q.kind === 'wreck').sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]; if (!p) return g; g.x = p.x; g.y = p.y; g.track = [[p.x, p.y]]; here(); g.raft.stow(thing('rock', 0, 0, { pin: 0 })); return g; };
-  g.ashore = () => (g.place?.kind === 'island' && g.phase === 'deck' && day() && !WALKED.includes(g.place.trait) ? ERRANDS.filter(k => (k === 'water' ? TRAITS[g.place.trait].give.water : g.seen[g.place.key].left[k] > 0)) : []);
+  const walked = p => land === true || WALKED.includes(p.trait);
+  g.ashore = () => (g.place?.kind === 'island' && g.phase === 'deck' && day() && !walked(g.place) ? ERRANDS.filter(k => (k === 'water' ? TRAITS[g.place.trait].give.water : g.seen[g.place.key].left[k] > 0)) : []);
   /** An errand on land. It takes an hour, and what you bring waits by the raft like any haul. */
   g.fetch = kind => { if (!g.ashore().includes(kind)) return false; const cost = kind === 'water' ? WORK.water : WORK.ashore; g.hour += cost; if (kind !== 'water') g.seen[g.place.key].left[kind]--; for (let i = 0; i < LAND + (kind === 'water' && own('pots') ? 1 : 0); i++) g.raft.stow(thing(kind, 0, 0, { pin: 0 })); say('fetched', { kind }); late(); return true; };
 
@@ -67,13 +68,13 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   /** The island here, if it is one you can walk over. What you cut, dug and took stays gone, and the sea brings a little more each day. */
   const isleOf = p => {
     let s = g.isles.get(p.key); if (!s) {
-      s = (land ? makeLand : makeIsle)(p.seed, p.n); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
+      s = (land ? makeLand : makeIsle)(p.seed, p.n, p.trait); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
       if (s.land) { if (was?.v === `land${LAID}`) { s.day = was.day; s.restore(was); } }
       else if (was?.v === LAYOUT) { s.day = was.day; s.spots.forEach((q, i) => { if (was.spots[i] != null) q.left = was.spots[i] < 0 ? Infinity : was.spots[i]; }); s.things = was.things.map(([k, x, y, holds]) => thing(k, x, y, { pin: k === 'chest' ? THINGS.chest.pin : 0, ...(holds ? { holds } : {}) })); }
     }
     for (let i = Math.min(3, g.day - s.day); i > 0; i--) if (s.land) s.wash(luck); else if (s.things.filter(t => t.x < 11 && t.y > -1.6).length < 4) { const x = luck.range(3, 9); s.things.push(thing(luck.pick(['timber', 'timber', 'plastic', 'cord', 'cloth', 'float']), x, s.ground(x) - 0.2, { pin: 0 })); } s.day = g.day; return s;
   };
-  g.canLand = () => g.phase === 'deck' && g.place?.kind === 'island' && WALKED.includes(g.place.trait) && g.hour >= DAWN - 0.1 && g.hour < DUSK - 0.4;
+  g.canLand = () => g.phase === 'deck' && g.place?.kind === 'island' && walked(g.place) && g.hour >= DAWN - 0.1 && g.hour < DUSK - 0.4;
   g.land = () => { if (!g.canLand()) return false; g.isle = isleOf(g.place); g.walk = (g.isle.land ? makeRoam : makeWalk)(g.isle, { bag: g.room(), carried: g.bag.splice(0), bar: g.gear.hand === 'bar', bronze: own('bronze'), jar: g.jar }); weigh(); g.phase = 'ashore'; g.count.landed = (g.count.landed || 0) + 1; say('ashore'); return true; };
   /** Seconds of daylight left ashore. */
   g.daylight = () => Math.max(0, (DUSK - g.hour) / WALKING);

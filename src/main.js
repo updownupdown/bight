@@ -33,7 +33,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -60,7 +60,7 @@ const log = () => (dev.on ? 'bight-dev' : 'bight-run'), save = () => { if (g.pha
 /** A new sea. The voyage so far is put away, and can be gone back to until the next one. */
 function newSea() { save(); const old = read(log()); if (old && (old.day > 1 || old.hour > 6.2)) write(before(), old); fresh(); save(); menu = asking = false; lastDay = null; holdNew = 0; pressed = null; }
 function lastSea() { save(); const now = read(log()), old = read(before()); if (!old) return; fresh(old); write(before(), now); save(); asking = false; lastDay = null; }
-const fresh = old => { const seed = opts.has('sea') ? +opts.get('sea') : Math.floor(Math.random() * 1e6); let made = null; const iso = { iso: true, land: !!dev.on || opts.has('land') }; if (old) try { made = makeRun(old.seed, old, iso); } catch { made = null; } g = made || (opts.has('adrift') ? makeRun(seed, null, iso) : makeRun(seed, null, iso).begin()); watch = false; deckv.reset(); fingers.clear(); g.raft.roomy = !!(dev.on && dev.roomy); view.cam.ready = false; note = null; gains = []; hints.clear(); drag = mark = look = trim = lean = null; closePanel(); tree.run(g); };
+const fresh = old => { const seed = opts.has('sea') ? +opts.get('sea') : Math.floor(Math.random() * 1e6); let made = null; const iso = { iso: true, land: dev.on || opts.has('land') ? true : 'green' }; if (old) try { made = makeRun(old.seed, old, iso); } catch { made = null; } g = made || (opts.has('adrift') ? makeRun(seed, null, iso) : makeRun(seed, null, iso).begin()); watch = false; deckv.reset(); fingers.clear(); g.raft.roomy = !!(dev.on && dev.roomy); view.cam.ready = false; note = null; gains = []; hints.clear(); drag = mark = look = trim = lean = null; closePanel(); tree.run(g); };
 const devs = makeDev(dev, { changed: () => { g.raft.roomy = !!dev.roomy; store(); save(); ready.t = 0; tree.run(g); }, copy: () => { const old = read('bight-run'); if (old) { write('bight-dev', old); fresh(old); openPanel(devs); } }, fresh: () => { localStorage.removeItem?.('bight-dev'); fresh(); save(); openPanel(devs); }, walk: () => { if (g.phase !== 'deck' || (g.place?.trait !== 'green' && !g.goTo('green'))) return false; if (g.hour > 15) g.hour = 8; press('land'); return g.phase === 'ashore'; } });
 /** To the test voyage and back. The first one starts as a copy of the real one. */
 function switchDev() { save(); const real = dev.on ? read('bight-run') : g.phase === 'deck' ? g.save() : read('bight-run'); dev.on = !dev.on; lastDay = null; store(); fresh(dev.on ? read('bight-dev') || real : real); }

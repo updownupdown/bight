@@ -6,7 +6,7 @@ import { thing } from './site.js';
 import { makeChop, FALLS } from './chop.js';
 
 export const PACE = 3.4, RUN = 1.65, CLIMB = 2.1, HOP = 1.75, WALKING = 1 / 30, REACH = 1.35, GRASP = 0.35;   // metres a second, the highest ledge you can pull yourself up, hours in a second, how far your arms go
-export const WORKS = { clay: 1.3, sand: 1, spring: 0.7, look: 1.4, tools: 1.6 };   // seconds
+export const WORKS = { clay: 1.3, sand: 1, spring: 0.7, rock: 1.2, look: 1.4, tools: 1.6 };   // seconds
 const GIVES = { clay: ['clay', 1], sand: ['sand', 1], spring: ['water', 1] }, BODY = 1.55;
 
 export function makeWalk(isle, { bag = 6, carried = [], bar = false, bronze = false, jar = 1 } = {}) {

@@ -27,7 +27,7 @@ test('an island never reaches the raft', () => { for (const trait of ['green', '
 test('an island to walk on is whole shapes, by every seed, and a tree under the axe and falling too', () => {
   for (let s = 1; s < 9; s++) {
     const L = makeLand(s * 37, s % 4), E = { free() {}, coast(n, b) { assert.equal(b.length, n * n); } }, G = makeGround(E), moving = makeMesh(256), tree = L.spots.find(q => q.kind === 'tree'), p = { x: tree.x + 0.6, y: tree.y + 0.6, z: L.ground(tree.x, tree.y), face: 0, speed: 0 }, draw = () => { const solids = []; moving.clear(); G.draw({ land: L, person: p }, { t: 1, dt: 0.1, moving, solids, night: 0, covers: () => false, patch() {} }); for (const q of solids) sound(q.m); return solids; };
-    assert.ok(draw()[0].m.n > 5000); const [x0, y0, w, h] = G.field.box; for (const c of L.cells.values()) if (!L.below(c.i, c.j)) assert.ok(c.i > x0 && c.j > y0 && c.i < x0 + w && c.j < y0 + h);
+    assert.ok(draw()[0].m.n > 5000); const [x0, y0, w, h] = G.field.box; for (const c of L.cells.values()) assert.ok(c.i > x0 && c.j > y0 && c.i < x0 + w && c.j < y0 + h);
     p.chop = { tree, way: 1, lift: 0.5, hits: [[0, 'deep']], cut: 0.4, last: 'deep' }; assert.ok(draw().some(q => q.unseen)); p.chop = null; tree.left = 0; tree.falls = { way: 1, late: 0 }; for (let i = 0; i < 40; i++) draw(); tree.left = 1;
   }
 });
