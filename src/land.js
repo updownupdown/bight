@@ -13,7 +13,7 @@ import { THINGS } from './things.js';
 import { LANDS } from './lands.js';
 
 /** Goes up when islands are laid out anew. */
-export const LAID = 3, STEPUP = 0.45, HOP = 1.5, DROP = 1.7, PACE = 3.2, CLIMB = 2.4, SIZE = 52, OFF = 9;
+export const LAID = 4, STEPUP = 0.45, HOP = 1.5, DROP = 1.7, PACE = 3.2, CLIMB = 2.4, SIZE = 52, OFF = 9;
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]], key = (i, j) => i * 1000 + j;
 /** Along the shore, to the right of the screen, and out of the screen towards you. */
 export const across = (x, y) => (x - y) / 2, toYou = (x, y) => (x + y) / 2;
