@@ -17,10 +17,10 @@ export function sink(site, dt) {
 export const SWIM = 2.3, REACH = 1.7, GRASP = 0.4, BAG = 6, BREATH = 48, HEART = 12;
 const PULL = 0.29, BODY = 0.3, LINE = 1.1;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0, night = 0 } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0, night = 0, slow = false } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], room: bag, hand: harpoon ? 'harpoon' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, strikes: spear || harpoon ? (barbs ? 5 : 3) : 0, harpoon, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, aim: null, lineX: 0,
+    held: [], room: bag, hand: harpoon ? 'harpoon' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, lineX: 0, sp: null,
   };
   // held: what is in the bag. stone: a rock tied to you, which takes you down fast. It is spent, but it lies where it falls.
   if (stone) d.stone = thing('rock', d.x, 1.4, { pin: 0, loose: true }); for (const h of carried) d.held.push(h);
@@ -58,8 +58,8 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   /** Breath lost at once, and to what. The gauge names it. */
   const hurt = (n, by) => { const was = d.air; d.air = Math.min(was, Math.max(0.5, was - n)); d.hits.push({ by, n: Math.round(was - d.air), t: 0 }); };
 
-  /** Takes up one of the new ways to spear, or goes back to the one tap. o: { way, slow }. */
-  d.arms = o => { d.sp?.end(false); d.sp = o && o.way !== 'today' && (spear || harpoon) ? makeSpear(d, { ...o, arm: harpoon ? 'harpoon' : barbs ? 'barbs' : 'spear' }) : null; };
+  // What is in the hand to throw. d.sp: null without a spear.
+  if (spear || harpoon) d.sp = makeSpear(d, { slow, arm: harpoon ? 'harpoon' : barbs ? 'barbs' : 'spear' });
 
   d.step = (dt, ask) => {
     const real = dt, S = d.sp; if (S) dt = S.time(dt); d.pace = dt / real;
@@ -69,22 +69,22 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     const hauling = d.onLine && uy < -0.3 ? 1.25 : 1, sp = swim() * eff * hauling * (S ? S.drag() : 1);
     let tx = ux * sp, ty = uy * sp + drift(); const f = site.flow;
     if (f && d.y > f.top && d.y < f.bottom && !d.onLine) tx += f.speed * Math.sin(Math.PI * (d.y - f.top) / (f.bottom - f.top));
-    const lag = 0.26 + 0.035 * d.bulk(), k = (1 - Math.exp(-dt / lag)) * (S?.stage === 'dash' ? 0.1 : 1), ox = d.vx, oy = d.vy;
+    const lag = 0.26 + 0.035 * d.bulk(), k = (1 - Math.exp(-dt / lag)), ox = d.vx, oy = d.vy;
     d.vx += (tx - d.vx) * k; d.vy += (ty - d.vy) * k; d.x += d.vx * dt; d.y += d.vy * dt;
     if (Math.abs(ux * eff) > 0.15 && S?.stage !== 'fight') d.face = Math.sign(ux);
-    if (S) { const q = ask.spear || {}; S.step(dt, S.way === 'lunge' ? { ...q, dir: len > 0.25 ? [ux, uy] : q.down ? null : [d.face, 0] } : q, real); }
+    if (S) S.step(dt, ask.spear, real);
     const hit = push(d, BODY, site); if (d.y < 0.35) { d.y = 0.35; if (d.vy < 0) d.vy = 0; }
     d.deepest = Math.max(d.deepest, d.y);
     // ---- light: the jar glows when it is shaken, by speed or by turning sharply
     const shake = Math.hypot(d.vx - ox, d.vy - oy) * 0.32 + Math.hypot(d.vx, d.vy) * 0.2 * dt; d.stir = clamp(d.stir + shake * (fins ? 1.3 : 1) - d.stir * 0.36 * dt, 0.12, 1);
     // ---- breath
-    d.near = nearest(); d.aim = target(); for (const h of d.hits) h.t += dt; d.hits = d.hits.filter(h => h.t < 3);
+    d.near = nearest(); for (const h of d.hits) h.t += dt; d.hits = d.hits.filter(h => h.t < 3);
     if (d.y < 0.75) { if (d.wet) { say('breathe'); d.wet = false; } d.air = Math.min(d.breath, d.air + dt * d.breath / 3); }
     else { if (d.y > 2) d.wet = true; d.air -= dt; }
     const b = d.bell; d.inBell = !!b && b.air > 0 && Math.hypot(b.x - d.x, b.y - d.y) < 1.4 && d.y > 1;
     if (d.inBell && d.air < d.breath) { const q = Math.min(dt * d.breath / 2.5, b.air, d.breath - d.air); d.air += q; if (b.air !== Infinity) b.air -= q; if (!d.drew) { d.drew = true; say('barrel'); } } else if (!d.inBell) d.drew = false;
     const way = Math.min(d.need(), toBell()); d.way += (way - d.way) * (1 - Math.exp(-dt * 3)); d.slack = d.air - way;
-    // ---- the other thumb: hold to collect, for as long as it takes. A tap strikes, or drops the rock.
+    // ---- the other thumb: hold to collect, for as long as it takes. A tap drops the rock.
     if (ask.tap) tap();
     if (ask.act || ask.hold) {
       if (!d.work && d.rest <= 0 && canTake(d.near)) { d.work = d.near; if (d.stone) dropStone(); if (d.work !== d.last) { d.last = d.work; d.long = Math.max(GRASP, d.work.pin); d.work.pin = d.long; } say('pry', { it: d.work }); }
@@ -100,20 +100,11 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
     if (d.done) d.sp?.end(d.done === 'home');
   };
-  /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */
-  function target() {
-    if (d.sp || !(d.strikes || d.harpoon) || d.stone) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, q => !(q.hidden > 0.7)) || null;
-  }
-  function strike(q) {
-    if (site.hunters.includes(q) && d.harpoon) { d.harpoon = false; d.strikes = 0; d.hand = null; site.hunters.splice(site.hunters.indexOf(q), 1); ['skin', 'skin', 'bone'].forEach((k, i) => site.things.push(thing(k, q.x + (i - 1) * 0.6, q.y, { pin: 0, loose: true, fresh: 0.3 }))); return say('killed'); }
-    if (!--d.strikes) d.hand = d.harpoon ? 'harpoon' : null; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else if (q.big) d.bring(q); else { take(q); say('speared'); } }
   function tap() {
-    if (d.aim) return strike(d.aim);
     if (d.near?.kind === 'chest' && !bar) { d.site.locked = true; return say('locked'); }
     if (d.near) { if (d.near.kind !== 'chest' && !hasRoom(d.held, d.near.kind, d.room)) say('full'); } else if (d.stone) dropStone();
   }
-  const canTake = it => it && !d.aim && (it.kind === 'chest' ? bar : hasRoom(d.held, it.kind, d.room));
+  const canTake = it => it && (it.kind === 'chest' ? bar : hasRoom(d.held, it.kind, d.room));
   /** How far along the hold is, 0 to 1. */
   d.done01 = () => (d.work ? clamp(1 - d.work.pin / d.long, 0, 1) : 0);
   d.act = tap;
@@ -132,7 +123,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     if (d.stone) { const h = d.stone, k = 1 - Math.exp(-dt * 7); h.x += (d.x - d.vx * 0.2 - h.x) * k; h.y += (d.y + 1.25 - h.y) * k; h.y = Math.min(h.y, site.ground(h.x) - 0.2); }
   }
   function drifters(dt) {
-    for (const j of site.jellies) jelly(j, { d, dt, night, hurt, say });
+    for (const b of site.burst || []) b.t += dt; if (site.burst?.[0]?.t > 1.2) site.burst.shift(); for (const j of site.jellies) jelly(j, { d, dt, night, hurt, say });
     for (const f of site.fry) { f.x += f.way * 0.5 * dt; if (Math.abs(f.x) > 24) f.way = -Math.sign(f.x); for (const q of f.all) { const dx = f.x + q[0] + q[2] - d.x, dy = f.y + q[1] + q[3] - d.y, r = Math.hypot(dx, dy) || 1, k = r < 2.2 ? (2.2 - r) * 6 : 0; q[2] += (dx / r * k - q[2] * 1.5) * dt; q[3] += (dy / r * k - q[3] * 1.5) * dt; } }
     for (const g of site.glows) { if (g.taken) continue; g.beat += dt; if (Math.hypot(g.x - d.x, g.y - d.y) < 1.2) { g.taken = true; d.jar = Math.min(3, d.jar + 0.2); d.stir = 1; say('glow'); } }
   }

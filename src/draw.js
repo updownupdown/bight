@@ -171,7 +171,6 @@ export function makeView(newCanvas) {
     c = ctx; const d = g.dive, site = g.site, s = v.px, px = X(d.x), py = Y(d.y);
     // What the other thumb would take.
     const n = d.work || d.near; if (n) { const nx = X(n.x), ny = Y(n.y), r = Math.max(THINGS[n.kind].w, THINGS[n.kind].h) * s * 0.62 + 5; c.strokeStyle = '#fff'; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.setLineDash(d.work ? [] : [4, 5]); if (!d.work) c.stroke(); c.setLineDash([]); if (d.work) { c.lineWidth = 4; c.beginPath(); c.arc(nx, ny, r, -1.57, -1.57 + 6.283 * d.done01()); c.stroke(); } c.globalAlpha = 1; }
-    if (d.aim) { const q = d.aim, r = (site.hunters.includes(q) ? 1.5 : 0.6) * s + 5, nx = X(q.x), ny = Y(q.y); c.strokeStyle = '#ff7a5c'; c.lineWidth = 2.5; c.beginPath(); c.arc(nx, ny, r, 0, 6.3); c.stroke(); c.globalAlpha = 0.5; line(px, py, nx, ny); c.globalAlpha = 1; }
     if (ui.thumb) { const [ax, ay, bx, by] = ui.thumb; c.strokeStyle = '#ffffff2e'; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, 52, 0, 6.3); c.stroke(); c.fillStyle = '#ffffff2e'; circle(bx, by, 16); }
     if (ui.hold > 0) { c.strokeStyle = '#ffffff88'; c.lineWidth = 4; c.beginPath(); c.arc(ui.hx, ui.hy, 40, -1.57, -1.57 + 6.283 * ui.hold); c.stroke(); }
   };

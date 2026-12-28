@@ -27,7 +27,8 @@ export function makeBot(d, { nerve = 5, greed = 3, most = 8, want = null, wish =
     ask.act = ask.hold = false; const stone = !!d.stone; stuck = Math.hypot(d.vx, d.vy) < 0.25 ? stuck + 1 : 0;
     if (goal && !home && (stuck > 100 || !(d.site.things.includes(goal) || d.site.fish.includes(goal)))) { if (stuck > 100) tried.add(goal.id); goal = null; stuck = 0; }
     if (goal && !home && stuck > 12 && d.near && d.near !== goal && d.near.kind !== 'chest' && hasRoom(d.held, d.near.kind, d.room)) goal = d.near;   // two things in one corner: whichever is in the way
-    if (d.aim && d.site.hunters.includes(d.aim)) { ask.x = ask.y = 0; ask.tap = true; return ask; }
+    // A hunter that comes close gets the spear: arm back, and let go. What is on the line is pulled in while it rests.
+    const S = d.sp; if (S) { const h = d.site.hunters.find(q => (q.mood >= 0.5 || q.warn > 0) && !q.full && Math.hypot(q.x - d.x, q.y - d.y) < 4.5), busy = S.stage === 'aim' || S.stage === 'fight'; ask.spear = { down: S.stage === 'fight' ? !(S.fight.run > 0) : S.stage === 'aim' ? S.k < 1 : !!h }; if (busy || h) { ask.x = ask.y = 0; ask.tap = false; return ask; } }
     // The barrel under the raft is nearer than the sky: breathe there and go on, while it lasts and the cord has room.
     const airy = bell && d.bell.air > 12, over = airy ? bell.steps(d.x, d.y) / 1.9 : 0; if (airy && !home && !stone && d.y > 6 && d.air - over < nerve + 9) sip = true; if (sip && (!(d.bell.air > 0) || d.air > d.breath * 0.95)) sip = false;
     if (sip) { const [bx, by] = bell.next(d.x, d.y, 4), dx = bx - d.x, dy = by - d.y, q = Math.hypot(dx, dy) || 1, k = d.inBell ? 0.15 : 1; ask.x = dx / q * k; ask.y = dy / q * k; ask.tap = false; if (!d.inBell && d.air - over < 0.5 && d.held.length > 0) d.letGo(); goal = null; return ask; }

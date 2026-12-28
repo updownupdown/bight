@@ -49,7 +49,7 @@ export function populate(site) {
 export const left = site => site.fish.map(q => q.slot);
 export function keepOnly(site, was) { if (Array.isArray(was)) site.fish = site.fish.filter(q => was.includes(q.slot)); else { let less = 5 - was; site.fish = site.fish.filter(q => q.big || q.sort === 'needle' || less-- <= 0); if (less > 0) site.fish = site.fish.filter(q => q.big || less-- <= 0); } }
 /** Days go by, and some of what you took comes back. */
-export function comeBack(site, many) { const here = new Set(left(site)), gone = site.roster.map((l, i) => i).filter(i => !here.has(i)); for (; many > 0 && gone.length; many--) { const i = gone.splice((site.fish.length * 7 + site.seed) % gone.length, 1)[0]; site.fish.push(born(site.roster[i], i)); } }
+export function comeBack(site, many) { if (many > 0 && site.popped) site.jellies.push(...site.popped.splice(0)); const here = new Set(left(site)), gone = site.roster.map((l, i) => i).filter(i => !here.has(i)); for (; many > 0 && gone.length; many--) { const i = gone.splice((site.fish.length * 7 + site.seed) % gone.length, 1)[0]; site.fish.push(born(site.roster[i], i)); } }
 
 /** What strikes picks its spot this long before it goes, and does not change its mind. */
 const HOLD = 0.22;

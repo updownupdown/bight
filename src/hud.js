@@ -39,7 +39,7 @@ export function airLine(u, x, y, w, { left, full, way = 0, bell, hit }) {
   c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(12,17,25,.75)'; u.text(`${Math.ceil(left)} s`, x + w, y + 1, { size: 14, weight: 700, align: 'right', tone: 'dark' }); c.strokeText(`${Math.ceil(left)} s`, x + w, y + 1); u.text(`${Math.ceil(left)} s`, x + w, y + 1, { size: 14, weight: 700, align: 'right', tone: key }); if (hit) { c.globalAlpha = clamp(3 - hit.t, 0, 1); u.pill(hit.by, clamp(bx + k(left) - 8, bx, bx + bw - 90), y + 22, 'bad'); c.globalAlpha = 1; }
 }
 /** The top of the screen, the same everywhere: what your body needs, the time of day, your bag and what is in your hand.
- * o: { hour, day, dawn, health, lost, food, water, tired, bag: stacks, room, id, quick, down, hold: { on, k, pick }, hand, strikes }. Says how far down it reaches, and what can be pressed. */
+ * o: { hour, day, dawn, health, lost, food, water, tired, bag: stacks, room, id, quick, down, hold: { on, k, pick }, hand }. Says how far down it reaches, and what can be pressed. */
 export const topWide = u => (u.tall ? u.W - u.safe.left - u.safe.right : Math.min(388, u.W - u.safe.left - u.safe.right));
 export function topBar(u, o) {
   const c = u.ctx(), { safe } = u, x = safe.left, y = safe.top, w = topWide(u), menu = 42, win = 62, gap = 10, needs = [['heart', o.health, HEALTH, o.lost], ['bowl', o.food, FOOD], ['drop', o.water, WATER]].filter(q => q[1] != null), mx = x + w - menu, sx = mx - 6 - win, mw = (sx - x - gap * needs.length) / needs.length, out = [], hs = 36, by = y + 41;
@@ -47,7 +47,7 @@ export function topBar(u, o) {
   if (o.tired > 0.02) { const tx = sx + 1, ty = y + 33; c.globalAlpha = Math.min(1, o.tired * 6); c.beginPath(); c.arc(tx, ty, 10, 0, TAU); c.fillStyle = GROUND.solid; c.fill(); c.strokeStyle = o.tired > 0.5 ? TONE.bad : TONE.gold; c.lineWidth = 1.6; c.stroke(); u.icon('moon', tx, ty, 12, o.tired > 0.5 ? 'bad' : 'gold'); c.globalAlpha = 1; }
   // All of the bag on one row where the places stay large enough for a thumb, or else on two.
   const hx = x + w - hs, room = hx - x - 6, per = (room - 5 * (o.room - 1)) / o.room >= 32 ? o.room : 6; out.push(...drawPockets(u, o.bag, o.room, { x, y: by, w: room, id: o.id, down: o.down, quick: o.quick, bag: o.hold, size: 38, per }));
-  u.gearslot({ x: hx, y: by, s: hs, icon: o.hand || 'hand', empty: !o.hand, down: o.down === 'wear:hand' }); if (o.strikes != null) for (let i = 0; i < o.strikes; i++) { c.fillStyle = TONE.gold; c.beginPath(); c.arc(hx + hs / 2 + (i - (o.strikes - 1) / 2) * 7, by + hs - 5, 2.2, 0, TAU); c.fill(); } if (!o.quick) out.push({ id: 'wear:hand', x: hx - 2, y: by, w: hs + 6, h: hs + 6 });
+  u.gearslot({ x: hx, y: by, s: hs, icon: o.hand || 'hand', empty: !o.hand, down: o.down === 'wear:hand' }); if (!o.quick) out.push({ id: 'wear:hand', x: hx - 2, y: by, w: hs + 6, h: hs + 6 });
   return { out, low: by + 38 + (o.room > per ? 43 : 0) };
 }
 ICONS.pause ||= ['!M7 5L10 5L10 19L7 19Z', '!M14 5L17 5L17 19L14 19Z'];

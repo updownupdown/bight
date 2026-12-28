@@ -58,7 +58,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   const siteOf = p => { if (!g.sites.has(p.key)) g.sites.set(p.key, makeSite(p.seed, p.n, p.kind, p.trait, p.guest)); return g.sites.get(p.key); };
   const here = () => { const p = g.sea.near(g.x, g.y, NEAR)[0] || null; g.place = p; g.site = p ? siteOf(p) : null; if (p) { g.seen[p.key] ||= { kind: p.kind, x: p.x, y: p.y, trait: p.trait, ...(p.guest && { guest: p.guest }), left: { ...TRAITS[p.trait].give } }; stock(p); } return p; };
   /** Fish come back to a place, two for each day you leave it alone, until there are a few again. */
-  const stock = p => { const s = siteOf(p), q = g.seen[p.key]; if (s.fish.length < s.roster.length) comeBack(s, Math.min(2, g.day - (q.fish ?? g.day)) * 2); q.fish = g.day; };
+  const stock = p => { const s = siteOf(p), q = g.seen[p.key]; if (s.fish.length < s.roster.length || s.popped?.length) comeBack(s, Math.min(2, g.day - (q.fish ?? g.day)) * 2); q.fish = g.day; };
   /** A new voyage begins over the nearest wreck, with one rock to dive with, so there is something to do at once. */
   g.begin = () => { const p = g.sea.near(0, 0, 12).filter(q => q.kind === 'wreck').sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]; if (!p) return g; g.x = p.x; g.y = p.y; g.track = [[p.x, p.y]]; here(); g.raft.stow(thing('rock', 0, 0, { pin: 0 })); return g; };
   const walked = p => land === true || WALKED.includes(p.trait);
