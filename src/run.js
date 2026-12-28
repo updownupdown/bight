@@ -34,7 +34,7 @@ const SQUARE = { timber: 2, cord: 1 };
 const ERRANDS = ['water', 'timber', 'rock', 'sand', 'clay', 'float'], LAND = 2;
 
 /** iso: the raft as a floor you walk on. A voyage that has one keeps it, and an older one is given one to match. */
-export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
+export function makeRun(seed = 1, saved = null, { iso = false, land = false } = {}) {
   const g = {
     seed, phase: 'deck', day: 1, hour: DAWN, sea: makeSea(seed), x: 0, y: 0, look: 0, clock: 0, sky: null,
     raft: iso && !saved ? settle(makeDeck()) : makeRaft(5.8), bag: [], gear: { hand: null, face: null, feet: null, belt: null }, dive: null, walk: null, isle: null, sail: null, place: null, site: null, sites: new Map(), isles: new Map(), jar: 1, dives: 0,
@@ -67,7 +67,7 @@ export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
   /** The island here, if it is one you can walk over. What you cut, dug and took stays gone, and the sea brings a little more each day. */
   const isleOf = p => {
     let s = g.isles.get(p.key); if (!s) {
-      s = (g.raft.iso ? makeLand : makeIsle)(p.seed, p.n); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
+      s = (land ? makeLand : makeIsle)(p.seed, p.n); s.day = g.day; const was = g.seen[p.key]?.isle; g.isles.set(p.key, s);
       if (s.land) { if (was?.v === `land${LAID}`) { s.day = was.day; s.restore(was); } }
       else if (was?.v === LAYOUT) { s.day = was.day; s.spots.forEach((q, i) => { if (was.spots[i] != null) q.left = was.spots[i] < 0 ? Infinity : was.spots[i]; }); s.things = was.things.map(([k, x, y, holds]) => thing(k, x, y, { pin: k === 'chest' ? THINGS.chest.pin : 0, ...(holds ? { holds } : {}) })); }
     }

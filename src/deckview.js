@@ -17,7 +17,7 @@ export function makeDeckView(makeIso) {
   /** The box of floor to show, and the parts of the screen that are taken. The camera does the rest by itself. */
   v.want = (g, ui) => {
     const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', free = { l: 0, t: v.tall ? 70 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
-    if (sail) { const m = v.tall ? 3.4 : 2.6; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
+    if (sail) { const m = v.tall ? 2.2 : 2.4; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
     if (ui.building) return { box: [a - 1.1, b - 1.1, c + 1.1, d + 1.1], near: 56, far: 12, tall: 1, room };
     const near = ui.panel ? 2.1 : 3.1, m = 0.7, x0 = clamp(p.x - near, a - m, Math.max(a - m, c + m - near * 2)), y0 = clamp(p.y - near, b - m, Math.max(b - m, d + m - near * 2)); return { box: [x0, y0, Math.min(c + m, x0 + near * 2), Math.min(d + m, y0 + near * 2)], near: 74, far: 14, tall: ui.panel ? 1.2 : 2.4, room };
   };
@@ -50,7 +50,7 @@ const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); retur
 /** Everything on deck that does something, and where its name stands: { id, x, y, z, text, goal }. */
 export function deckMarks(g) {
   const r = g.raft, out = [], of = kind => r.deck.find(it => it.kind === kind), put = (id, it, z, text) => it && out.push({ id, x: it.x, y: it.y, z, text, goal: { x: it.x, y: it.y, it, act: id } }); if (g.phase !== 'deck') return out;
-  if (g.canSail()) put('sail', of('mast'), 3.3, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.hour > 17.2) put('sleep', of('bedroll'), 0.75, 'Sleep');
+  if (g.canSail()) put('sail', of('mast'), 1.7, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.hour > 17.2) put('sleep', of('bedroll'), 0.75, 'Sleep');
   if (g.canDive()) for (const [dx, dy] of [[0, 1], [1, 0]]) { const e = shoreOf(r, dx, dy); if (e) out.push({ id: 'dive', x: e.x + dx * 0.55, y: e.y + dy * 0.55, z: -0.2, text: 'Dive', goal: { x: e.x - dx * 0.3, y: e.y - dy * 0.3, it: e, act: 'dive' } }); } return out;
 }
 /** The open side of the deck that faces a way, nearest to its middle. */
@@ -68,11 +68,11 @@ export function drawDeckHud(v, u, g, o) {
   const { W, H, tall, safe } = u, out = [], c = u.ctx(), p = 0.5 + 0.5 * Math.sin(v.clock * 2.4), top = safe.top + (tall ? 74 : 26);
   const press = (id, x, y, text, m, small) => { const size = small ? 13 : 15, w = u.wide(text, size, 600) + size * 1.7, h = size * 2.2, bx = clamp(x - w / 2, safe.left, W - safe.right - w), by = clamp(y - h / 2, top, H - 40); u.button({ x: bx, y: by, w, h, text, down: o.press === id }); out.push({ id, m, x: bx - 5, y: by - 6, w: w + 10, h: h + 12 }); return [bx + w / 2, by + h / 2]; };
   if (g.phase === 'sail') { const reach = g.reach(); if (reach && !g.sail.hook) { const [x, y] = v.at(...spotOf(g, reach), 0); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, 24 + 2 * p, 0, TAU); c.stroke(); c.setLineDash([]); } return out; }
-  if (g.phase !== 'deck' || o.quiet) return out;
+  if (g.phase !== 'deck' || o.quiet || g.raft.person.doing === 'jump') return out;
   const going = g.raft.going()?.act, marks = deckMarks(g);
-  for (const m of marks) { const [x, y] = v.at(m.x, m.y, m.z); if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.4 + 0.4 * p; for (const i of [0, 1]) { const q = y - 30 + i * 8 + p * 4; c.beginPath(); c.moveTo(x - 8, q); c.lineTo(x, q + 7); c.lineTo(x + 8, q); c.stroke(); } c.globalAlpha = 1; } c.globalAlpha = going && going !== m.id ? 0.55 : 1; press(m.id, x, y, m.text, m); c.globalAlpha = 1; }
+  for (const m of marks) { let [x, y] = v.at(m.x, m.y, m.z); if (m.id === 'sail') x += 50; if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.4 + 0.4 * p; for (const i of [0, 1]) { const q = y - 30 + i * 8 + p * 4; c.beginPath(); c.moveTo(x - 8, q); c.lineTo(x, q + 7); c.lineTo(x + 8, q); c.stroke(); } c.globalAlpha = 1; } c.globalAlpha = going && going !== m.id ? 0.55 : 1; press(m.id, x, y, m.text, m); c.globalAlpha = 1; }
   // By an island: what the shore gives, along the top.
-  const shore = g.canLand() ? ['land'] : g.ashore(); if (shore.length) { const y = top + (tall ? 34 : 16); if (shore[0] === 'land') press('land', W / 2, y, 'Go ashore', { id: 'land' }); else { const gap = Math.min(74, (W - 24) / shore.length); shore.forEach((kind, i) => { const x = W / 2 + (i - (shore.length - 1) / 2) * gap; u.card(x - 23, y - 23, 46, 46, false); u.item(kind, x, y, { timber: 30 }[kind] || 32); u.text(FETCH[kind][0], x, y + 34, { size: 12.5, weight: 600, align: 'center' }); out.push({ id: 'fetch', m: { id: 'fetch', kind }, x: x - 30, y: y - 28, w: 60, h: 74 }); }); } }
+  const shore = g.canLand() ? ['land'] : g.ashore(); if (shore.length) { const gap = Math.min(tall ? 74 : 66, (W - 24) / shore.length), x0 = tall ? W / 2 : W - safe.right - 40 - gap * (shore.length - 1) / 2 - (shore[0] === 'land' ? 24 : 0), y = tall ? top + 34 + (o.words ? 64 : 0) : H * 0.4; if (shore[0] === 'land') press('land', x0, y, 'Go ashore', { id: 'land' }); else shore.forEach((kind, i) => { const x = x0 + (i - (shore.length - 1) / 2) * gap; u.card(x - 29, y - 24, 58, 66, false); u.item(kind, x, y - 1, { timber: 30 }[kind] || 32); u.text(FETCH[kind][0], x, y + 29, { size: 12.5, weight: 600, align: 'center' }); out.push({ id: 'fetch', m: { id: 'fetch', kind }, x: x - 30, y: y - 28, w: 60, h: 74 }); }); }
   const a = deckAct(g), R = 34, bx = W - safe.right - R - 6, by = H - o.foot - R - 26; if (a) { u.round({ x: bx, y: by, r: R, ...a, down: o.press === 'here' }); out.push({ id: 'here', x: bx - R - 6, y: by - R - 6, w: R * 2 + 12, h: R * 2 + 26 }); }
 const e = 25, ey = H - o.foot - e - 30, ex = safe.left + e + 8; u.round({ x: ex, y: ey, r: e, icon: 'spyglass', text: 'Look out', down: o.press === 'watch' }); out.push({ id: 'watch', x: ex - e - 8, y: ey - e - 6, w: e * 2 + 16, h: e * 2 + 32 }); return out;
 }

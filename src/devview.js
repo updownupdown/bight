@@ -27,9 +27,9 @@ export function makeDev(opts, does) {
       const all = STEPS.filter(s => s.now && !s.start); grid(all, 3, 62, y + 56, y + h - 54, (s, bx, by, cw, ch) => { const on = g.own(s.id); c.globalAlpha = on ? 1 : 0.7; u.card(bx, by, cw, ch, on); u.icon(iconOf(s.id), bx + cw / 2, by + 24, 26, on ? 'good' : 'ink'); u.text(s.name, bx + cw / 2, by + ch - 13, { size: 11.5, weight: 600, align: 'center' }); c.globalAlpha = 1; return () => { g.grant(s.id, !on); does.changed(); return 'did'; }; });
       press([[true, 'Know all'], [false, 'Know none']], y + h - 48, 2, yes => { for (const s of all) g.grant(s.id, yes); does.changed(); return 'did'; });
     } else {
-      let by = press(HOURS.map(([n, hr]) => [hr, n]), y + 56, 4, hr => { g.hour = hr; does.changed(); return 'did'; }) + 4; const end = y + h - 122;
+      let by = press(HOURS.map(([n, hr]) => [hr, n]), y + 56, 4, hr => { g.hour = hr; does.changed(); return 'did'; }) + 4; const end = y + h - 90;
       grid(Object.entries(TRAITS), 3, 40, by, end, ([id, q], bx, yy, cw, ch) => { const on = g.place?.trait === id; u.card(bx, yy, cw, ch, on); u.text(q.name, bx + cw / 2, yy + ch / 2 + 1, { size: 12.5, weight: 600, align: 'center', tone: on ? 'gold' : 'ink' }); return () => { const ok = g.goTo(id); does.changed(); return ok ? 'did' : 'no'; }; });
-      flip('New raft: walk on it, seen from above', opts.iso, y + h - 100, () => does.iso()); flip('Frame time', opts.stats, y + h - 66, () => { opts.stats = !opts.stats; does.changed(); }); press([['walk', 'Walk an island'], ['copy', 'Copy mine'], ['fresh', 'New voyage']], y + h - 46, 3, id => (does[id]() === false ? 'no' : 'did'), 36);
+      flip('Frame time', opts.stats, y + h - 66, () => { opts.stats = !opts.stats; does.changed(); }); press([['walk', 'Walk an island'], ['copy', 'Copy mine'], ['fresh', 'New voyage']], y + h - 46, 3, id => (does[id]() === false ? 'no' : 'did'), 36);
     }
   };
   return v;
