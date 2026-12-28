@@ -225,11 +225,11 @@ export function makeView(newCanvas) {
       uT: t, uPx: [v.W, v.H], uC: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), uSw: [swell, run, Y(0) / v.H, 0], uD: [left * lerp(1, 0.35, night), v.reach, g.site && !sail ? g.site.deep : 40, light], uSky: [y / v.H, night, Math.max(rain, wet), g.look / 360],
       uSun: [sun?.x ?? -999, sun?.y ?? 0, up, sun ? ramp(up, -0.05, 0.12) : 0], uMoon: [moon?.x ?? -999, moon?.y ?? 0, v.town, moon ? night : 0], uWind: [Math.sin(a), Math.cos(a), q.fov() / 360 * 10, 0], uSea: [v.travel[0] % 256, v.travel[1] % 256, wd.to * Math.PI / 180, wd.force], uHue: v.hue, uFear: [0, 0, 1, 0],
     } });
-    const above = Y(0) > -20; if (above) horizon(g, sun, moon);
-    if (!dive && g.site) { const foot = g.site.ground(0); rope([[0, 0.3], [0, foot * 0.5], [0, foot]], 0.05, ROPE, { shine: 0.12 }); }
+    const above = Y(0) > -20; if (above) horizon(g, sun, moon); const bare = ui.bare && !dive;   // the look-out: only the sea, the sky and what is out there
+    if (!dive && !bare && g.site) { const foot = g.site.ground(0); rope([[0, 0.3], [0, foot * 0.5], [0, foot]], 0.05, ROPE, { shine: 0.12 }); }
     if (dive) below(g, dt); else if (g.site && Y(0) < v.H) under(g);
-    let at = null; if (!dive || d.y < 7) { at = raft(g, r.low, r.tilt); if (!dive) line(g, at, sail); }
-    if (sail) afloat(g);
+    let at = null; if (!bare && (!dive || d.y < 7)) { at = raft(g, r.low, r.tilt); if (!dive) line(g, at, sail); }
+    if (sail && !bare) afloat(g);
     flecks(g, dt, dive); layLamps();
     if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 2.2); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
     E.end(pw, ph); if (!v.warm) { v.warm = true; cx.drawImage(S.canvas, 0, 0, 8, 8, 0, 0, 8, 8); }   // the first use of the sheet on the glass is slow, so it happens under the menu

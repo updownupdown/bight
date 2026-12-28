@@ -1,0 +1,60 @@
+// Land beside the raft, as solid ground: an island to the upper left, with a beach towards you, and what grows and stands on it. It never moves, so it is built once.
+import { clamp, lerp, ramp } from '../util.js';
+import { C, hash, mix } from './mesh.js';
+import { SEA } from './deckmesh.js';
+const G = { grass: [142, 150, 92], moss: [104, 122, 80], leaf: [74, 100, 70], leaf2: [96, 116, 72], leaf3: [58, 82, 68], sand: [226, 198, 152], wet: [176, 146, 116], bark: [104, 78, 70], stone: [150, 144, 150], dark: [104, 98, 112], clay: [188, 130, 104], clay2: [150, 98, 84], wall: [206, 186, 164], roof: [170, 98, 78], straw: [206, 182, 118] };
+/** Smooth hills and hollows, the same for the same seed. */
+export function noise2(seed) { const g = (i, j) => hash(i * 1.7 + seed * 0.31, j * 2.3 + seed * 0.17), s = f => f * f * (3 - 2 * f); return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = s(x - i), v = s(y - j); return lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v) * 2 - 1; }; }
+const SOIL = {
+  green: { peak: 5.2, beach: 2.6, top: G.grass, high: G.moss, low: G.sand, face: G.dark }, rocky: { peak: 6.4, beach: 0.5, top: G.stone, high: mix(G.stone, G.sand, 0.25), low: G.dark, face: G.dark },
+  clay: { peak: 3.8, beach: 1.6, top: mix(G.grass, G.clay, 0.35), high: G.clay, low: G.clay, face: G.clay2 }, sandy: { peak: 1.7, beach: 4.5, top: mix(G.sand, G.straw, 0.35), high: G.sand, low: G.sand, face: G.wet },
+};
+
+/** A tree whose crown is a few flat clouds of leaves on a bent trunk. */
+export function tree(m, x, y, z, s, k, o = {}) {
+  const a = hash(k, 1) * 6.28, lean = 0.35 * s * hash(k, 2), top = [x + Math.cos(a) * lean, y + Math.sin(a) * lean, z + 2.1 * s], mid = [x + Math.cos(a + 1) * lean * 0.5, y + Math.sin(a + 1) * lean * 0.5, z + 1.1 * s]; m.limb([x, y, z - 0.2], mid, 0.15 * s, 0.11 * s, G.bark, { n: 7 }); m.limb(mid, top, 0.11 * s, 0.07 * s, G.bark, { n: 7 });
+  const n = 5; for (let i = 0; i < n; i++) { const b = i / n * 6.28 + a, r = (i ? 0.78 : 0) * s * (0.8 + 0.4 * hash(k, i + 4)), w = (i ? 0.70 : 0.98) * s * (0.85 + 0.3 * hash(k, i + 9)), p = [top[0] + Math.cos(b) * r, top[1] + Math.sin(b) * r, top[2] + (i ? 0.10 : 0.42) * s + 0.24 * s * hash(k, i)]; if (i) m.limb(mid, p, 0.055 * s, 0.03 * s, G.bark, { n: 5 }); const c = mix(o.leaf || G.leaf, o.leaf2 || G.leaf2, hash(k, i + 20) * 0.8); m.ball(...p, w, c, { n: 9, sz: 0.52 }); }
+}
+/** Tall and narrow, like a flame. */
+export function cypress(m, x, y, z, s, k) { m.limb([x, y, z - 0.1], [x, y, z + 0.5 * s], 0.09 * s, 0.09 * s, G.bark, { n: 6 }); m.turned(x, y, [[0.16 * s, z + 0.3 * s], [0.40 * s, z + 0.8 * s], [0.42 * s, z + 1.3 * s], [0.28 * s, z + 2.3 * s], [0.02, z + 3.3 * s]], mix(G.leaf3, G.leaf, hash(k, 3) * 0.6), { n: 8, staves: 1 }); }
+export function bush(m, x, y, z, s, k, col) { for (let i = 0; i < 3; i++) { const a = hash(k, i) * 6.28, r = i ? 0.3 * s : 0; m.ball(x + Math.cos(a) * r, y + Math.sin(a) * r, z + 0.12 * s, (i ? 0.30 : 0.42) * s, col || mix(G.leaf, G.leaf2, hash(k, i + 5)), { n: 7, sz: 0.75 }); } }
+/** A stone with flat sides, wider than it is high. */
+export function stone(m, x, y, z, s, k, col = G.stone) {
+  const n = 7, R = (q, i) => (0.72 + 0.4 * hash(k + q, i)) * s, ring = (f, h, q) => Array.from({ length: n }, (_, i) => { const a = (i + 0.4 * hash(k, i + 30)) / n * 6.28 + k; return [x + Math.cos(a) * R(q, i) * f, y + Math.sin(a) * R(q, i) * f, z + h * s * (0.85 + 0.3 * hash(k + q, i + 9))]; }), A = ring(1, -0.25, 0), B = ring(0.98, 0.34, 0), D = ring(0.56, 0.70, 0);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, c = col.map(v => v * (0.88 + 0.22 * hash(k, i + 50))); m.quad(B[i], B[j], A[j], A[i], c, {}); m.quad(D[i], D[j], B[j], B[i], c, {}); } m.poly(D, col.map(v => v * 1.04), { n: [0, 0, 1] });
+}
+export function grass(m, x, y, z, s, k, col = G.grass) { for (let i = 0; i < 4; i++) { const a = hash(k, i) * 6.28, r = 0.10 * s, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, h = s * (0.22 + 0.16 * hash(k, i + 7)), l = 0.10 * s * (hash(k, i + 3) - 0.5) * 2, w = 0.022 * s; m.poly([[px - w, py + w, z - 0.02], [px + w, py - w, z - 0.02], [px + l, py - l, z + h]], col, { n: [0.2, 0.2, 0.94], k: 1 + 0.25 * hash(k, i + 11) }); } }
+/** Four walls, what is left of them, and perhaps a roof. */
+export function house(m, x, y, z, w, d, h, k, whole = true) {
+  const col = G.wall.map(v => v * (0.9 + 0.14 * hash(k, 1))), t = 0.16; if (!whole) { const hs = [1, 0.55, 0.8, 0.35].map((f, i) => h * (f * 0.8 + 0.3 * hash(k, i))); m.box(x, y, w, t, z - 0.5, 0.5 + hs[0], col, { seams: 3 }); m.box(x, y, t, d, z - 0.5, 0.5 + hs[2], col, { seams: 3 }); m.box(x + w - t, y, t, d * 0.6, z - 0.5, 0.5 + hs[1], col, { seams: 3 }); m.box(x, y + d - t, w * 0.45, t, z - 0.5, 0.5 + hs[3], col, { seams: 2 }); return; }
+  m.box(x, y, w, d, z - 0.6, h + 0.6, col, {}); const up = w * 0.36, e = 0.16, r = G.roof.map(v => v * (0.9 + 0.2 * hash(k, 2))); m.vault(x - e, y - e, d + e * 2, [[0, z + h - 0.06], [w / 2 + e, z + h + up], [w + e * 2, z + h - 0.06]], r, { along: 'y', end: col, seams: 1 });
+  m.box(x + w * 0.38, y + d - 0.01, w * 0.24, 0.03, z, h * 0.66, C.void, {}); m.box(x + w - 0.01, y + d * 0.3, 0.03, d * 0.2, z + h * 0.45, h * 0.28, C.void, {}); m.box(x + w * 0.62, y + d * 0.2, 0.26, 0.26, z + h, up + 0.35, col, { top: C.void });
+}
+
+/** The island as heights over the floor. It lies up and to the left, and its nearest shore keeps `gap` metres of water to a raft whose left edge is at x0. */
+export function shape(trait, seed, x0) {
+  const S = SOIL[trait] || SOIL.green, n = noise2(seed % 997), rx = 10.5, ry = 15, cx = x0 - 3.4 - rx, cy = -6.5;
+  /** Metres inland, below zero at sea. */
+  const inland = (x, y) => { const u = (x - cx) / rx, v = (y - cy) / ry, r = Math.hypot(u, v); return (1 - r) * (r > 0.01 ? Math.hypot(u * rx, v * ry) / r : rx) * 0.92 + 1.1 * n(x * 0.17 + 3, y * 0.17) + 0.45 * n(x * 0.45, y * 0.45 + 7) - 0.3; };
+  const height = (x, y) => { const d = inland(x, y); if (d < 0) return SEA + d * 0.45; const slope = 0.16 * Math.min(d, S.beach), up = ramp(d, S.beach, S.beach + 1.3) * 0.55, hill = ramp(d, S.beach + 0.6, 9.5) ** 1.15 * S.peak * (0.86 + 0.24 * n(x * 0.21 + 9, y * 0.21)); return SEA + slope + up + hill + 0.07 * n(x * 1.1, y * 1.1) * Math.min(1, d); };
+  return { S, n, inland, height, box: [cx - rx - 5, cy - ry - 5, rx * 2 + 9, ry * 2 + 10], cx, cy, rx, ry };
+}
+/** Builds the whole island into m. */
+export function shoreMesh(m, trait, seed, x0) {
+  const I = shape(trait, seed, x0), { S, n, inland, height, box } = I, [bx, by, bw, bh] = box, st = 0.5, nx = Math.ceil(bw / st), ny = Math.ceil(bh / st), r = i => hash(seed % 991 + i * 3.1, i), things = []; m.clear();
+  // Where things grow. Each darkens the ground on its far side from the sun.
+  const place = (count, from, to, gap, f) => { let left = count; for (let q = 0; q < count * 14 && left; q++) { const k = q + count * 77 + from * 31, x = bx + r(k) * bw, y = by + r(k + 0.5) * bh, d = inland(x, y); if (d < from || d > to || things.some(o => Math.hypot(o.x - x, o.y - y) < gap + o.r)) continue; left--; things.push({ x, y, z: height(x, y), k, ...f(k, d) }); } };
+  if (trait === 'green') { const hx = I.cx + 2.2, hy = I.cy + 2.5; for (const [dx, dy, w, d, whole] of [[0, 0, 2.4, 2.0, 1], [-3.4, -2.6, 2.0, 2.6, 0], [2.4, -4.4, 2.2, 1.9, 1]]) things.push({ x: hx + dx, y: hy + dy, z: Math.min(height(hx + dx, hy + dy), height(hx + dx + w, hy + dy + d)) + 0.1, k: dx * 7 + 40, r: 1.7, what: 'house', w, d, whole }); place(24, 3.6, 12, 0.7, k => ({ r: 0.9, what: r(k + 3) > 0.74 ? 'cypress' : 'tree', s: 0.8 + 0.5 * r(k + 4) })); place(22, 2.7, 12, 0.3, k => ({ r: 0.3, what: 'bush', s: 0.7 + 0.6 * r(k + 4) })); place(90, 2.5, 12, 0.05, () => ({ r: 0, what: 'grass', s: 1.2 })); place(9, -0.6, 3, 0.4, k => ({ r: 0.4, what: 'stone', s: 0.25 + 0.4 * r(k + 6) })); }
+  if (trait === 'rocky') { place(60, 0.2, 12, 0.2, (k, d) => ({ r: 0.6, what: 'stone', s: 0.4 + 1.0 * r(k + 6) * Math.min(1, d / 3) })); place(12, -1.6, 0.3, 0.3, k => ({ r: 0.3, what: 'stone', s: 0.3 + 0.5 * r(k + 6) })); place(14, 2, 12, 0.1, () => ({ r: 0, what: 'grass', s: 1.1, col: G.straw })); }
+  if (trait === 'clay') { place(7, 4, 12, 0.8, k => ({ r: 0.9, what: 'tree', s: 0.7 + 0.4 * r(k + 4) })); place(16, 2.4, 12, 0.3, k => ({ r: 0.3, what: 'bush', s: 0.7 + 0.4 * r(k + 4), col: G.moss })); place(16, -0.8, 8, 0.4, k => ({ r: 0.4, what: 'stone', s: 0.25 + 0.5 * r(k + 6), col: G.clay2 })); place(60, 2.6, 12, 0.05, () => ({ r: 0, what: 'grass', s: 1.1, col: G.straw })); }
+  if (trait === 'sandy') { place(5, 5, 12, 1.5, k => ({ r: 0.7, what: 'tree', s: 0.75 + 0.3 * r(k + 4), leaf: G.moss })); place(120, 3, 12, 0.05, () => ({ r: 0, what: 'grass', s: 1.5, col: G.straw })); place(8, 0.6, 4, 0.5, () => ({ r: 0.8, what: 'log' })); place(9, -0.5, 6, 0.4, k => ({ r: 0.3, what: 'stone', s: 0.18 + 0.24 * r(k + 6) })); }
+  const big = things.filter(o => ['tree', 'cypress', 'house', 'stone', 'bush'].includes(o.what)), dark = (x, y) => { let k = 1; for (const o of big) { const R = o.what === 'house' ? 2.1 : o.what === 'tree' ? 1.35 * o.s : o.what === 'stone' ? 0.95 * o.s : 0.75 * o.s, X = o.x + (o.what === 'house' ? 1.9 : R * 0.55), Y = o.y + (o.what === 'house' ? 0.5 : -R * 0.15), d = Math.hypot(x - X, y - Y) / R; if (d < 1.15) k = Math.min(k, lerp(0.56, 1, ramp(d, 0.55, 1.15))); } return k; };
+  // The ground, with a colour for each square: wet sand, dry sand, a bank, grass, and bare where it is steep.
+  const H = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) H.push(height(bx + i * st, by + j * st)); const h = (i, j) => H[clamp(j, 0, ny) * (nx + 1) + clamp(i, 0, nx)], nn = (i, j) => { const a = h(i - 1, j) - h(i + 1, j), b = h(i, j - 1) - h(i, j + 1), l = Math.hypot(a, b, st * 2); return [a / l, b / l, st * 2 / l]; };
+  const tint = (i, j) => { const z = h(i, j), X = bx + i * st, Y = by + j * st, e = inland(X, Y), N = nn(i, j), steep = 1 - N[2], v = n(X * 0.6, Y * 0.6 + 4), v2 = n(X * 1.9 + 5, Y * 1.9); let col = mix(G.wet, S.low, ramp(e, 0.35, 0.75)); col = mix(mix(S.low, G.wet, S.low === G.sand ? 0 : 0.15), col, 1 - ramp(e, 0.3, 0.8)); col = mix(col, mix(S.top, S.high, clamp((z - 1) / S.peak + 0.5 * v + 0.25 * v2, 0, 1)), ramp(e, S.beach - 0.25 + 0.5 * v, S.beach + 0.35 + 0.5 * v)); if (e > S.beach) col = mix(col, S.face, clamp((steep - 0.15) * 5, 0, 0.62)); const k = dark(X, Y) * (0.97 + 0.05 * v2); return { p: [X, Y, z], c: col.map(q => q * k), n: N }; }, V = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) V.push(tint(i, j));
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * (nx + 1) + i, F = [V[q], V[q + 1], V[q + nx + 2], V[q + nx + 1]]; if (Math.max(...F.map(o => o.p[2])) < SEA - 0.05) continue; m.quad(...F.map(o => o.p), G.sand, { e: 7, cs: F.map(o => o.c), ns: F.map(o => o.n) }); }
+  for (const o of things) { if (o.what === 'tree') tree(m, o.x, o.y, o.z, o.s, o.k, o); if (o.what === 'cypress') cypress(m, o.x, o.y, o.z, o.s, o.k); if (o.what === 'bush') bush(m, o.x, o.y, o.z, o.s, o.k, o.col); if (o.what === 'stone') stone(m, o.x, o.y, o.z, o.s, o.k, o.col || (trait === 'rocky' ? mix(G.stone, G.dark, r(o.k + 8) * 0.6) : G.stone)); if (o.what === 'grass') grass(m, o.x, o.y, o.z, o.s, o.k, o.col || mix(S.top, G.leaf2, 0.4)); if (o.what === 'house') house(m, o.x, o.y, o.z, o.w, o.d, 1.5, o.k, o.whole); if (o.what === 'log') { const a = o.k; m.limb([o.x, o.y, o.z + 0.08], [o.x + Math.cos(a) * 1.3, o.y + Math.sin(a) * 1.3, height(o.x + Math.cos(a) * 1.3, o.y + Math.sin(a) * 1.3) + 0.08], 0.11, 0.08, G.bark, { cut: C.cut }); } }
+  m.fresh = true; return I;
+}
+/** How far the water is from the land, 0 at the shore to 255 at 6 m, for foam and shallows. */
+export function shoreField(I, N = 96) { const [x, y, w, h] = I.box, out = new Uint8Array(N * N); for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) out[b * N + a] = clamp(-I.inland(x + (a + 0.5) / N * w, y + (b + 0.5) / N * h) / 6 * 255, 0, 255); return { bytes: out, N }; }

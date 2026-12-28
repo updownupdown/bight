@@ -11,13 +11,13 @@ export function makeMesh(room = 4096) {
   let buf = new ArrayBuffer(room * SIZE), F = new Float32Array(buf), B = new Uint8Array(buf), I = new Int8Array(buf), n = 0;
   const grow = k => { if ((n + k) * SIZE <= buf.byteLength) return; const old = B; buf = new ArrayBuffer(Math.max(buf.byteLength * 2, (n + k) * SIZE)); F = new Float32Array(buf); B = new Uint8Array(buf); I = new Int8Array(buf); B.set(old); };
   const m = {
-    get n() { return n; }, bytes: () => new Uint8Array(buf, 0, n * SIZE), clear() { n = 0; return m; },
+    get n() { return n; }, /** Everything from corner a on gets this edge kind. */ kind(a, e) { for (let i = a; i < n; i++) I[i * SIZE + 15] = e; }, bytes: () => new Uint8Array(buf, 0, n * SIZE), clear() { n = 0; return m; },
     /** One corner. */
     v(p, N, e, col, glow, u, v, w, h) { const i = n * 9, b = n * SIZE; F[i] = p[0]; F[i + 1] = p[1]; F[i + 2] = p[2]; I[b + 12] = N[0] * 127; I[b + 13] = N[1] * 127; I[b + 14] = N[2] * 127; I[b + 15] = e; B[b + 16] = clamp(col[0], 0, 255); B[b + 17] = clamp(col[1], 0, 255); B[b + 18] = clamp(col[2], 0, 255); B[b + 19] = glow * 255; F[i + 5] = u; F[i + 6] = v; F[i + 7] = w; F[i + 8] = h; n++; },
     /** Four corners in turn. o: { n: normal, e: edges, k: lighter or darker, glow, ns: a normal for each corner }. */
     quad(a, b, c, d, col, o = {}) {
-      grow(6); const k = o.k ?? 1, q = k === 1 ? col : col.map(v => v * k), N = o.n || normal(a, b, c), L = o.ns || [N, N, N, N], w = dist(a, b), h = dist(a, d), e = o.e ?? NONE, g = o.glow || 0;
-      m.v(a, L[0], e, q, g, 0, 0, w, h); m.v(b, L[1], e, q, g, w, 0, w, h); m.v(c, L[2], e, q, g, w, h, w, h); m.v(a, L[0], e, q, g, 0, 0, w, h); m.v(c, L[2], e, q, g, w, h, w, h); m.v(d, L[3], e, q, g, 0, h, w, h);
+      grow(6); const k = o.k ?? 1, q = k === 1 ? col : col.map(v => v * k), N = o.n || normal(a, b, c), L = o.ns || [N, N, N, N], w = dist(a, b), h = dist(a, d), e = o.e ?? NONE, g = o.glow || 0, cs = o.cs || [q, q, q, q];
+      m.v(a, L[0], e, cs[0], g, 0, 0, w, h); m.v(b, L[1], e, cs[1], g, w, 0, w, h); m.v(c, L[2], e, cs[2], g, w, h, w, h); m.v(a, L[0], e, cs[0], g, 0, 0, w, h); m.v(c, L[2], e, cs[2], g, w, h, w, h); m.v(d, L[3], e, cs[3], g, 0, h, w, h);
     },
     /** A flat face with any number of corners, as a fan. */
     poly(P, col, o = {}) { grow((P.length - 2) * 3); const k = o.k ?? 1, q = k === 1 ? col : col.map(v => v * k), N = o.n || normal(P[0], P[1], P[2]); for (let i = 1; i < P.length - 1; i++) for (const p of [P[0], P[i], P[i + 1]]) m.v(p, N, NONE, q, o.glow || 0, 9, 9, 18, 18); },
