@@ -30,10 +30,10 @@ export const HINTS = [
   { id: 'darkout', when: s => s.walk && s.g.hour > 19.4, text: () => 'Sleep out here, and you wake hungry, thirsty and short of breath.' },
   // ---- under sail
   { id: 'wind', times: 3, when: s => s.sail?.pull && s.sail.t > 0.6 && s.sail.pull.power < 0.12, text: s => (s.g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can\'t sail into the wind. Turn the way the streamer blows.') },
-  { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },
+  { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above || s.iso ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },
   { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
   { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
-  { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
+  { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above || (s.iso && !s.watch) ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
   // ---- fishing
   { id: 'cast', when: s => ['ready', 'load'].includes(s.fish?.stage), text: () => 'Draw back, then flick to cast. The further back, the further out.' },
   { id: 'strike', times: 3, when: s => s.fish && ['look', 'come'].includes(s.fish.fish.find(q => q.mood === 'come')?.mood), text: () => 'Small dips are nibbles. Flick up when the float goes under.' },
@@ -45,10 +45,12 @@ export const HINTS = [
   { id: 'turn', when: s => s.sheet === 'chart', text: () => 'Tap the map to face that way.' },
   { id: 'cross', when: s => s.sheet === 'chart' && s.g.lines().length > 1, text: () => 'Where two of your lines cross, there may be something.' },
   // ---- on the raft
-  { id: 'place', when: s => s.panel === 'build' && s.ghost, text: () => 'Tap the raft to choose where it goes.' },
+  { id: 'place', when: s => s.panel === 'build' && (s.ghost || s.squares), text: () => 'Tap the raft to choose where it goes.' },
   { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
-  { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: () => 'A heavy raft sails slower. Build it longer, or lash floats under it.' },
+  { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: s => (s.iso ? 'A heavy raft sails slower. More deck carries more.' : 'A heavy raft sails slower. Build it longer, or lash floats under it.') },
+  { id: 'stroll', when: s => deck(s) && s.iso && !s.watch, text: () => 'Slide a thumb to walk, or tap what you want to use.' },
+  { id: 'lookout', when: s => deck(s) && s.iso && !s.watch && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Look out from the mast to read the sky.' },
   { id: 'dive', when: s => deck(s) && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
   { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },
   { id: 'hand', when: s => s.panel === 'chest' && s.g.fits('hand').length > 1, text: () => 'One hand, one tool: a spear for hunters, a bar for locked chests.' },
@@ -58,8 +60,8 @@ export const HINTS = [
   { id: 'learn', when: s => deck(s) && night(s) && s.ready.tree, text: () => 'The evening is for learning and making things.' },
   { id: 'glows', when: s => deck(s) && s.g.hour > 19.6, text: () => 'At night, look for a glow on the water.' },
   { id: 'build', when: s => deck(s) && !night(s) && s.g.dives > 1 && s.ready.build, text: () => 'You have enough to build something.' },
-  { id: 'look', when: s => deck(s) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Drag the sky to look round.' },
-  { id: 'mark', when: s => deck(s) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Tap a cloud or a bird to mark it on your map.' },
+  { id: 'look', when: s => deck(s) && (!s.iso || s.watch) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Drag the sky to look round.' },
+  { id: 'mark', when: s => deck(s) && (!s.iso || s.watch) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Tap a cloud or a bird to mark it on your map.' },
   { id: 'sail', when: s => deck(s) && s.g.canSail() && (s.g.dives > 1 || !s.g.place), text: () => 'Face the way you want to go, then sail.' },
 ];
 const byId = new Map(HINTS.map(h => [h.id, h])), LONG = 5.5, DONE = 99;

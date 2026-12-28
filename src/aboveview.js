@@ -26,7 +26,7 @@ export function makeAboveView() {
     if (open.length === 2) { const q = Math.hypot(open[0].x - open[1].x, open[0].y - open[1].y); if (pinch) zoom(q / pinch); if (pinch || (steer == null ? open.some(o => o.far > 9) : [...touch].some(([i, o]) => i !== steer && !o.low && o.far > 9))) { pinch = Math.max(20, q); if (steer != null) { touch.get(steer).far = 99; steer = null; } } return; }
     if (!v.live && t.far > 9) { v.x -= dx / v.s; v.y += dy / v.s; }
   };
-  const zoom = k => { v.s = clamp(v.s * k, v.live ? 0.8 : 0.18, 7); if (v.live) own = v.s; }; v.zoom = zoom;
+  v.pinching = () => pinch > 0; const zoom = k => { v.s = clamp(v.s * k, v.live ? 0.8 : 0.18, 7); if (v.live) own = v.s; }; v.zoom = zoom;
   /** Lifting a thumb. Says 'close', 'raft', 'anchor' or 'tap' when it was a tap on something. */
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (steer === id) steer = null; if (set?.id === id) set = null; if (!t || lost || t.far > 9 || t.low) return null; const [rx, ry] = v.at(g.x * M, g.y * M);

@@ -86,7 +86,7 @@ export function makeSeaView(v) {
   /** Where to look, so that both ends of a long raft can be reached with something in the hand. */
   q.edge = (g, ui) => { if (ui.panel?.side === 'right') return ui.panel.size / 2 / v.px; const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
   /** How far down the picture the water stands. A panel at the bottom lifts it, so that all of the raft stays in sight. */
-  q.stand = ui => (!v.tall ? 0.55 : ui.panel?.side === 'bottom' && ui.panel.raft ? clamp((v.H - ui.panel.size - 2.5 * v.px) / v.H, 0.3, 0.45) : 0.45);
+  q.stand = ui => (q.bare ? (v.tall ? 0.82 : 0.86) : !v.tall ? 0.55 : ui.panel?.side === 'bottom' && ui.panel.raft ? clamp((v.H - ui.panel.size - 2.5 * v.px) / v.H, 0.3, 0.45) : 0.45);
   q.draw = (ctx, g, ui, dt, t) => {
     c = ctx; k.use(ctx); v.dt = dt; const sail = g.phase === 'sail', W = v.W;
     q.zoom += (room(g, ui) - q.zoom) * (1 - Math.exp(-dt * 9)); v.px = v.base * q.zoom; k.camera(q.edge(g, ui), 0, q.stand(ui), dt, 5); if (Math.abs(v.cam.y) < 0.02) v.cam.y = 0; if (Math.abs(v.cam.x) < 0.02) v.cam.x = 0;

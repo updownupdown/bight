@@ -2,11 +2,12 @@
 // The rules are in deck.js, the full look in iso/view.js. This file only reads the game.
 import { clamp, lerp } from './util.js';
 import { makeCamera } from './iso/camera.js';
-import { FOOT } from './deck.js';
+import { FOOT, foot } from './deck.js';
 import { FETCH } from './seaview.js';
 const UP = 0.24, TAU = 6.2832;
 /** What the drawing calls each thing. */
 const LOOK = { box: 'chest', barrel: 'barrel', timber: 'timber' }, OWN = new Set(['mast', 'pole', 'bedroll', 'hearth', 'kiln', 'still', 'solar', 'rain']);
+const wide = it => foot(it.kind, it.turn).map(q => q * 2);
 export const lookOf = kind => LOOK[kind] || (OWN.has(kind) ? kind : 'crate');
 
 /** makeIso: makes the full look, or gives null where it can't be had. */
@@ -27,7 +28,7 @@ export function makeDeckView(makeIso) {
   v.draw = (cx, g, ui, dt) => {
     v.clock += dt; const F = v.frame = v.want(g, ui), w = g.wind(), s = g.sail, rel = (w.to - (s ? s.heading : g.look)) * Math.PI / 180, wind = { x: Math.sin(rel), y: -Math.cos(rel), force: w.force }, things = list(g, ui);
     if (v.iso === undefined) { try { v.iso = makeIso?.() || null; } catch { v.iso = null; } }
-    const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: ui.ghost.kind ? lookOf(ui.ghost.kind) : null }, tilesOpen: ui.squares || null, tileOn: ui.square || null, drift: s ? afloat(g) : null, hook: s?.hook ? { to: spotOf(g, s.hook.it), t: s.hook.t } : null };
+    const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { to: spotOf(g, s.hook.it), t: s.hook.t } : null };
     const now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind, blow: s ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: s ? null : g.place, speed: s?.speed || 0, travel: s ? [0, -(s.gone || 0) * 90] : null, shallow: g.place && !s ? 0.4 : 0 };
     if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; if (v.iso.draw(cx, D, now, dt) !== false) return true; }
     aim(F, dt); plain(cx, v, D, now); return true;
@@ -41,7 +42,7 @@ const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); retur
 /** Everything on deck that does something, and where its name stands: { id, x, y, z, text, goal }. */
 export function deckMarks(g) {
   const r = g.raft, out = [], of = kind => r.deck.find(it => it.kind === kind), put = (id, it, z, text) => it && out.push({ id, x: it.x, y: it.y, z, text, goal: { x: it.x, y: it.y, it, act: id } }); if (g.phase !== 'deck') return out;
-  if (g.canSail()) put('sail', of('mast'), 2.5, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.hour > 17.2) put('sleep', of('bedroll'), 0.75, 'Sleep');
+  if (g.canSail()) put('sail', of('mast'), 3.3, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.hour > 17.2) put('sleep', of('bedroll'), 0.75, 'Sleep');
   if (g.canDive()) for (const [dx, dy] of [[0, 1], [1, 0]]) { const e = shoreOf(r, dx, dy); if (e) out.push({ id: 'dive', x: e.x + dx * 0.55, y: e.y + dy * 0.55, z: -0.2, text: 'Dive', goal: { x: e.x - dx * 0.3, y: e.y - dy * 0.3, it: e, act: 'dive' } }); } return out;
 }
 /** The open side of the deck that faces a way, nearest to its middle. */
@@ -77,9 +78,9 @@ function plain(c, v, D, now) {
   if (now.place?.kind === 'island') { const q = { rocky: '#7f888a', clay: '#9c705c', sandy: '#c4b68c' }[now.place.trait] || '#64806f'; c.fillStyle = shade('#d9c58f', day); c.beginPath(); c.ellipse(W * 0.32, -20, W * 0.95, H * 0.2, -0.16, 0, TAU); c.fill(); c.fillStyle = shade(q, day); c.beginPath(); c.ellipse(W * 0.28, -40, W * 0.9, H * 0.17, -0.16, 0, TAU); c.fill(); }
   c.strokeStyle = '#e3f1ea'; c.lineWidth = 1.5; for (let i = 0; i < 46; i++) { const a = (i * 0.618) % 1, b = (i * 0.377 + v.clock * (0.012 + 0.04 * now.speed)) % 1, x = a * W * 1.2 - W * 0.1 - b * 60 * now.speed, y = b * H; c.globalAlpha = 0.18 * day + 0.05; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 14, y - 4, x + 26 + 10 * a, y + 3); c.stroke(); } c.globalAlpha = 1;
   const T = [...D.tiles].map(q => q.split(',').map(Number)).sort((a, b) => a[0] + a[1] - b[0] - b[1]);
-  for (const [i, j] of D.tilesOpen || []) { const on = D.tileOn && D.tileOn[0] === i && D.tileOn[1] === j; c.globalAlpha = on ? 0.9 : 0.3; quad([P(i + 0.05, j + 0.05), P(i + 0.95, j + 0.05), P(i + 0.95, j + 0.95), P(i + 0.05, j + 0.95)], on ? '#f2c46d' : '#f6eddc'); } c.globalAlpha = 1;
+  const squaresOver = under => { for (const [i, j] of D.tilesOpen || []) { if (D.tiles.has(`${i},${j}`) === under) continue; const on = D.chosen && D.chosen[0] === i && D.chosen[1] === j; c.globalAlpha = on ? 0.9 : 0.3; quad([P(i + 0.05, j + 0.05), P(i + 0.95, j + 0.05), P(i + 0.95, j + 0.95), P(i + 0.05, j + 0.95)], on ? '#f2c46d' : '#f6eddc'); } c.globalAlpha = 1; }; squaresOver(true);
   for (const [i, j] of T) { for (const [dx, dy, l] of [[1, 0, 0.62], [0, 1, 0.78]]) if (!D.tiles.has(`${i + dx},${j + dy}`)) quad(dx ? [P(i + 1, j), P(i + 1, j + 1), P(i + 1, j + 1, -0.2), P(i + 1, j, -0.2)] : [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j + 1, -0.2), P(i, j + 1, -0.2)], shade('#8d6440', l * day)); quad([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], shade((i * 7 + j * 3) % 4 ? '#b98a60' : '#a97c55', day)); c.strokeStyle = '#1a140f55'; c.lineWidth = 1; for (const q of [0.33, 0.67, 1]) { c.beginPath(); c.moveTo(...P(i, j + q)); c.lineTo(...P(i + 1, j + q)); c.stroke(); } }
-  const box = (x, y, w, d, z0, h, col, a = 1) => { c.globalAlpha = a; const z = UP + z0, t = z + h; quad([P(x - w, y + d, z), P(x + w, y + d, z), P(x + w, y + d, t), P(x - w, y + d, t)], shade(col, 0.82 * day)); quad([P(x + w, y - d, z), P(x + w, y + d, z), P(x + w, y + d, t), P(x + w, y - d, t)], shade(col, 0.62 * day)); quad([P(x - w, y - d, t), P(x + w, y - d, t), P(x + w, y + d, t), P(x - w, y + d, t)], shade(col, 1.05 * day)); c.globalAlpha = 1; };
+  squaresOver(false); const box = (x, y, w, d, z0, h, col, a = 1) => { c.globalAlpha = a; const z = UP + z0, t = z + h; quad([P(x - w, y + d, z), P(x + w, y + d, z), P(x + w, y + d, t), P(x - w, y + d, t)], shade(col, 0.82 * day)); quad([P(x + w, y - d, z), P(x + w, y + d, z), P(x + w, y + d, t), P(x + w, y - d, t)], shade(col, 0.62 * day)); quad([P(x - w, y - d, t), P(x + w, y - d, t), P(x + w, y + d, t), P(x - w, y + d, t)], shade(col, 1.05 * day)); c.globalAlpha = 1; };
   const you = p => { const [x, y] = P(p.x, p.y), s = k.s, step = Math.sin(v.clock * 11) * Math.min(1, p.speed); if (p.doing === 'sleep') { c.strokeStyle = shade('#e4e8dc', day); c.lineWidth = s * 0.3; c.lineCap = 'round'; c.beginPath(); c.moveTo(...P(p.x, p.y - 0.6, UP + 0.2)); c.lineTo(...P(p.x, p.y + 0.5, UP + 0.2)); c.stroke(); return; } c.fillStyle = '#0b161c50'; c.beginPath(); c.ellipse(x, y, s * 0.24, s * 0.14, 0, 0, TAU); c.fill(); c.strokeStyle = c.fillStyle = shade('#e4e8dc', day); c.lineCap = 'round'; c.lineWidth = s * 0.13; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(x, y - s * 0.62); c.lineTo(x + q * s * (0.07 + 0.12 * step), y); c.stroke(); } c.lineWidth = s * 0.3; c.beginPath(); c.moveTo(x, y - s * 0.66); c.lineTo(x, y - s * 1.0); c.stroke(); c.beginPath(); c.arc(x, y - s * 1.32, s * 0.17, 0, TAU); c.fill(); const [fx, fy] = k.place(p.x + Math.cos(p.face) * 0.2, p.y + Math.sin(p.face) * 0.2, UP); c.fillStyle = shade('#d8574a', day); c.beginPath(); c.arc(x + (fx - x) * 0.7, y - s * 1.12 + (fy - y) * 0.7, s * 0.07, 0, TAU); c.fill(); };
   const all = [...D.things.map(q => ({ q, n: k.near(q.x, q.y) })), ...(D.person ? [{ p: D.person, n: k.near(D.person.x, D.person.y) + 0.05 }] : []), ...(D.ghost?.kind ? [{ q: D.ghost, ghost: true, n: k.near(D.ghost.x, D.ghost.y) }] : [])].sort((a, b) => a.n - b.n);
   for (const { q, p, ghost } of all) {
