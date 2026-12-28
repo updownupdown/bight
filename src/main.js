@@ -183,6 +183,7 @@ function hud() {
   if (view.flash > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, view.flash)})`; cx.fillRect(0, 0, W, H); }
   if (shade > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, shade)})`; cx.fillRect(0, 0, W, H); if (shade > 0.3) view.words(`Day ${g.day}`, W / 2, H * 0.4, 34, '#e6efe9', 'center', 600); }
   if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, deck: g.phase === 'deck', quiet: keep.quiet, shape: keep.shape, why: view.why }); return; }
+  for (const b of g.raft.boxes()) b.open = chest.open;
   const beside = panel(); if (beside?.side === 'right' && !view.tall) kit.W = W - beside.size;   // the rest moves over for a panel at the side
   const deck = g.phase === 'deck' && (!drag || !!beside) && shade < 0.4, foot = deck ? barHeight(kit) : 0; buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why }));
   const wait = deck && g.haul.length > 0 && !beside; if (deck && !(wait && !view.tall)) { if (ready.t-- <= 0) { ready.t = 20; ready.build = PIECES.filter(p => g.plan(p.id).ok).length; ready.tree = tree.count(); ready.chest = g.hour > 17.7 && ((g.fed < 2 && g.raft.food() > 0) || (!g.drunk && g.raft.count('water') > 0)) ? '!' : 0; } buttons.push(...drawBar(kit, { which: ['chest', 'build', ...(SHOW_TREE ? ['tree'] : []), 'chart'], on: chest.open ? 'chest' : build.open ? 'build' : null, badges: { chest: ready.chest, build: ready.build, tree: ready.tree }, down: pressed?.[1] })); }
