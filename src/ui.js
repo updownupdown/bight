@@ -1,6 +1,7 @@
 // Panels, buttons, tabs, slots and icons. Every screen draws through here, so the style lives in one place.
 // It only draws and measures. Which button does what is up to the screens.
 import { clamp } from './util.js';
+import { bay } from './logo.js';
 import { FONT } from './type.js';
 export { FONT };
 export const TONE = { ink: '#f6eddc', dim: '#aab3bd', faint: '#77828e', good: '#9fd8a4', bad: '#f0927c', gold: '#f2c46d', air: '#a9e2ec', dark: '#181d26' };
@@ -83,6 +84,8 @@ export function makeUI() {
     box(bx, by, bw, bh, 3); c.fillStyle = '#0d1219'; c.fill(); c.save(); c.clip(); c.fillStyle = night ? '#8fa3c4' : late ? TONE.bad : TONE.gold; c.fillRect(bx, by, Math.max(2, k(left) - bx), bh); if (!night && way > 2 && !late) { c.fillStyle = 'rgba(20,24,32,.30)'; c.fillRect(bx, by, k(way) - bx, bh); } c.restore();
     if (!night && way > 2) { const q = k(way); c.fillStyle = TONE.ink; c.fillRect(q - 1.2, by - 2, 2.4, bh + 4); u.icon('raft', clamp(q, bx + 7, bx + bw - 7), y + 30, 14, late ? 'bad' : soon ? 'gold' : 'dim'); }
   };
+  /** The name on the menu. */
+  u.logo = (x, y, w) => bay(c, x, y + 16, w * 1.12);
   /** The day as a strip of sky, from dawn to the end of the night: what has passed is bright, what is to come is dim, and the sun or the moon stands at now. */
   const SKY = [[5, '#7d5f74'], [6, '#e3a088'], [7.4, '#a9cfc6'], [12, '#9ccbd0'], [16.4, '#b7c9a8'], [17.8, '#eeb06a'], [19, '#c9675a'], [20, '#4d4a78'], [23, '#2b3a66'], [29, '#3b4470']];
   u.hours = (x, y, w, h, { hour, paused }) => {
