@@ -72,7 +72,7 @@ for (const [w, h] of [[412, 915], [915, 412]]) test(`a first day by touch at ${w
   g.look = (g.wind().to + 20) % 360; p.run(0.1); mark(p, 'sail'); assert.equal(g.phase, 'sail'); p.run(1.5); { const y = h - p.s.chart.strip() / 2; p.down(2, w / 2, y); p.run(0.05); p.move(2, w / 2 - 50, y); p.run(0.1); p.up(2, w / 2 - 50, y); } assert.ok(g.sail.trim < -0.3, 'the sail follows a thumb');
   g.sail.trim = g.sail.pull.best; let hooked = false; for (let i = 0; i < 400 && g.phase === 'sail' && !hooked; i++) { p.run(0.1); const d = g.sail && g.reach(); if (d) { p.tap(...p.s.deckv.at(...p.s.deckv.spot(g, d), 0)); p.run(1); hooked = g.count.hooked > 0; } } assert.ok(hooked, 'what drifts by can be hooked');
   press(p, 'anchor'); assert.equal(g.phase, 'deck'); g.hour = 18.8; for (const [k, n] of [['plastic', 4], ['cord', 3]]) for (let i = 0; i < n; i++) g.raft.stow({ kind: k, n: 1, x: 0 }); p.run(1); press(p, 'tree'); p.run(0.2); const { tree, chest } = p.s; tree.choose('fins'); p.run(0.9);
-  for (const want of ['known', 'made']) { tapOn(p, tree, 'press'); assert.ok(g[want].has('fins'), want); } tapOn(p, tree, 'close'); assert.equal(tree.open, false);
+  tapOn(p, tree, 'press'); assert.ok(g.known.has('fins')); tapOn(p, tree, 'press'); assert.equal(tree.open, false, 'what you know is built in the build menu'); assert.equal(p.s.build.chosen, 'fins'); p.run(0.5); tapOn(p, p.s.build, 'press'); assert.ok(g.made.has('fins')); tapOn(p, p.s.build, 'close'); assert.ok(!p.s.build.open); p.run(0.8);
   press(p, 'chest'); p.run(0.3); tapOn(p, chest, 'in:fish'); tapOn(p, chest, 'do:eat'); assert.equal(g.fed, 1, 'food is eaten from the chest'); press(p, 'chest'); p.run(0.3);
   mark(p, 'sleep'); p.run(2); assert.equal(g.day, 2); assert.equal(g.phase, 'deck');
 });

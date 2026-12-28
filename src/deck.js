@@ -29,12 +29,12 @@ export function makeDeck(tiles = plan(16)) {
   r.edges = () => { if (r.tiles.size >= r.most) return []; const [a, b, c, d] = r.box(), out = new Set(); for (const [i, j] of r.squares()) for (const [p, q] of SIDES) { const x = i + p, y = j + q; if (!r.tiles.has(key(x, y)) && Math.max(c, x + 1) - Math.min(a, x) <= SPAN && Math.max(d, y + 1) - Math.min(b, y) <= SPAN) out.add(key(x, y)); } return [...out].map(square); };
   r.addTile = (i, j) => { if (!r.edges().some(q => q[0] === i && q[1] === j)) return false; r.tiles.add(key(i, j)); r.rev++; return true; };
   const under = (it, i, j) => { const [a, b] = foot(it.kind, it.turn); return it.x + a > i + 0.01 && it.x - a < i + 0.99 && it.y + b > j + 0.01 && it.y - b < j + 0.99; };
-  /** Why a square can't be taken away, or '' if it can: 'few', 'used' or 'splits'. */
-  r.held = (i, j) => {
-    if (!r.tiles.has(key(i, j)) || r.tiles.size <= LEAST) return 'few'; if (r.deck.some(it => under(it, i, j))) return 'used'; const rest = new Set(r.tiles); rest.delete(key(i, j)); const first = rest.values().next().value, open = [first], got = new Set(open); while (open.length) { const [a, b] = square(open.pop()); for (const [p, q] of SIDES) { const k = key(a + p, b + q); if (rest.has(k) && !got.has(k)) { got.add(k); open.push(k); } } } if (got.size < rest.size) return 'splits';
-    r.tiles = rest; r.rev++; const ok = passable(); r.tiles = new Set([...rest, key(i, j)]); r.rev++; return ok ? '' : 'used';
+  /** Why squares can't be taken away together, or '' if they can: 'few', 'used' or 'splits'. all: [[i, j], ...]. */
+  r.held = all => {
+    if (!all.every(([i, j]) => r.tiles.has(key(i, j))) || r.tiles.size - all.length < LEAST) return 'few'; if (r.deck.some(it => all.some(([i, j]) => under(it, i, j)))) return 'used'; const rest = new Set(r.tiles); for (const [i, j] of all) rest.delete(key(i, j)); const first = rest.values().next().value, open = [first], got = new Set(open); while (open.length) { const [a, b] = square(open.pop()); for (const [p, q] of SIDES) { const k = key(a + p, b + q); if (rest.has(k) && !got.has(k)) { got.add(k); open.push(k); } } } if (got.size < rest.size) return 'splits';
+    r.tiles = rest; r.rev++; const ok = passable(); r.tiles = new Set([...rest, ...all.map(([i, j]) => key(i, j))]); r.rev++; return ok ? '' : 'used';
   };
-  r.dropTile = (i, j) => { if (r.held(i, j)) return false; r.tiles.delete(key(i, j)); r.rev++; nudge(); return true; };
+  r.dropTiles = all => { if (!all.length || r.held(all)) return false; for (const [i, j] of all) r.tiles.delete(key(i, j)); r.rev++; nudge(); return true; };
 
   // ---- where you can stand
   const gap = (it, x, y) => { const [a, b] = foot(it.kind, it.turn); return Math.hypot(Math.max(0, Math.abs(x - it.x) - a), Math.max(0, Math.abs(y - it.y) - b)); }, G = GIRTH * 0.9, D = G * 0.72;

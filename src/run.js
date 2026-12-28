@@ -225,6 +225,8 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   };
   /** What a placed thing was made of, or null for what the raft can't do without and for loose finds. */
   const madeOf = it => { const p = PIECES.find(q => q.kind === it.kind && q.how !== 'widen'); return p ? { p, finds: p.cost } : null; };
+  /** What you get back for it. */
+  g.worth = it => madeOf(it)?.finds || {};
   /** Why it can't be taken off the raft, or '' if it can: 'needed' (mast, bed and pole), 'loose', 'last' (the only chest) or 'goods' (what is in it fits nowhere else). */
   g.fast = it => { if (!madeOf(it)) return THINGS[it.kind].stays ? 'needed' : 'loose'; if (it.kind !== 'box') return ''; const r = g.raft; if (r.boxes().length < 2) return 'last'; return r.boxes().reduce((n, b) => n + (b === it ? 0 : r.places - b.goods.length), 0) < it.goods.length && r.iso ? 'goods' : ''; };
   /** Takes something off the raft again, and gives back all it was made of. What is in a chest moves to the others. */
@@ -232,14 +234,14 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
     const m = madeOf(it), why = g.phase === 'deck' && g.fast(it); if (g.phase !== 'deck') return false; if (why) { say('no', { why }); return false; }
     g.raft.take(it); if (m.p.once) g.made.delete(m.p.step); for (const q of it.goods || []) g.raft.stow(thing(q.kind, 0, 0, { n: q.n, pin: 0 })); for (const [k, n] of Object.entries(m.finds)) g.raft.stow(thing(FOUND(k), 0, 0, { n, pin: 0 })); say('undo', { it }); return true;
   };
-  /** Takes a square of deck away, and gives back what it was made of. */
-  g.undoTile = (i, j) => { if (g.phase !== 'deck' || !g.raft.iso || !g.raft.dropTile(i, j)) return false; for (const [k, n] of Object.entries(costOf(piece('section')))) g.raft.stow(thing(k, 0, 0, { n, pin: 0 })); say('undo', { it: { kind: 'timber' } }); return true; };
+  /** Takes squares of deck away, [[i, j], ...], and gives back what they were made of. */
+  g.undoTiles = all => { if (g.phase !== 'deck' || !g.raft.iso || !g.raft.dropTiles(all)) return false; for (const [k, n] of Object.entries(costOf(piece('section')))) g.raft.stow(thing(k, 0, 0, { n: n * all.length, pin: 0 })); say('undo', { it: { kind: 'timber' } }); return true; };
   /** Moves something that stands on the raft you walk on. at: { x, y, turn }. */
   g.shift = (it, at) => { if (g.phase !== 'deck' || !g.raft.move(it, at)) return false; say('move', { it }); return true; };
 
   // ---- one step back, for as long as you are building: the raft, its goods and what you know, as they were before the last change
   let past = null; const shot = () => ({ tiles: new Set(g.raft.tiles), deck: g.raft.deck.map(it => [it, { ...it, goods: it.goods?.map(q => ({ ...q })) }]), known: new Set(g.known), made: new Set(g.made), bag: [...g.bag], gear: { ...g.gear }, count: { ...g.count }, at: [g.raft.person?.x, g.raft.person?.y] });
-  for (const k of ['build', 'undo', 'undoTile', 'shift', 'study']) { const act = g[k]; g[k] = (...a) => { const was = g.raft.iso ? shot() : null, did = act(...a); if (did && was) past = was; return did; }; }
+  for (const k of ['build', 'undo', 'undoTiles', 'shift', 'study']) { const act = g[k]; g[k] = (...a) => { const was = g.raft.iso ? shot() : null, did = act(...a); if (did && was) past = was; return did; }; }
   g.forget = () => { past = null; }; g.canBack = () => !!past;
   g.back = () => { const w = past, r = g.raft; if (!w || g.phase !== 'deck') return false; past = null; r.tiles = w.tiles; r.deck.splice(0, r.deck.length, ...w.deck.map(([it, was]) => Object.assign(it, was))); g.known = w.known; g.made = w.made; g.bag = w.bag; g.gear = w.gear; g.count = w.count; [r.person.x, r.person.y] = w.at; r.settle(); fit(); weigh(); say('back'); return true; };
   /** Throws one of a kind over the side. Where there is a bottom, it can be fetched again. */

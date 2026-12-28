@@ -1,0 +1,21 @@
+// Made by tools/sound/make.py: do not change by hand. What each sound is called on the listening page, and when it is heard: [group, name, when].
+export const NAMES = {
+  whip: ["fish", "Swinging the pole", "You swing the pole forward to cast"],
+  payout: ["fish", "Line running off the reel", "Casting with the reel pole"],
+  float: ["fish", "Float landing", "The bait and float drop into the water"],
+  nibble: ["fish", "Nibble", "A fish tries the bait and the float dips"],
+  bite: ["fish", "Bite", "The float goes under: raise the pole now"],
+  strike: ["fish", "Hooking it", "You raise the pole in time and the hook holds"],
+  thrash: ["fish", "Fish running", "It fights: lower the pole"],
+  swirl: ["fish", "Fish turning", "It tires for a moment: draw it in"],
+  click: ["fish", "Reel click", "Turning the wheel, one click at a time"],
+  drag: ["fish", "Reel giving line", "A strong fish pulls line off the reel"],
+  bend: ["fish", "Pole creaking", "The line is close to breaking"],
+  fray: ["fish", "Line fraying", "Strands give way, one by one, before the line breaks"],
+  part: ["fish", "Line snapping", "Too much strain: the line breaks"],
+  lift: ["fish", "Bringing the line in", "You stop fishing, or take the line out of the water"],
+  haul: ["fish", "Landing a fish", "The fish leaves the water"],
+  flop: ["fish", "Fish on the deck", "It slaps about on the wood, less and less"],
+  grip: ["fish", "Taking up the pole", "You begin to fish"],
+  dart: ["fish", "Fish fleeing", "You scared it off"],
+};
