@@ -1,7 +1,5 @@
 // The picture above water: the horizon you read, the sail you trim, and the raft in front of it.
 // It only reads the game. To give the sea another look, or another point of view, replace this file.
-import { bend, drawFishing } from './fishview.js';
-import { FARTHEST } from './fishing.js';
 import { FONT } from './type.js';
 import { clamp, lerp, ramp, seeded } from './util.js';
 import { THINGS } from './things.js';
@@ -82,10 +80,10 @@ export function makeSeaView(v) {
   }
 
   /** How close to look: the whole raft and a little water at both ends, however long it has grown. Closer while something is carried, if there is room. */
-  const room = (g, ui) => { if (g.phase === 'fish') return Math.min(1.1, v.W / 13.4 / v.base); const all = (v.W - (ui.panel?.side === 'right' ? ui.panel.size : 0)) / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
+  const room = (g, ui) => { const all = (v.W - (ui.panel?.side === 'right' ? ui.panel.size : 0)) / (g.raft.width + (v.tall ? 4.8 : 7)) / v.base, sail = g.phase === 'sail'; return ui.drag ? Math.min(1.5, all * 1.25) : Math.min(sail ? 1 : v.tall ? 1.22 : 1.1, all); };
   q.room = room;
   /** Where to look, so that both ends of a long raft can be reached with something in the hand. */
-  q.edge = (g, ui) => { if (g.phase === 'fish') return Math.min(0, -g.raft.width / 2 - FARTHEST - 0.9 + v.W / 2 / v.px); if (ui.panel?.side === 'right') return ui.panel.size / 2 / v.px; const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
+  q.edge = (g, ui) => { if (ui.panel?.side === 'right') return ui.panel.size / 2 / v.px; const e = ui.drag ? clamp((ui.dragX / v.W - 0.5) * 2, -1, 1) : 0; return e * Math.max(0, g.raft.width / 2 + 1.6 - v.W / 2 / v.px); };
   /** How far down the picture the water stands. A panel at the bottom lifts it, so that all of the raft stays in sight. */
   q.stand = ui => (!v.tall ? 0.55 : ui.panel?.side === 'bottom' && ui.panel.raft ? clamp((v.H - ui.panel.size - 2.5 * v.px) / v.H, 0.3, 0.45) : 0.45);
   q.draw = (ctx, g, ui, dt, t) => {
@@ -98,7 +96,7 @@ export function makeSeaView(v) {
     if (!sail && g.site) { c.strokeStyle = '#b9a67f'; c.lineWidth = 2; line(X(0), top + 0.7 * v.px, X(0), v.H); }
     k.raft(g, t, 0, ui.hover);
     // The line over the stern.
-    const e = g.raft.width / 2, rx = X(-e + 0.1), ry = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e), pull = bend(g, t), tx = rx - v.px * 1.15, ty = ry - v.px * (1.35 - pull); c.strokeStyle = '#d9c79c'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx, ry); c.quadraticCurveTo(rx - v.px * 0.5, ry - v.px * 1.3, tx, ty); c.stroke();
+    const e = g.raft.width / 2, rx = X(-e + 0.1), ry = Y(g.raft.low - 0.62 + Math.sin(g.raft.tilt) * -e), tx = rx - v.px * 1.15, ty = ry - v.px * 1.35; c.strokeStyle = '#d9c79c'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx, ry); c.quadraticCurveTo(rx - v.px * 0.5, ry - v.px * 1.3, tx, ty); c.stroke();
     c.strokeStyle = '#e8f3ec'; c.globalAlpha = 1 - night * 0.6; c.lineWidth = 2; c.beginPath(); for (let px = -4; px <= W + 8; px += 10) c.lineTo(px, Y(k.wave((px - W / 2) / v.px + (sail ? g.sail.t * g.sail.speed * 0.95 : 0), t, swell))); c.stroke(); c.globalAlpha = 1;
     if (sail) {
       for (const it of g.sail.drift) { const x = X(it.x), yy = Y(k.wave(it.x + g.sail.t * g.sail.speed * 0.95, t, swell)) + 3; if (x < -40 || x > W + 40) continue; k.item(it.kind, x, yy, v.px * 1.1, Math.sin(t * 1.6 + it.bob) * 0.2); }
@@ -116,7 +114,6 @@ export function makeSeaView(v) {
     c.fillStyle = '#fff'; for (const s of q.signs) if (g.notes.some(n => n.day === g.day && n.id === s.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5)) { c.globalAlpha = 0.85; c.beginPath(); c.moveTo(s.sx, y - 1); c.lineTo(s.sx - 5, y + 9); c.lineTo(s.sx + 5, y + 9); c.fill(); } c.globalAlpha = 1;
     // The way you mean to go.
     if (g.phase === 'sail') { const a = clamp(q.at(g.sail.want, g), 12, W - 12); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a - 7, y - 13); c.lineTo(a, y - 5); c.lineTo(a + 7, y - 13); c.stroke(); }
-    if (g.phase === 'fish') { drawFishing(v, c, g, t); k.use(ctx); return; }
     if (sail && !g.sail.hook) for (const it of g.sail.drift) if (Math.abs(it.x) < e + 4.4 && X(it.x) > -40 && X(it.x) < W + 40) { c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(X(it.x), Y(0.05), 25, 0, 6.3); c.stroke(); c.setLineDash([]); }
     if (ui.feed) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(X(ui.feed[0]), Y(ui.feed[1]), 32, 0, 6.3); c.stroke(); c.setLineDash([]); }
     if (!ui.drag && !ui.panel) for (const m of marks) {

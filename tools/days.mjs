@@ -8,7 +8,7 @@ import { STEPS } from '../src/tech.js';
 import { turn, pull, cross } from '../src/sea.js';
 
 const HAND = process.env.HAND;   // 'bar': always dive with the bar
-const WISH = ['bar', 'fins', 'bag', 'spear', 'lashings', 'bell', 'hearth', 'rain', 'pots', 'kiln', 'barbs', 'bronze', 'harpoon', 'hose', 'leeboard', 'goggles', 'boil', 'log', 'bundles', 'spyglass', 'sail2', 'solar', 'outrigger'];
+const WISH = ['bar', 'fins', 'bag', 'spear', 'lashings', 'reel', 'bell', 'hearth', 'rain', 'pots', 'kiln', 'barbs', 'bronze', 'harpoon', 'hose', 'leeboard', 'goggles', 'boil', 'log', 'bundles', 'spyglass', 'sail2', 'solar', 'outrigger'];
 /** What a player with a plan is after: the lacks of the next few steps within reach. */
 const plan = g => { const need = {}; let n = 0; for (const id of WISH) { const s = g.tech(id); if (!s.lacks || n >= 4) continue; n++; for (const [k, q] of s.lacks) need[FOUND(k)] = Math.max(need[FOUND(k)] || 0, q); } return need; };
 export function days(seed, { until = 10, reads = 'well', log } = {}) {
@@ -33,7 +33,7 @@ export function days(seed, { until = 10, reads = 'well', log } = {}) {
     }
     if (g.phase === 'sail') g.anchor(); if (!stops) t.empty++;
     // The night.
-    if (g.raft.food() < 2 && g.startFish()) { const a = angler(), h = g.hour; let i = 0; while (g.phase === 'fish' && g.raft.food() < 3 && i++ < 60 * 90) { g.step(1 / 60, { hold: a(g.fishing) }); t.secs += 1 / 60; } g.stopFish(); t.fishing = (t.fishing || 0) + g.hour - h; }
+    if (g.raft.food() < 2 && g.startFish()) { const a = angler(), h = g.hour; let i = 0; while (g.phase === 'fish' && g.raft.food() < 3 && i++ < 60 * 90) { g.step(1 / 60, { thumb: a(g.fishing, 1 / 60) }); t.secs += 1 / 60; } g.stopFish(); t.fishing = (t.fishing || 0) + g.hour - h; }
     const h0 = g.hour; g.signs().forEach(n => (reads === 'well' ? n.true : true) && g.note(n)); if (g.own('hearth')) for (let i = 0; i < 2 && g.raft.count('meal') < 1; i++) { const f = ['fish', 'mussels'].find(k => g.raft.count(k)); if (f) g.cook(f); } if (g.own('boil') && !g.raft.count('water')) g.boil();
     for (let k = 0; k < 3; k++) for (const id of WISH) { const s = g.tech(id); if (s.ok) { fresh(`${s.act} ${id}`); if (s.act === 'study') g.study(id); else { g.make(id); t.steps.push(`${id}@${g.day}`); } } }
     const r = g.raft; t.out10 = Math.max(t.out10, g.out()); { const need = plan(g); for (const [k, keep] of [['plastic', 6], ['iron', 2], ['float', 2], ['cloth', 3], ['clay', 2], ['rock', 2], ['sand', 2], ['cord', 5], ['timber', 6]]) while (r.load().low > 0.45 && r.count(k) > keep && !need[k]) r.use(k); } for (const k of ['mussels', 'fish']) while (r.food() > 5 && r.count(k)) r.use(k); log?.(`day ${g.day}: stops ${stops}, hour ${h0.toFixed(1)}→${g.hour.toFixed(1)}, at ${g.x.toFixed(0)},${g.y.toFixed(0)}, low ${r.load().low.toFixed(2)}, width ${r.width.toFixed(1)}, holds ${r.stores().map(d => d.kind + (d.n > 1 ? d.n : '') + (d.loose ? '!' : '')).join(' ')}`); g.sleep(); if (g.hunger > 1) t.hungry++; if (g.thirst) t.thirsty++; ev();

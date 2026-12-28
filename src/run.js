@@ -144,11 +144,11 @@ export function makeRun(seed = 1, saved = null) {
   }
   // ---- fishing off the raft, wherever it lies
   g.canFish = () => g.phase === 'deck' && own('handline') && g.hour < NIGHT - 1;
-  g.startFish = () => { if (!g.canFish()) return false; g.phase = 'fish'; g.fishing = makeFishing({ luck, rich: g.place?.trait === 'fishing', deep: g.site?.deep ?? 40, dim: g.hour < 8 || (g.hour > 16.8 && g.hour < 20) }); say('fishing'); return true; };
+  g.startFish = () => { if (!g.canFish()) return false; g.phase = 'fish'; g.fishing = makeFishing({ luck, pole: own('reel') ? 'reel' : 'wood', rich: g.place?.trait === 'fishing', deep: g.site?.deep ?? 40, dim: g.hour < 8 || (g.hour > 16.8 && g.hour < 20) }); say('fishing'); return true; };
   g.stopFish = () => { if (g.phase !== 'fish') return false; g.phase = 'deck'; g.fishing = null; say('reeled'); return true; };
   function fishing(dt, ask) {
-    const f = g.fishing; if (f.stage !== 'ready' && f.stage !== 'aim') g.hour += dt * FISHING; f.step(dt, !!(ask.act || ask.hold));
-    for (const e of f.events.splice(0)) { if (e.type === 'landed') { for (let i = 0; i < e.n; i++) g.raft.stow(thing('fish', 0, 0)); g.count.fish += e.n; if (e.bone) g.raft.stow(thing('bone', 0, 0)); } say(e.type, e); }
+    const f = g.fishing; if (f.stage !== 'ready' && f.stage !== 'load') g.hour += dt * FISHING; f.step(dt, ask.thumb);
+    for (const e of f.events.splice(0)) { if (e.type === 'landed') { for (let i = 0; i < e.n; i++) g.raft.stow(thing('fish', 0, 0)); g.count.fish += e.n; for (let i = 0; i < e.bones; i++) g.raft.stow(thing('bone', 0, 0)); } say(e.type, e); }
     late(); if (g.hour >= NIGHT - 0.5 && f.stage === 'ready') g.stopFish();
   }
 
@@ -158,7 +158,7 @@ export function makeRun(seed = 1, saved = null) {
     if (g.phase === 'dive') { g.hour = Math.min(DUSK + 0.4, g.hour + dt * DIVING); g.dive.step(dt, ask); g.events.push(...g.dive.events.splice(0)); if (g.dive.done) climbOut(); }
     else if (g.phase === 'ashore') afoot(dt, ask);
     else if (g.phase === 'sail') underSail(dt, ask);
-    else { if (g.phase === 'fish') fishing(dt, ask); const lean = g.raft.load().turn - 1.5 * g.raft.body, far = g.raft.width / 2 - 0.9, to = g.phase === 'fish' ? -far : Math.abs(lean) < 1 ? 0 : clamp(-lean / 1.5, -far, far); g.raft.body += (to - g.raft.body) * Math.min(1, dt * 2); g.raft.step(dt, { swell: 0.012 * Math.sin(g.raft.t * 1.1), hover: ask.hover }); }
+    else { if (g.phase === 'fish') fishing(dt, ask); const lean = g.raft.load().turn - 1.5 * g.raft.body, far = g.raft.width / 2 - 0.9, to = Math.abs(lean) < 1 ? 0 : clamp(-lean / 1.5, -far, far); g.raft.body += (to - g.raft.body) * Math.min(1, dt * 2); g.raft.step(dt, { swell: 0.012 * Math.sin(g.raft.t * 1.1), hover: ask.hover }); }
   };
 
   // ---- eating, drinking and the fire
