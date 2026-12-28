@@ -1,7 +1,8 @@
 """Under water: near and dull, your own breath and heart, bubbles, wood and iron groaning far off, and what lives down there."""
 from kit import *
 from make import shot, bed
-from raft import thud, creaking
+from raft import thud, creaking, knocks
+from items import clank
 from sea import still, singing
 from fish import drips
 
@@ -78,3 +79,61 @@ def sting():
     for k in range(3): x = cut('156973', 2.2 + k, 2.75 + k); yield wet(mix((even(fade(die(lp(hp(x, 500), 3800), 0.14, 0.04), 0.002, 0.2)), 0, 0), (even(speed(bubbles(k + 2, 0.4), 1.2)), -7, 0.1)), 2400, 0.5, 95 + k)
 @shot('dark', 'dive', 'Everything goes dark', 'You black out')
 def dark(): x = cut('818830', 41, 45); yield fade((mix((even(sweep(curve(lp(speed(x, 0.5), 900), (0, 0), (0.4, 1), (3, 0.6), (6, 0)), 900, 90)), 0, 0), (even(lp(thud(1, 0.35, 200), 150)), 0, 0.05), (even(lp(thud(2, 0.33, 200), 140)), -4, 1.1), (even(lp(thud(1, 0.3, 200), 130)), -9, 2.4))), 0.01, 1.0)
+
+# ---- the spear, and what it is thrown at
+def cord(seed, s, rate, dark=1900, r=0.8): return creaking(seed, s, rate, r=r, dark=dark, body=(360, 700, 1250), grit=0.25)
+def rush(i, a, b, r, dark): return swell(lp(hp(speed(calm(cut(i, a, b), 10), r), 90), dark))
+@shot('scatter', 'dive', 'Small fish bolting', 'A shoal takes fright')
+def scatter():
+    f = hits('333350', gap=0.05, longest=0.25)
+    for k in range(4): g = np.random.default_rng(500 + k); yield wet(mix(*[(even(fade(lp(hp(speed(f[g.integers(len(f))], g.uniform(0.6, 0.9)), 250), 2400), 0.004, 0.08)), -4 - 14 * abs(t - 0.12) + g.uniform(-4, 0), t) for t in np.sort(g.uniform(0, 0.42, 9))]), 1900, 0.4, 500 + k)
+@shot('flare', 'dive', 'Warning drum', 'A guard fish spreads its plates, or an eel leans out: keep off')
+def flare():
+    for k in range(3): n = [6, 7, 5][k]; yield wet(mix(*[(even(lp(np.tanh(3 * even(thud(k + j % 2, 0.5 - 0.02 * k, 380))), 560))[:int(0.3 * SR)], -9 + 9 * np.sin(np.pi * (j + 1) / (n + 1)), j * (0.185 - 0.008 * j)) for j in range(n)]), 900, 0.6, 510 + k)
+@shot('rear', 'dive', 'Hunter about to strike', 'Its jaws open: move now')
+def rear():
+    for k, (i, a) in enumerate([('337167', 3.4), ('341178', 5.4), ('337167', 9.6)]):
+        x = cut(i, a, a + 0.75); at = np.cumsum(np.linspace(0.7, 1.35, len(x))); at = at[at < len(x) - 1]; up = np.interp(at, np.arange(len(x)), x); l = [(even(clank('164220', 0.7 + 0.03 * j, 0.04)), -13 + 1.6 * j, 0.1 + 0.6 * (1 - (1 - j / 7) ** 0.6)) for j in range(7)]
+        yield wet(mix((even(curve(lp(hp(up, 90), 1700), (0, 0), (0.55, 1), (0.8, 0))[:int(0.8 * SR)]), 0, 0), *l), 1700, 0.5, 520 + k)
+@shot('lunge', 'dive', 'Something fast goes past', 'It strikes')
+def lunge():
+    for k, (i, a, b) in enumerate([('199444', 0.85, 1.7), ('199443', 3.4, 4.1), ('389621', 0.2, 1.2)]): yield wet(mix((even(rush(i, a, b, 0.95, 1300)), 0, 0), (even(rush('403764', 47 + k, 47.7 + k, 0.9, 700)), -4, 0), (even(speed(bubbles(k + 2, 0.5), 1.0)), -10, 0.3)), 1500, 0.5, 530 + k)
+@shot('rammed', 'dive', 'Rammed', 'Something heavy hits you')
+def rammed():
+    for k in range(3): yield wet(mix((even(lp(np.tanh(3 * even(thud(k, 0.42, 380))), 520)), 0, 0), (even(lp(speed(snap(cut(['346693', '346694', '346695'][k])), 0.6), 700))[:int(0.5 * SR)], -5, 0.01), (even(lp(speed(cut('139769', 2 + k, 2.8 + k), 0.8), 1600)), -9, 0.08)), 900, 0.6, 540 + k)
+@shot('eaten', 'dive', 'The hunter feeds', 'It snaps up a fish, some way off')
+def eaten():
+    c = [('177045', 0.04, 0.3), ('164472', 0.13, 0.35), ('144890', 1.0, 1.3)]
+    for k, q in enumerate(c): yield wet(mix((even(rush('199444', 0.9, 1.5, 0.8, 800)), -5, 0), (even(fade(lp(speed(cut(*q), 0.5), 900), 0.001, 0.1)), 0, 0.34), (even(lp(thud(k, 0.5, 300), 300)), -3, 0.34), (even(speed(bubbles(k, 0.4), 0.8)), -12, 0.5)), 650, 0.9, 550 + k)
+@shot('draw', 'dive', 'Drawing the spear back', 'You hold: the cord tightens')
+def draw():
+    for k in range(3): yield wet(mix((even(cord(560 + k, 0.58, (22, 46, 78))), 0, 0), (even(rush('199441', 0.1, 0.75, 1.0, 700)), -9, 0)), 1900, 0.3, 560 + k)
+@shot('ripe', 'dive', 'The right moment', 'Let go now: it flies best')
+def ripe(): yield fade(die(lp(hp(snap(cut('14065'), 0.001), 500), 2600), 0.02, 0.005)[:int(0.12 * SR)], 0.0006, 0.03)
+@shot('fling', 'dive', 'Spear thrown', 'You let go')
+def fling():
+    for k, i in enumerate(['75540', '75542', '75544']): yield wet(mix((even(lp(speed(cut(i), 0.62), 1700)), 0, 0), (even(cord(570 + k, 0.35, (90, 60, 30))), -13, 0.1), (even(speed(bubbles(k + 3, 0.35), 1.25)), -12, 0.1)), 1600, 0.35, 570 + k)
+@shot('pierce', 'dive', 'Spear hits', 'It goes in')
+def pierce():
+    for k in range(4): yield wet(mix((even(lp(np.tanh(2.5 * even(thud(k, 0.72, 520))), 800)), 0, 0), (even(fade(lp(speed(cut('361030', 0, 0.3), 0.6 + 0.05 * k), 1300), 0.001, 0.1)), -4, 0.006), (even(speed(bubbles(k, 0.3), 1.1)), -14, 0.08)), 1400, 0.35, 580 + k)
+@shot('glance', 'dive', 'Spear slides off', 'It meets a hard plate')
+def glance():
+    for k in range(3): yield wet(mix((even(clank(['33913', '202016', '340534'][k], 0.72, 0.045)), -3, 0), (even(thud(k, 1.0, 1300)), -1, 0), (even(fade(lp(hp(speed(cut('365891', 2.9 + k, 3.2 + k), 0.5), 400), 2600), 0.004, 0.25)), -11, 0.02)), 2400, 0.35, 590 + k)
+@shot('lodged', 'dive', 'Spear in wood or rock', 'You missed, and it stuck')
+def lodged():
+    for k in range(3): yield wet(mix((even(lp(hp(speed(knocks()[k], 0.95), 160), 1900)), 0, 0), *[(even(lp(knocks()[k], 900))[:int(0.05 * SR)], -9 - 3.5 * j, 0.035 + 0.034 * j) for j in range(6)]), 1800, 0.35, 600 + k)
+@shot('missed', 'dive', 'Spear sinking', 'You missed, and it slows down')
+def missed():
+    for k in range(3): yield wet(mix((even(sweep(rush('199441', 0.1, 0.9, 0.6, 900), 1100, 260)), 0, 0), (even(speed(bubbles(k + 4, 0.6), 0.85)), -9, 0.25)), 1000, 0.4, 610 + k)
+@shot('hand', 'dive', 'Pulling the cord in', 'One pull, hand over hand')
+def hand():
+    for k in range(5): yield wet(mix((even(cord(620 + k, 0.24, (40, 74, 50))), 0, 0), (even(rush(['199443', '199441', '199444'][k % 3], 0.15 + (k % 3 == 2) * 0.75, 0.6 + (k % 3 == 2) * 0.75, 0.9, 900)), -4, 0.04)), 1700, 0.3, 620 + k)
+@shot('tow', 'dive', 'Cord running out', 'The fish runs with your spear')
+def tow():
+    for k in range(3): yield wet(mix((even(cord(630 + k, 0.9, (110, 90, 34))), 0, 0), (even(rush('199444', 0.85, 1.7, 0.85, 900)), -5, 0)), 1900, 0.35, 630 + k)
+@shot('torn', 'dive', 'Torn free', 'It gets away with the spear out')
+def torn():
+    for k in range(3): yield wet(mix((even(fade(lp(speed(cut('378297', 0.38, 0.8), 0.55 + 0.05 * k), 1700), 0.004, 0.2)), -4, 0), (even(thud(k, 0.8, 900)), 0, 0.12), (even(rush('199443', 3.4, 4.1, 0.9, 1000)), -4, 0.16)), 1700, 0.4, 640 + k)
+@shot('spent', 'dive', 'It gives up', 'The fish stops fighting')
+def spent():
+    for k in range(2): yield wet(mix((even(rush('389621', 0.2, 1.4, 0.55, 600)), 0, 0), (even(speed(bubbles(k + 1, 1.0), 0.75)), -5, 0.7)), 900, 0.5, 650 + k)
