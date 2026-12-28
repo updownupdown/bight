@@ -7,7 +7,7 @@ export function walkAct(g) { const w = g.walk, n = w.work?.it || w.near, can = w
 
 export function drawWalk(u, g, o) {
   const { W, H, safe } = u, out = [];
-  if (!o.buttons) return out; if (!o.thumb) u.stick(safe.left + 74, H - safe.bottom - 84, 46);
+  if (!o.buttons) return out; if (!o.thumb && !o.home) u.stick(safe.left + 74, H - safe.bottom - 84, 46);
   const a = walkAct(g), R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!a.idle) out.push({ id: a.id, x: mx - R - 6, y: my - R - 6, w: R * 2 + 12, h: R * 2 + 12, quick: true }); u.round({ x: mx, y: my, r: R, ...a, down: o.down === a.id });
   return out;
 }

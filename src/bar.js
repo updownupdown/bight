@@ -27,6 +27,7 @@ export function drawGear(u, g, { down = null, on = null, full = u.W } = {}) {
 export function drawPockets(u, all, n, { x, y, w, id = 'bag', down = null, quick = false, bag = {}, size = 40, per = n }) {
   const gap = 5, s = Math.min(size, (w - gap * (per - 1)) / per), at = i => [x + (i % per) * (s + gap), y + Math.floor(i / per) * (s + gap)], c = u.ctx(), out = [];
   for (let i = 0; i < n; i++) { const it = all[i], b = { id: `${id}${i}`, x: at(i)[0], y: at(i)[1], w: s, h: s, quick }; u.pocket(b.x, b.y, s, it?.kind, down === b.id || bag.pick === i, it?.items.length); if (!it) continue; out.push(b); if (bag.on === i && bag.k > 0.15) { c.strokeStyle = '#ec8d74'; c.lineWidth = 4; c.beginPath(); c.arc(b.x + s / 2, b.y + s / 2, s * 0.5, -1.57, -1.57 + 6.283 * Math.min(1, bag.k)); c.stroke(); } }
-  const p = all[bag.pick]; if (p) { const name = THINGS[p.kind].name, tw = u.wide(name, 14, 600) + 18, [px, py] = at(bag.pick), tx = Math.min(px, x + Math.max(w, per * (s + gap)) - tw); c.fillStyle = '#f2c46d'; c.beginPath(); c.roundRect(tx, py + s + 5, tw, 24, 6); c.fill(); u.text(name, tx + tw / 2, py + s + 18, { size: 14, weight: 600, align: 'center', tone: 'dark' }); }
+  // The name of one you touched, on the row itself, next to its picture.
+  const p = all[bag.pick]; if (p) { const name = THINGS[p.kind].name, tw = u.wide(name, 14.5, 600) + 20, [px, py] = at(bag.pick), end = x + Math.min(per, n) * (s + gap) - gap, right = px + s + 3 + tw <= Math.max(end, x + w), tx = right ? px + s + 3 : px - 3 - tw; c.fillStyle = '#f2c46d'; c.beginPath(); c.roundRect(tx, py, tw, s, 7); c.fill(); u.text(name, tx + tw / 2, py + s / 2 + 1, { size: 14.5, weight: 600, align: 'center', tone: 'dark' }); }
   return Object.assign(out, { size: s, end: x + n * (s + gap) });
 }

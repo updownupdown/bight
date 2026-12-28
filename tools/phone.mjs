@@ -6,7 +6,8 @@ let lib = null; try { lib = createRequire(import.meta.url)('@napi-rs/canvas'); }
 function blank() { const own = { measureText: s => ({ width: String(s).length * 8 }) }, fade = { addColorStop() {} }, c = new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^create/.test(k) ? () => fade : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); return { width: 1, height: 1, getContext: () => c }; }
 export async function phone(w = 412, h = 915, query = 'still&sea=1&adrift', kept = {}) {
   const hear = {}, on = (t, f) => { (hear[t] ||= []).push(f); }, fire = (t, e) => (hear[t] || []).forEach(f => f({ type: t, preventDefault() {}, ...e })), mk = () => (lib ? lib.createCanvas(8, 8) : blank());
-  const cv = mk(); Object.defineProperty(cv, 'addEventListener', { value: on }); const store = { ...kept };
+  const cv = mk(); Object.defineProperty(cv, 'addEventListener', { value: on }); const store = { ...kept }; store['bight-core'] = JSON.stringify({ stick: 'free', ...JSON.parse(store['bight-core'] || '{}') });   // the tests put their thumbs anywhere
+ 
   Object.assign(globalThis, { innerWidth: w, innerHeight: h, devicePixelRatio: 2, location: { search: '?' + query, protocol: 'http:' }, addEventListener: on, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
   globalThis.document = { hidden: false, addEventListener: on, documentElement: {}, getElementById: () => cv, createElement: mk };
   const m = await import(`../src/main.js?${Math.random()}`); let t = 0; const self = {

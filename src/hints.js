@@ -73,25 +73,29 @@ export const HINTS = [
   { id: 'mark', when: s => deck(s) && (!s.iso || s.watch) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Tap a cloud or a bird to mark it on your map.' },
   { id: 'sail', when: s => deck(s) && s.g.canSail() && (s.g.dives > 1 || !s.g.place), text: () => 'Face the way you want to go, then sail.' },
 ];
-const byId = new Map(HINTS.map(h => [h.id, h])), LONG = 5.5, DONE = 99;
+const byId = new Map(HINTS.map(h => [h.id, h])), LONG = 5.5, DONE = 99, REST = 20, FRESH = 2.5;
+/** Where your hands are full, or you have just opened something, the next one may come soon. On the raft and under sail there is a good while between two. */
+const brisk = s => !!(s.d || s.fish || s.walk || s.panel || s.sheet);
 
-/** keep: { seen, off }, which is saved with the settings. save: called when it changes. */
+/** One at a time, and never in a row: what doesn't fit any more, or comes while another shows, is dropped. It may come back when it is true again.
+ * keep: { seen, off }, which is saved with the settings. save: called when it changes. */
 export function makeHints(keep, save = () => {}) {
-  keep.seen ||= {}; let cur = null, gap = 0.8, waiting = [];
+  keep.seen ||= {}; let cur = null, gap = 0.8, rest = 0, news = null, phase = null;
   const over = h => (keep.seen[h.id] || 0) >= (h.times || 1), shown = h => { keep.seen[h.id] = (keep.seen[h.id] || 0) + 1; save(); };
   const v = {
-    get on() { return !keep.off; }, set on(yes) { keep.off = !yes; cur = null; save(); }, get cur() { return cur?.h.id || null; }, get used() { return Object.keys(keep.seen).length > 0; },
+    get on() { return !keep.off; }, set on(yes) { keep.off = !yes; cur = news = null; save(); }, get cur() { return cur?.h.id || null; }, get used() { return Object.keys(keep.seen).length > 0; },
     /** You have done it, so there is nothing left to say about it. */
     learn: (...ids) => { for (const id of ids) if (byId.has(id) && (keep.seen[id] || 0) < DONE) { keep.seen[id] = DONE; if (cur?.h.id === id) cur.t = Math.max(cur.t, LONG - 0.4); save(); } },
-    /** Something happened that has a hint of its own. */
-    poke: id => { const h = byId.get(id); if (h && v.on && !over(h) && cur?.h !== h && !waiting.includes(h)) waiting.push(h); },
-    again: () => { for (const k of Object.keys(keep.seen)) delete keep.seen[k]; waiting = []; cur = null; save(); },
-    clear: () => { cur = null; waiting = []; },
+    /** Something happened that has a hint of its own. It is news for a moment only. */
+    poke: id => { const h = byId.get(id); if (h && v.on && !over(h) && cur?.h !== h) news = { h, t: 0 }; },
+    again: () => { for (const k of Object.keys(keep.seen)) delete keep.seen[k]; news = cur = null; rest = 0; save(); },
+    clear: () => { cur = news = null; rest = 0; },
     /** The line to show just now, or null: { id, text, a (how clear) }. busy: other words are up, so it waits. */
     now: (dt, s, busy = false) => {
-      if (!v.on) return null;
-      if (cur) { const { h } = cur; cur.t += dt; const fits = !h.when || h.when(s); if (fits) cur.text = h.text(s); if (cur.t >= LONG || (!fits && cur.t > 1.6) || (!fits && !h.when)) { if (!over(h)) shown(h); cur = null; gap = 1.4; } else if (!fits) { cur = null; gap = 0.4; } }
-      else if (busy) gap = Math.max(gap, 0.5); else if ((gap -= dt) <= 0) { const h = waiting.shift() || HINTS.find(q => q.when && !over(q) && q.when(s)); if (h) cur = { h, t: 0, text: h.text(s) }; }
+      if (!v.on) return null; const is = `${s.g?.phase}${s.panel || ''}${s.sheet || ''}`; if (is !== phase) { if (phase !== null) { cur = news = null; gap = 1; } phase = is; } rest -= dt;   // somewhere else, what was said there is old
+      if (news && (news.t += dt) > FRESH) news = null;
+      if (cur) { const { h } = cur; cur.t += dt; const fits = !h.when || h.when(s); if (fits) cur.text = h.text(s); if (cur.t >= LONG || (!fits && cur.t > 1.6)) { if (!over(h)) shown(h); cur = null; gap = 3; if (!brisk(s)) rest = REST; } else if (!fits) { cur = null; gap = Math.max(gap, 1.4); } }
+      else { gap -= dt; if (busy) gap = Math.max(gap, 0.5); else if (news && gap < 1.6) { cur = { h: news.h, t: 0, text: news.h.text(s) }; news = null; } else if (gap <= 0 && (brisk(s) || rest <= 0)) { const h = HINTS.find(q => q.when && !over(q) && q.when(s)); if (h) cur = { h, t: 0, text: h.text(s) }; } }
       return cur && !busy ? { id: cur.h.id, text: cur.text, a: Math.min(1, cur.t * 4, (LONG - cur.t) * 2.5) } : null;
     },
     /** A voyage from before there were hints: whatever it shows you have done is known already. */
