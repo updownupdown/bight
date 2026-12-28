@@ -4,8 +4,8 @@ import { STEPS, PATHS, FINDS, step, leadsTo, before } from '../src/tech.js';
 import { THINGS } from '../src/things.js';
 const planned = STEPS.filter(s => !s.start);
 
-test('every step has its own place, a known path and words that say what it does and costs', () => {
-  const spots = new Set(), ids = new Set(); for (const s of STEPS) { const k = `${s.path} ${s.row} ${s.col}`; assert.ok(!spots.has(k), k); spots.add(k); assert.ok(!ids.has(s.id), s.id); ids.add(s.id); assert.ok(PATHS.some(p => p.id === s.path)); assert.ok(s.does && s.cost, s.id); }
+test('every step has its own place, a known path and words that say what it does', () => {
+  const spots = new Set(), ids = new Set(); for (const s of STEPS) { const k = `${s.path} ${s.row} ${s.col}`; assert.ok(!spots.has(k), k); spots.add(k); assert.ok(!ids.has(s.id), s.id); ids.add(s.id); assert.ok(PATHS.some(p => p.id === s.path)); assert.ok(s.does && !s.cost, s.id); }
 });
 test('what comes first sits higher up, and nothing needs itself', () => { for (const s of STEPS) for (const n of s.needs) { assert.ok(step(n), `${s.id} needs ${n}`); assert.ok(step(n).row < s.row, `${n} above ${s.id}`); } for (const s of STEPS) assert.ok(!before(s.id).has(s.id)); });
 test('learning takes more than one find, of more than one kind', () => { for (const s of planned) { assert.ok(Object.keys(s.study).length >= 2, s.id); assert.ok(Object.keys(s.build).length, s.id); } });
