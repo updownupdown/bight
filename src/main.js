@@ -6,6 +6,7 @@ import { piece, PIECES } from './build.js';
 import { makeRun, PLACES, TRAITS } from './run.js';
 import { makeView, tone } from './look/view.js';
 import { makeIso } from './iso/view.js';
+import { makeAngle } from './iso/angle.js';
 import { makeDeep } from './iso/deep.js';
 import { landAt } from './landview.js';
 import { makeDeckView, drawDeckHud, deckAct, deckActs } from './deckview.js';
@@ -46,6 +47,8 @@ view.sea = makeSeaView(view); const deckv = makeDeckView(() => (view.why ? null 
 /** Dev mode can show a dive in solid shapes, to compare it with the painted one. */
 let solid = null; const solidDive = () => { view.solid = solid === false || !deckv.iso || opts.get('dive') === 'painted' ? null : (c, S) => { try { solid ||= makeDeep(deckv.iso, blank); return solid.draw(c, S); } catch (e) { solid = false; throw e; } }; return !!view.solid; };
 /** While you lie somewhere, the place below is built for the dive, in a quiet moment. */
+/** Fishing in the same solid shapes. ?fish=painted shows the old look. */
+let line3 = null; const solidFish = () => { view.angle = line3 === false || solid === false || !deckv.iso || opts.get('fish') === 'painted' ? null : (c, S) => { try { solid ||= makeDeep(deckv.iso, blank); line3 ||= makeAngle(deckv.iso, solid.E); return line3.draw(c, S) && line3.rod; } catch (e) { line3 = false; throw e; } }; };
 let below = null; const buildBelow = () => { if (below === g.site || !g.site || g.phase !== 'deck' || solid === false || !deckv.iso || !g.canDive()) return; const site = below = g.site; const go = () => { if (g.site !== site || g.phase !== 'deck') return; try { solid ||= makeDeep(deckv.iso, blank); solid.ready(site); } catch (e) { console.warn('the dive could not be built ahead', e); } }; globalThis.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500); };
 /** Pictures of things for bag, chests and menus, made from the solid models. */
 const pictures = makePictures((w, h) => { const q = document.createElement('canvas'); q.width = w; q.height = h; return q; }), still = opts.has('still');
@@ -369,6 +372,7 @@ export function frame(now) {
   } else sound.tick(dt, g, 0, true);
   const h = input.hand; ui.thumb = afoot() || (onDeck() && g.phase === 'deck') ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.run = ask.run; ui.far = FAR; ui.hold = 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.menu = menu; ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover(); ui.feed = feeding()?.at || null;
+  if (g.phase === 'fish') solidFish();
   view.sea.hands = !keep.touch; toPicture(); if (g.phase === 'dive') solidDive(); else buildBelow(); if (chart.open && g.phase === 'sail') { chart.draw(cx, menu ? 0 : dt); } else if (onLand()) { deckv.item = (kind, x, y, s) => kit.item(kind, x, y, s); deckv.land(cx, g, ui, menu ? 0 : dt); if (ui.thumb) stick(ui.thumb); } else if (g.phase === 'ashore') drawIsle(view, cx, g, ui, menu ? 0 : dt); else if (g.phase === 'fish') { const now = menu ? 0 : dt, k = fishFrame(g.fishing, W, H, view.tall, now); fished = !!view.fishing?.(cx, g, ui, now, k); if (!fished) { view.clock += now; fishScene(view, cx, g, view.clock, k); } } else if (onDeck()) { ui.building = build.open; ui.picked = !build.open && chest.open ? chest.only : null; ui.lifted = lifted?.at ? lifted.it : null; ui.ghost = lifted?.at ? { ...lifted.at, kind: lifted.it.kind, ok: true } : build.open ? build.ghost() : null; if (build.open && ui.ghost?.kind === 'mast') ui.ghost = null; ui.foot = g.phase === 'sail' ? chart.strip() : menu || g.asleep ? 0 : barHeight(kit); { const k = ring?.k; ui.beside = k && !view.tall ? k.x + k.R : 0; if (k && view.tall && H < 760) ui.foot = H - k.y + k.R - 20; } /* the raft makes room for the slices */ deckv.item = (kind, x, y, s) => kit.item(kind, x, y, s); deckv.draw(cx, g, ui, menu ? 0 : dt); if (ui.thumb) stick(ui.thumb); } else { view.sea.bare = ui.bare = watch; view.draw(cx, g, ui, menu ? 0 : dt); } hud(dt); count(t0);
 }
 /** Where the thumb went down, and which way it pushes. Far enough out it turns gold, and you run. */

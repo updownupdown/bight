@@ -14,13 +14,15 @@ export function solid(kind) {
   return { id, m };
 }
 /** The picture, px by px points, clear around. */
-export function portrait(kind, px, newCanvas) {
+export function portrait(kind, px, newCanvas) { const w = work(kind, px, newCanvas); for (;;) { const q = w.next(); if (q.done) return q.value; } }
+/** The same, with many places to stop and go on later. */
+function* work(kind, px, newCanvas) {
   const cv = newCanvas(px, px), g = cv.getContext('2d'), img = g?.createImageData?.(px, px); if (!img?.data) return null; const s = solid(kind); if (!s || !s.m.n) return null; const [az, tilt] = VIEW[s.id] || [Math.PI / 4, 0.56], b = s.m.bytes(), n = s.m.n, F = new Float32Array(b.buffer, b.byteOffset, n * SIZE / 4), I = new Int8Array(b.buffer, b.byteOffset, n * SIZE), co = Math.cos(az), si = Math.sin(az), st = Math.sin(tilt), ct = Math.cos(tilt);
   // Seen from the front: across, down and how near. Then everything is made to fit.
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const o = i * 9, x = F[o], y = F[o + 1], z = F[o + 2], u = x * co - y * si, v = x * si + y * co; X[i] = u; Y[i] = v * st - z * ct; Z[i] = v * ct + z * st; x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
   const Q = px > 80 ? 2 : 3, N = px * Q, pad = N * 0.07, k = (N - pad * 2) / Math.max(x1 - x0, y1 - y0, 0.2), ox = N / 2 - (x0 + x1) / 2 * k, oy = N / 2 - (y0 + y1) / 2 * k, near = new Float32Array(N * N).fill(-1e9), C = new Uint8Array(N * N * 3), V = [si * ct, co * ct, st], thin = 1 / k;
-  for (let i = 0; i < n; i += 3) {
-    const kind = I[i * SIZE + 15]; if (kind === 4 || kind === 5) continue; const ax = X[i] * k + ox, ay = Y[i] * k + oy, bx = X[i + 1] * k + ox, by = Y[i + 1] * k + oy, cx = X[i + 2] * k + ox, cy = Y[i + 2] * k + oy, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-6) continue;
+  yield; for (let i = 0; i < n; i += 3) {
+    if (i % 48 === 0) yield; const kind = I[i * SIZE + 15]; if (kind === 4 || kind === 5) continue; const ax = X[i] * k + ox, ay = Y[i] * k + oy, bx = X[i + 1] * k + ox, by = Y[i + 1] * k + oy, cx = X[i + 2] * k + ox, cy = Y[i + 2] * k + oy, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-6) continue;
     const l = Math.max(0, Math.floor(Math.min(ax, bx, cx))), r = Math.min(N - 1, Math.ceil(Math.max(ax, bx, cx))), t = Math.max(0, Math.floor(Math.min(ay, by, cy))), d = Math.min(N - 1, Math.ceil(Math.max(ay, by, cy)));
     for (let y = t; y <= d; y++) for (let x = l; x <= r; x++) {
       const p = x + 0.5, q = y + 0.5, wb = ((p - ax) * (cy - ay) - (cx - ax) * (q - ay)) / D, wc = ((bx - ax) * (q - ay) - (p - ax) * (by - ay)) / D, wa = 1 - wb - wc; if (wa < -1e-4 || wb < -1e-4 || wc < -1e-4) continue; const z = Z[i] * wa + Z[i + 1] * wb + Z[i + 2] * wc, at = y * N + x; if (z <= near[at]) continue; near[at] = z;
@@ -31,15 +33,16 @@ export function portrait(kind, px, newCanvas) {
     }
   }
   // A dark line around it, so it stands out on any ground, and from many points one.
-  const R = Math.max(2, Math.round(N * 0.012)), full = new Uint8Array(N * N), INKED = INK.map(v => (v <= 1 ? v * 255 : v)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (near[y * N + x] > -1e8) for (let dy = -R; dy <= R; dy++) { const w = Math.floor(Math.sqrt(R * R - dy * dy)), yy = y + dy; if (yy >= 0 && yy < N) for (let q = Math.max(0, x - w); q <= Math.min(N - 1, x + w); q++) full[yy * N + q] = 1; }
-  for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { let r = 0, gg = 0, bb = 0, a = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const at = (y * Q + j) * N + x * Q + i; if (near[at] > -1e8) { r += C[at * 3]; gg += C[at * 3 + 1]; bb += C[at * 3 + 2]; a++; } else if (full[at]) { r += INKED[0]; gg += INKED[1]; bb += INKED[2]; a++; } } const o = (y * px + x) * 4; if (a) { img.data[o] = r / a; img.data[o + 1] = gg / a; img.data[o + 2] = bb / a; img.data[o + 3] = a / (Q * Q) * 255; } }
+  const R = Math.max(2, Math.round(N * 0.012)), full = new Uint8Array(N * N), INKED = INK.map(v => (v <= 1 ? v * 255 : v)); for (let y = 0; y < N; y++) { if (y % 12 === 0) yield; for (let x = 0; x < N; x++) if (near[y * N + x] > -1e8) for (let dy = -R; dy <= R; dy++) { const w = Math.floor(Math.sqrt(R * R - dy * dy)), yy = y + dy; if (yy >= 0 && yy < N) for (let q = Math.max(0, x - w); q <= Math.min(N - 1, x + w); q++) full[yy * N + q] = 1; } }
+  for (let y = 0; y < px; y++) { if (y % 8 === 0) yield; for (let x = 0; x < px; x++) { let r = 0, gg = 0, bb = 0, a = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const at = (y * Q + j) * N + x * Q + i; if (near[at] > -1e8) { r += C[at * 3]; gg += C[at * 3 + 1]; bb += C[at * 3 + 2]; a++; } else if (full[at]) { r += INKED[0]; gg += INKED[1]; bb += INKED[2]; a++; } } const o = (y * px + x) * 4; if (a) { img.data[o] = r / a; img.data[o + 1] = gg / a; img.data[o + 2] = bb / a; img.data[o + 3] = a / (Q * Q) * 255; } } }
   g.putImageData(img, 0, 0); return cv;
 }
 
 /** Every picture, kept. ask(kind) gives it at once if it is there; else it is made in a quiet moment, one at a time, and what was there before shows until then. */
 export function makePictures(newCanvas, px = 112) {
-  const kept = new Map(), want = []; let busy = false; const later = globalThis.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 30);
-  const next = () => { const kind = want.shift(); if (kind === undefined) { busy = false; return; } let q = null; try { q = portrait(kind, px, newCanvas); } catch (e) { console.warn('no picture of', kind, e); } kept.set(kind, q); later(next); };
-  const add = kind => { if (kept.has(kind) || want.includes(kind)) return; want.push(kind); if (!busy) { busy = true; later(next); } };
+  const kept = new Map(), want = []; let busy = false; const later = globalThis.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 200 }) : f => setTimeout(f, 12);
+  // A little at a time, so that no picture of the game has to wait for one of these.
+  let now = null, doing = null; const SLICE = 2.5, next = () => { const t0 = performance.now(); do { if (!now) { doing = want.shift(); if (doing === undefined) { busy = false; return; } if (kept.has(doing)) continue; now = work(doing, px, newCanvas); } let q = null, done = true; try { const r = now.next(); q = r.value ?? null; done = !!r.done; } catch (e) { console.warn('no picture of', doing, e); } if (done) { kept.set(doing, q); now = null; } } while (performance.now() - t0 < SLICE); later(next); };
+  const add = kind => { if (kept.has(kind) || want.includes(kind) || (now && doing === kind)) return; want.push(kind); if (!busy) { busy = true; later(next); } };
   return { ask(kind) { const q = kept.get(kind); if (q === undefined) add(kind); return q || null; }, /** At once, for tests and still pictures. */ now(kind) { if (!kept.get(kind)) kept.set(kind, portrait(kind, px, newCanvas)); return kept.get(kind); }, warm: list => list.forEach(add), kept };
 }
