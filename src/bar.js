@@ -1,16 +1,22 @@
 // The bar at the bottom, always in the same place: what you can open. Above it, while you look into the bag, what you wear.
 import { gearslot } from './plain.js';
 import { THINGS } from './things.js';
+import { TONE } from './ui.js';
 export const TABS = { chest: ['Inventory', 'bag'], build: ['Build', 'build'], tree: ['Tech tree', 'tree'], chart: ['Map', 'map'] };
-const STRIP = 46;
+const STRIP = 46, MID = 78;
 const tabs = u => (u.tall ? 62 : 50);
 /** How much of the bottom of the screen the bar takes, and with the row of gear above it. */
 export const barHeight = u => tabs(u) + 4 + u.safe.bottom, gearHeight = u => barHeight(u) + STRIP;
 /** which: the ones to show. on: the one that is open. badges: how many things wait in each. */
-export function drawBar(u, { which = Object.keys(TABS), on = null, badges = {}, down = null, full = u.W } = {}) {
-  const h = tabs(u), c = u.ctx(), w = Math.min(full - u.safe.left - u.safe.right, which.length * (u.tall ? 100 : 112)), x = u.tall ? (full - w) / 2 : u.safe.left, y = u.H - u.safe.bottom - h, cell = w / which.length; u.panel(x, y, w, h);
-  return which.map((id, i) => { const b = { id, x: x + i * cell, y, w: cell, h }; u.tab({ ...b, text: TABS[id][0], icon: TABS[id][1], on: on === id, badge: badges[id], down: down === id }); return b; });
+export function drawBar(u, { which = Object.keys(TABS), on = null, badges = {}, down = null, full = u.W, mid = null } = {}) {
+  const gap = mid ? MID : 0, h = tabs(u), c = u.ctx(), w = Math.min(full - u.safe.left - u.safe.right, which.length * (u.tall ? 100 : 112) + gap), x = u.tall ? (full - w) / 2 : u.safe.left, y = u.H - u.safe.bottom - h, cell = (w - gap) / which.length, left = Math.ceil(which.length / 2); u.panel(x, y, w, h);
+  const out = which.map((id, i) => { const b = { id, x: x + i * cell + (i >= left ? gap : 0), y, w: cell, h }; u.tab({ ...b, text: TABS[id][0], icon: TABS[id][1], on: on === id, badge: badges[id], down: down === id }); return b; });
+  // In the middle, larger than the rest: all you can do. Its slices stand round it.
+  if (mid) { const s = u.tall ? 68 : 60, bx = x + left * cell + gap / 2, by = y + h - s / 2 - 3; c.beginPath(); c.roundRect(bx - s / 2, by - s / 2, s, s, 12); c.fillStyle = mid.open ? TONE.gold : mid.down ? '#56667d' : '#465468'; c.fill(); c.strokeStyle = mid.open ? '#fff3d8' : '#f6eddcb8'; c.lineWidth = 2; c.stroke(); u.icon(mid.open ? 'close' : 'act', bx, by - (mid.open ? 0 : 7), 31, mid.open ? TONE.dark : TONE.ink); if (!mid.open) u.text('Do', bx, by + s / 2 - 13, { size: 13.5, weight: 700, align: 'center' }); out.push({ id: 'do', x: bx - s / 2 - 5, y: by - s / 2 - 6, w: s + 10, h: s + 12 }); }
+  return out;
 }
+/** Where the slices stand: round the button in the middle of the bar, as large as the screen allows. */
+export const fanAt = b => u => { const x = b.x + b.w / 2, y = b.y + 2; return { x, y, r: 50, R: Math.min(186, u.W / 2 - 14, x - u.safe.left - 2, y - u.safe.top - (u.tall ? 40 : 34)) }; };
 const EMPTY = { hand: 'spear', face: 'goggles', feet: 'fins', belt: 'rock' };
 /** Hand, face, feet and belt: always the same four, just above the bar. A tap shows it in the inventory. */
 export function drawGear(u, g, { down = null, on = null, full = u.W } = {}) {
