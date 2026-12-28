@@ -30,15 +30,18 @@ vec3 sky(vec2 s){float hz=uSky.x,k=clamp(1.-s.y/hz,0.,1.);vec2 q=s*uPx,S=uSun.xy
  float cl=sm(.44,.74,n)*sm(1.,.72,k)*sm(0.,.22,k);vec3 lit=mix(cLow,cSun,.35+.4*exp(-r/190.)*up),dk=mix(cTop,cLow,.35);c=mix(c,mix(dk,lit,clamp((n-n2)*5.+.42+.4*exp(-r/150.)*up,0.,1.)),cl*.62);
  c=mix(c,mix(cFar,cLow,.35)*mix(1.,.8,uSky.z),uSky.z*.72);c=mix(c,mix(cLow,cFar,.35),sm(.17,0.,k)*.5);
  return c;}
-vec3 plain(vec2 s){float hz=uSky.x,wl=uSw.z,k=clamp((s.y-hz)/max(wl-hz,.001),0.,1.);vec2 q=s*uPx;
- vec3 c=mix(mix(cLow,cFar,.62),mix(cWater,INK,.52),sm(0.,.62,k));c=mix(c,INK,sm(.45,1.05,k)*.62);
- float z=1./(k+.055),X=(s.x-.5)*uPx.x*.013*z;vec2 f=vec2(uWind.x,uWind.y);vec2 P=vec2(X*f.y+z*f.x,-X*f.x+z*f.y)+uSea.xy;vec2 wd=vec2(sin(uSea.z),cos(uSea.z));float al=dot(P,wd),ac=dot(P,vec2(wd.y,-wd.x));
- float n=texture2D(uNz,vec2(al*.055-uT*.022*uSea.w,ac*.17)).y,g=texture2D(uNz,vec2(al*.018-uT*.018*uSea.w,ac*.034)+.4).x;float fade=sm(.0,.10,k);
- c=mix(c,INK*1.1,sm(.52,.74,g)*.42*fade);c+=mix(cLow,cLight,.4)*sm(.58,.82,n)*(.07+.20*sm(.45,.75,g))*fade*uD.w*(1.-.7*k);
- float dx=(q.x-uSun.x)/(16.+90.*k),gl=texture2D(uNz,vec2(X*.05,z*.16-uT*.03)).z;c+=cSun*exp(-dx*dx)*sm(.50-.12*exp(-dx*dx),.70,gl)*uSun.w*(.85-.45*k);float mx=(q.x-uMoon.x)/(12.+60.*k);c+=cSun*exp(-mx*mx)*sm(.44,.66,gl)*uMoon.w*.55;
+// The sea above: at the horizon it holds the sky, and at the waterline it is already the water below it.
+vec3 plain(vec2 s,float up){float hz=uSky.x,wl=uSw.z,k=clamp((s.y-hz)/max(wl-hz,.001),0.,1.);vec2 q=s*uPx;
+ vec3 near=sea(vec2(0.)),far=mix(mix(cLow,cFar,.55),near,.30),c=mix(far,near*.80,sm(0.,.85,pow(k,.75)));
+ float z=1./(k+.075),X=(s.x-.5)*uPx.x*.011*z;vec2 f=vec2(uWind.x,uWind.y);vec2 P=vec2(X*f.y+z*f.x,-X*f.x+z*f.y)+uSea.xy;vec2 wd=vec2(sin(uSea.z),cos(uSea.z));float al=dot(P,wd),ac=dot(P,vec2(wd.y,-wd.x));
+ float n=texture2D(uNz,vec2(al*.055-uT*.022*uSea.w,ac*.17)).y,g=texture2D(uNz,vec2(al*.018-uT*.018*uSea.w,ac*.034)+.4).x;float fade=sm(.0,.12,k);
+ c=mix(c,near*.46+INK*.2,sm(.50,.76,g)*.50*fade);c+=mix(cLow,cLight,.4)*sm(.58,.82,n)*(.06+.18*sm(.45,.75,g))*fade*uD.w*(1.-.5*k);
+ float dx=(q.x-uSun.x)/(16.+70.*k),gl=texture2D(uNz,vec2(X*.05,z*.16-uT*.03)).z;c+=cSun*exp(-dx*dx)*sm(.50-.12*exp(-dx*dx),.70,gl)*uSun.w*(.80-.45*k);float mx=(q.x-uMoon.x)/(12.+50.*k);c+=cSun*exp(-mx*mx)*sm(.44,.66,gl)*uMoon.w*.55;
+ // Light comes up through the last of it, where the water is thin.
+ c=mix(c,near*1.04+cLight*.03*uD.w,exp(-up*3.4)*.75);
  return mix(c,mix(cFar,cLow,.35),uSky.z*.45*(1.-k));}
 void main(){vec2 p=vW,s=vS;float W=wave(p.x);vec3 c;vec3 L=texture2D(uLm,vec2(s.x,1.-s.y)).rgb*2.;
- if(p.y<W){c=s.y<uSky.x?sky(s):plain(s);c+=L*(cLow*.35+.05);}
+ if(p.y<W){c=s.y<uSky.x?sky(s):plain(s,W-p.y);c+=L*(cLow*.35+.05);}
  else{c=sea(p);float d=p.y-W,a=amb(p.y);float sx=p.x+p.y*.24;float sh=texture2D(uNz,vec2(sx*.031+uT*.0016,.2+uT*.002)).x*texture2D(uNz,vec2(sx*.079-uT*.003,.7)).y;c+=mix(cLight,cWater,.45)*sm(.20,.46,sh)*sm(0.,2.6,d)*a*.36;
   // The drowned town, or the hills of the sea bed, far behind.
   float cx=uCam.x+uCam.z*.5;vec2 f1=vec2((p.x-cx*.66)/30.+uD.z*.13,(p.y-uD.z-1.5)/15.+1.),f2=vec2((p.x-cx*.42)/21.+.37,(p.y-uD.z-.5)/11.+1.);

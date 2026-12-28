@@ -15,7 +15,7 @@ export function makeSeaView(v) {
   const k = v.kit, q = { zoom: 1 }, r = seeded(11), stars = Array.from({ length: 150 }, () => [r.range(0, 360), Math.pow(r.next(), 0.8), r.range(0.5, 1.5)]), streaks = Array.from({ length: 34 }, () => [r.next(), r.next(), r.range(0.5, 1.2)]);
   const DIPPER = [[-34, 0.46], [-27, 0.52], [-21, 0.5], [-15, 0.45], [-13, 0.34], [-4, 0.31], [-3, 0.42]];
   let c; const { X, Y, words, circle, line } = k;
-  q.fov = () => (v.tall ? 96 : 165); q.lift = () => (v.tall ? 4.7 : 3.4);
+  q.fov = () => (v.tall ? 96 : 165); q.lift = () => (v.tall ? 2.5 : 2.2);
   /** Where the horizon is, and where a bearing falls on it. */
   q.level = () => Y(0) - q.lift() * v.base; q.at = (b, g) => v.W / 2 + turn(b - g.look) * v.W / q.fov(); q.perDegree = () => v.W / q.fov();
 
@@ -25,7 +25,7 @@ export function makeSeaView(v) {
     if (g.phase !== 'deck') return list; list.push({ id: 'line', x: -e - 0.75, y: low - 1.7, r: 38 });
     if (g.canDive()) list.push({ id: 'dive', side: 1, x: e + 0.95, y: 0.95, r: 56, text: 'Dive' }, { id: 'dive', side: -1, x: -e - 0.95, y: 0.95, r: 56, text: 'Dive' });
     if (g.canSail()) list.push({ id: 'sail', first: true, x: 0, y: low - 3.5, wide: 1.5, high: 0.75, text: 'Sail' }); if (g.hour > 17.2) list.push({ id: 'sleep', first: true, x: g.raft.body, y: low - 2.2, wide: 0.9, high: 0.55, text: 'Sleep' });
-    const shore = g.ashore(); shore.forEach((kind, i) => { const wide = Math.min(v.W * 0.94, 560) / v.px, off = i - (shore.length - 1) / 2, clear = v.tall ? 0 : (off < 0 ? -1 : 1) * 1.6; list.push({ id: 'fetch', kind, x: off * wide / 5 + clear, y: -q.lift() * v.base / v.px - (v.tall ? 1.25 : 0.2), r: 34, text: FETCH[kind][0] }); });
+    const shore = g.ashore(); shore.forEach((kind, i) => { const wide = Math.min(v.W * 0.94, 560) / v.px, off = i - (shore.length - 1) / 2, clear = v.tall ? 0 : (off < 0 ? -1 : 1) * 1.6; list.push({ id: 'fetch', kind, x: off * wide / 5 + clear, y: -(v.tall ? 6.3 : 3.6) * v.base / v.px, r: 34, text: FETCH[kind][0] }); });
     return list;
   };
 
