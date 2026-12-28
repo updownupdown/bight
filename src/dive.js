@@ -3,6 +3,7 @@
 import { clamp, ramp } from './util.js';
 import { THINGS, hasRoom } from './things.js';
 import { push, thing } from './site.js';
+import { jelly, live, sortOf } from './life.js';
 
 /** Moves everything loose: it sinks, rises, or comes to rest. Nothing is ever gone: what falls past the bottom of the world lies on it. */
 export function sink(site, dt) {
@@ -46,6 +47,8 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     const from = [site.things, site.fish].find(l => l.includes(it)); from.splice(from.indexOf(it), 1);
     it.loose = true; it.pin = 0; it.n = 1; d.held.push(it); d.work = null; say('take', { it });
   }
+  /** All that a creature gives, into the bag, and beside you what finds no room there. */
+  d.bring = q => { const l = [site.fish, site.hunters].find(l => l.includes(q)); if (l) l.splice(l.indexOf(q), 1); const all = sortOf(q).gives; all.forEach((k, i) => { const it = thing(k, d.x + (i % 3 - 1) * 0.4, d.y + 0.3, { pin: 0, loose: true, n: 1 }); if (hasRoom(d.held, k, d.room)) d.held.push(it); else { it.fresh = 0.3; site.things.push(it); } }); say('speared', { it: { kind: 'fish' }, n: all.length, sort: q.sort }); };
   function letGo(why = 'drop', it = d.held.at(-1)) {
     if (!d.held.includes(it) || THINGS[it.kind].gear) return; d.held.splice(d.held.indexOf(it), 1); it.x = d.x - d.face * 0.3; it.y = d.y + 0.2; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
     site.things.push(it); say(why, { it });
@@ -85,7 +88,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     if (hit === 2 && d.stone) dropStone();
     // ---- everything else in the sea
     trail(dt); sink(site, dt);
-    for (const it of site.fish) school(it, dt); drifters(dt);
+    live(site, d, dt, { hurt, say, night }); drifters(dt);
     // ---- the end of it
     if (d.air <= 0) { d.air = 0; if (d.stone) dropStone(); for (const it of d.held.filter(h => !THINGS[h.kind].gear)) { d.dropped.push(it); letGo('lost', it); } d.done = 'blackout'; }
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
@@ -93,11 +96,11 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */
   function target() {
     if (!(d.strikes || d.harpoon) || d.stone) return null; const near = (l, r, ok) => l.filter(q => ok(q) && Math.hypot(q.x - d.x, q.y - d.y) < r && clear(q)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, () => true) || null;
+    const h = near(site.hunters, d.harpoon ? 5 : 3.4, q => (d.harpoon || q.mood >= 0.5) && !q.full); if (h) return h; return d.near || !d.strikes ? null : near(site.fish, barbs ? 5 : 3.6, q => !(q.hidden > 0.7)) || null;
   }
   function strike(q) {
     if (site.hunters.includes(q) && d.harpoon) { d.harpoon = false; d.strikes = 0; d.hand = null; site.hunters.splice(site.hunters.indexOf(q), 1); ['skin', 'skin', 'bone'].forEach((k, i) => site.things.push(thing(k, q.x + (i - 1) * 0.6, q.y, { pin: 0, loose: true, fresh: 0.3 }))); return say('killed'); }
-    if (!--d.strikes) d.hand = d.harpoon ? 'harpoon' : null; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else { take(q); say('speared'); } }
+    if (!--d.strikes) d.hand = d.harpoon ? 'harpoon' : null; if (site.hunters.includes(q)) { q.full = 14; q.mood = 0; const a = Math.hypot(q.x - d.x, q.y - d.y) || 1; q.vx = (q.x - d.x) / a * 5; q.vy = (q.y - d.y) / a * 5; say('driven'); } else if (q.big) d.bring(q); else { take(q); say('speared'); } }
   function tap() {
     if (d.aim) return strike(d.aim);
     if (d.near?.kind === 'chest' && !bar) { d.site.locked = true; return say('locked'); }
@@ -112,7 +115,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
 
   function nearest() {
     let best = null, bd = REACH; const look = l => { for (const it of l) { if (it.fresh > 0) continue; const q = Math.hypot(it.x - d.x, it.y - d.y); if (q < bd && clear(it)) { bd = q; best = it; } } };
-    look(site.things); look(site.fish); return best;
+    look(site.things); look(site.fish.filter(q => !q.big && !(q.hidden > 0.8))); return best;
   }
   /** Nothing solid between you and it. */
   function clear(it) { for (let i = 1; i < 6; i++) { const x = d.x + (it.x - d.x) * i / 6, y = d.y + (it.y - d.y) * i / 6; for (const s of site.slabs) if (x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) return false; } return true; }
@@ -121,29 +124,10 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     for (const h of d.held) { h.x = d.x; h.y = d.y; }
     if (d.stone) { const h = d.stone, k = 1 - Math.exp(-dt * 7); h.x += (d.x - d.vx * 0.2 - h.x) * k; h.y += (d.y + 1.25 - h.y) * k; h.y = Math.min(h.y, site.ground(h.x) - 0.2); }
   }
-  function school(it, dt) {
-    const dx = it.x - d.x, dy = it.y - d.y, q = Math.hypot(dx, dy) || 1, speed = Math.hypot(d.vx, d.vy);
-    // Swim fast and they bolt. Come in slowly and they let you close.
-    if (q < 5.5 && speed > 1.35) it.scare = 1.4; it.scare = Math.max(0, it.scare - dt);
-    if (it.scare > 0) { it.vx += (dx / q * 3 - it.vx) * dt * 5; it.vy += (dy / q * 1.6 - it.vy) * dt * 5; } else { if (Math.abs(it.x - it.home) > 4) it.dir = Math.sign(it.home - it.x); it.vx += (it.dir * 0.45 - it.vx) * dt * 2; it.vy += (Math.sin(d.t + it.home) * 0.12 - it.vy) * dt * 2; }
-    it.x += it.vx * dt; it.y = Math.max(2, it.y + it.vy * dt); push(it, 0.35, site);
-  }
   function drifters(dt) {
-    for (const j of site.jellies) {
-      j.beat += dt; j.y -= Math.max(0, Math.sin(j.beat * 1.6)) * 0.35 * dt - 0.111 * dt; j.sting = Math.max(0, j.sting - dt);
-      if (!j.sting && Math.hypot(j.x - d.x, j.y - d.y) < 0.95) { j.sting = 3; hurt(4, 'Jellyfish'); d.vx += Math.sign(d.x - j.x || 1) * 2.5; say('sting'); }
-    }
-    for (const h of site.hunters) hunt(h, dt);
+    for (const j of site.jellies) jelly(j, { d, dt, night, hurt, say });
     for (const f of site.fry) { f.x += f.way * 0.5 * dt; if (Math.abs(f.x) > 24) f.way = -Math.sign(f.x); for (const q of f.all) { const dx = f.x + q[0] + q[2] - d.x, dy = f.y + q[1] + q[3] - d.y, r = Math.hypot(dx, dy) || 1, k = r < 2.2 ? (2.2 - r) * 6 : 0; q[2] += (dx / r * k - q[2] * 1.5) * dt; q[3] += (dy / r * k - q[3] * 1.5) * dt; } }
     for (const g of site.glows) { if (g.taken) continue; g.beat += dt; if (Math.hypot(g.x - d.x, g.y - d.y) < 1.2) { g.taken = true; d.jar = Math.min(3, d.jar + 0.2); d.stir = 1; say('glow'); } }
-  }
-  /** The hunter circles in the dark. A bright jar brings it. Go slow and dim, and it loses you. */
-  function hunt(h, dt) {
-    const dx = d.x - h.x, dy = d.y - h.y, q = Math.hypot(dx, dy) || 1, lit = d.stir > 0.45 && q < 11 + 2 * night && d.y > 6 - 3 * night;   // by night your jar shows from further off, and nearer the surface h.full = Math.max(0, h.full - dt); h.turn += dt;
-    const was = h.mood; h.mood = clamp(h.mood + (lit && !h.full ? 0.32 : -0.3) * dt, 0, 1.2); if (was < 0.7 && h.mood >= 0.7) say('hunted');
-    let gx, gy, sp; if (h.full) { gx = h.homeX; gy = h.homeY; sp = 2.6; } else if (h.mood >= 0.7) { gx = d.x; gy = d.y; sp = 1.95; } else { gx = h.homeX + Math.cos(h.turn * 0.25) * 5; gy = h.homeY + Math.sin(h.turn * 0.4) * 2; sp = 0.8; }
-    const ax = gx - h.x, ay = gy - h.y, a = Math.hypot(ax, ay) || 1, k = 1 - Math.exp(-dt * 2.2); h.vx += (ax / a * sp - h.vx) * k; h.vy += (ay / a * sp - h.vy) * k; h.x += h.vx * dt; h.y = Math.max(3, h.y + h.vy * dt); push(h, 0.5, site);
-    if (!h.full && h.mood >= 0.7 && q < 1) { h.full = 9; h.mood = 0; hurt(6, 'Bitten'); d.vx += dx / q * 5; d.vy += dy / q * 5; say('bitten'); }
   }
   /** How far the jar lights, in metres. */
   d.light = () => (1.7 + 2.5 * d.stir) * (0.75 + 0.25 * d.jar) * (glass ? 1.35 : 1);

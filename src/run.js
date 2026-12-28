@@ -5,6 +5,7 @@ import { THINGS, hasRoom } from './things.js';
 import { step as techStep, STEPS } from './tech.js';
 import { piece, PIECES } from './build.js';
 import { makeSite, rest, thing } from './site.js';
+import { comeBack, keepOnly, left } from './life.js';
 import { makeIsle, LAYOUT } from './isle.js';
 import { makeWalk, WALKING } from './walk.js';
 import { makeLand, LAID } from './land.js';
@@ -57,7 +58,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   const siteOf = p => { if (!g.sites.has(p.key)) g.sites.set(p.key, makeSite(p.seed, p.n, p.kind, p.trait)); return g.sites.get(p.key); };
   const here = () => { const p = g.sea.near(g.x, g.y, NEAR)[0] || null; g.place = p; g.site = p ? siteOf(p) : null; if (p) { g.seen[p.key] ||= { kind: p.kind, x: p.x, y: p.y, trait: p.trait, left: { ...TRAITS[p.trait].give } }; stock(p); } return p; };
   /** Fish come back to a place, two for each day you leave it alone, until there are a few again. */
-  const stock = p => { const s = siteOf(p), q = g.seen[p.key]; for (let i = Math.min(2, g.day - (q.fish ?? g.day)) * 2; i > 0 && s.fish.length < 4; i--) { const x = 6 * (i % 2 ? 1 : -1); s.fish.push(thing('fish', x, s.deep * 0.5, { home: x, dir: 1, scare: 0 })); } q.fish = g.day; };
+  const stock = p => { const s = siteOf(p), q = g.seen[p.key]; if (s.fish.length < s.roster.length) comeBack(s, Math.min(2, g.day - (q.fish ?? g.day)) * 2); q.fish = g.day; };
   /** A new voyage begins over the nearest wreck, with one rock to dive with, so there is something to do at once. */
   g.begin = () => { const p = g.sea.near(0, 0, 12).filter(q => q.kind === 'wreck').sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]; if (!p) return g; g.x = p.x; g.y = p.y; g.track = [[p.x, p.y]]; here(); g.raft.stow(thing('rock', 0, 0, { pin: 0 })); return g; };
   const walked = p => land === true || WALKED.includes(p.trait);
@@ -270,14 +271,14 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: s.land ? `land${LAID}` : LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
     v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.trim, jar: g.jar, ...g.clockSave(), known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
     width: g.raft.width, deck: g.raft.deck.map(a => [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : [])]), ...(g.raft.iso ? { floor: g.raft.squares(), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => h.kind), gear: { ...g.gear }, geared: 1,
-    sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), s.fish.length, s.hunters.length]),
+    sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), left(s), s.hunters.length]),
   }; };
   let old = 0;   // a voyage from before gear was a thing among others: 2, before there were slots
   /** Voyages from before the sea bed was reshaped: nothing is left inside a slope, or hanging over one. */
   function restore(d) {
     for (const k of ['day', 'hour', 'x', 'y', 'look', 'trim', 'jar', 'notes', 'track', 'seen', 'count']) if (d[k] !== undefined) g[k] = d[k];
     g.clockLoad(d); g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); const aboard = ([k, , n, goods, name]) => ({ kind: k, n: n || 1, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }); if (d.floor) { g.raft = makeDeck(d.floor.map(([i, j]) => `${i},${j}`)); d.deck.forEach((a, i) => g.raft.lay(aboard(a), { x: a[1], y: d.lay[i][0], turn: d.lay[i][1] })); [g.raft.person.x, g.raft.person.y] = d.stand; } else g.raft = makeRaft(d.width); if (!d.floor) for (const [k, x, n, goods, name] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => thing(k, 0, 0, { pin: 0, n: 1 })); if (d.gear) Object.assign(g.gear, d.gear); else g.gear.belt = d.rock ? 'rock' : null; if (!d.geared) old = d.gear ? 1 : 2; weigh();
-    for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, rest(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); site.fish.length = Math.min(site.fish.length, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
+    for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, rest(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); keepOnly(site, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
     luck = seeded(seed * 31 + g.day * 101 + 7);
   }
   /** The chest you set out with. A voyage from before there were chests is given as many as its goods need. */

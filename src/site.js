@@ -3,6 +3,7 @@
 import { clamp, lerp, seeded } from './util.js';
 import { THINGS } from './things.js';
 import { TRAITS, chestOf } from './places.js';
+import { populate } from './life.js';
 
 export const HALF = 34, WALL = 0.35;
 let nextId = 1;
@@ -91,7 +92,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < low + 4 && ground(x) > 1) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
   const fry = [0, 1].map(i => ({ x: r.range(-18, 18), y: deep * (0.3 + 0.25 * i), way: r.chance(0.5) ? 1 : -1, all: Array.from({ length: 16 }, () => [r.range(-1.8, 1.8), r.range(-0.8, 0.8), 0, 0]) }));
   const flow = n >= 1 ? { top: deep * 0.35, bottom: deep * 0.6, speed: r.pick([-1, 1]) * (0.5 + Math.min(n, 5) * 0.09) } : null;
-  return { seed, n, kind, trait, deep, side, gone: Math.max(...bed) + edge, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow };
+  return populate({ seed, n, kind, trait, deep, side, gone: Math.max(...bed) + edge, built, ledges, slabs, bed, step: STEP, ground, things, fish, jellies, hunters, glows, weed, fry, flow });
 }
 
 /** The first solid thing below a point. */
