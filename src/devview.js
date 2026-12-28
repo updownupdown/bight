@@ -29,7 +29,7 @@ export function makeDev(opts, does) {
     } else {
       let by = press(HOURS.map(([n, hr]) => [hr, n]), y + 56, 4, hr => { g.hour = hr; does.changed(); return 'did'; }) + 4; const end = y + h - 90; pick([['', 'Painted dive'], ['solid', 'Solid'], ['tilted', 'Solid, tilted']], opts.dive || '', x + p, by, room, id => { opts.dive = id; does.changed(); }); by += 44;
       grid(Object.entries(TRAITS), 3, 40, by, end, ([id, q], bx, yy, cw, ch) => { const on = g.place?.trait === id; u.card(bx, yy, cw, ch, on); u.text(q.name, bx + cw / 2, yy + ch / 2 + 1, { size: 12.5, weight: 600, align: 'center', tone: on ? 'gold' : 'ink' }); return () => { const ok = g.goTo(id); does.changed(); return ok ? 'did' : 'no'; }; });
-      flip('Frame time', opts.stats, y + h - 66, () => { opts.stats = !opts.stats; does.changed(); }); press([['walk', 'Walk an island'], ['copy', 'Copy mine'], ['fresh', 'New voyage']], y + h - 46, 3, id => (does[id]() === false ? 'no' : 'did'), 36);
+      flip('Frame time', opts.stats, y + h - 66, () => { opts.stats = !opts.stats; does.changed(); }); press([['walk', 'Walk an island'], ['copy', 'Copy my voyage'], ['fresh', 'New voyage']], y + h - 46, 3, id => (does[id]() === false ? 'no' : 'did'), 36);
     }
   };
   return v;

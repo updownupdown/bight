@@ -1,8 +1,8 @@
 // Chopping, and nothing but the rules of it. Hold, and the axe goes up and comes down by itself, again and again: that always works.
-// Let go as it reaches the top and it bites twice as deep, so a good rhythm fells a tree in about half the swings.
+// Let go as it reaches the top and it bites twice as deep, so a good rhythm fells a tree in a little over half the time.
 // How it looks, from the side or from above, is somebody else's business.
-export const LIFT = 0.32, TOP = 0.46, GOLD = [0.23, 0.42], FALL = 0.08, STUCK = 0.08, FALLS = 0.85;   // seconds: to the top, until it comes down by itself, when letting go is best, down, in the wood, and how long a tree takes to fall
-export const PLAIN = 0.2, DEEP = 0.34;
+export const LIFT = 0.44, TOP = 0.66, GOLD = [0.35, 0.6], FALL = 0.08, STUCK = 0.08, FALLS = 0.85;   // seconds: to the top, until it comes down by itself, when letting go is best, down, in the wood, and how long a tree takes to fall
+export const PLAIN = 0.25, DEEP = 0.34;
 
 /** One tree under the axe. cut: how deep it was already. keen: a better axe. */
 export function makeChop({ cut = 0, keen = false } = {}) {
@@ -19,4 +19,4 @@ export function makeChop({ cut = 0, keen = false } = {}) {
   Object.defineProperty(c, 'gold', { get: () => c.phase === 'lift' && c.up >= GOLD[0] && c.up <= GOLD[1] }); return c;
 }
 /** The button, for someone with a good rhythm. */
-export const feller = c => !(c.phase === 'lift' && c.up >= 0.31);
+export const feller = c => !(c.phase === 'lift' && c.up >= 0.47);

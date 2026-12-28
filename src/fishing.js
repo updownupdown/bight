@@ -10,13 +10,13 @@ import { clamp } from './util.js';
 export const POLES = { wood: { near: 2.2, far: 8.5, rest: 1.5, aware: 3.3, lively: [0.12, 1.15] }, reel: { near: 4, far: 17, rest: 6.6, aware: 4.2, lively: [0.3, 1.9] } };
 export const FOOD = { 1: 1, 2: 2, 3: 3, 4: 6 }, BONES = { 1: 0, 2: 0, 3: 1, 4: 2 }, WINDOW = { 1: 1.3, 2: 1.2, 3: 1.1, 4: 1.05 };
 export const LOW = -0.1, HIGH = 2.5, REST = 0.7, BACK = 1.6, GAIN = 1.55, QUICK = 3.6, HARD = 26, WAY = [-0.72, 0.7];   // radians: the rod's reach, where it rests, and where drawing back begins; radians for a quarter screen; radians a second: a quick swing, and too hard a one; which way the thumb raises it
-const DEPTH = { 1: [0.5, 1.4], 2: [1, 2.2], 3: [1.8, 3.2], 4: [3.4, 6.2] }, LEVEL = 0.45, DRAW = 1.05, RAISE = 0.8, STRETCH = 1.5, SLIP = 0.74;   // the angle at which the line hangs straight, metres the line comes in and the bait comes up for each radian, metres of give in rod and line, and when the reel lets line go
+const DEPTH = { 1: [0.5, 1.4], 2: [1, 2.2], 3: [1.8, 3.2], 4: [3.4, 6.2] }, LEVEL = 0.45, DRAW = 1.05, RAISE = 0.8, STRETCH = 1.5, SLIP = 0.74, TAUT = 0.88;   // the angle at which the line hangs straight, metres the line comes in and the bait comes up for each radian, metres of give in rod and line, when the reel lets line go, and how tight a line begins to fray
 
 /** luck: a seeded chance. rich: a good fishing ground. deep: metres of water. dim: dawn or dusk, when the big ones come up. */
 export function makeFishing({ luck, pole = 'wood', rich = false, deep = 20, dim = false } = {}) {
-  const P = POLES[pole], floor = Math.max(1.2, Math.min(P.rest, deep - 0.6)), f = { pole, stage: 'ready', t: 0, clock: 0, rod: REST, swing: 0, load: 0, ring: P.near, flown: 0, bait: { x: 0, y: 0 }, float: { x: 0, y: 0, dip: 0 }, fish: [], hooked: null, strain: 0, bend: 0, tug: 0, spin: 0, wheel: null, rate: 0, caught: [], events: [] };
+  const P = POLES[pole], floor = Math.max(1.2, Math.min(P.rest, deep - 0.6)), f = { pole, stage: 'ready', t: 0, clock: 0, rod: REST, swing: 0, load: 0, ring: P.near, flown: 0, bait: { x: 0, y: 0 }, float: { x: 0, y: 0, dip: 0 }, fish: [], hooked: null, strain: 0, fray: 0, bend: 0, tug: 0, spin: 0, wheel: null, rate: 0, caught: [], events: [] };
   let id = 0, more = 0, peak = 0, fast = 0, stir = 0, eye = null, nib = null, beat = 0, over = 0, slack = 0, cool = 0, x0 = 0, sunk = 0, line = 0, hurt = 0, from = null, base = 0, quick = 0;
-  const say = (type, o) => f.events.push({ type, ...o }), to = s => { f.stage = s; f.t = 0; }, home = why => { if (why) say(why); f.hooked = null; f.strain = hurt = f.load = peak = 0; nib = eye = null; to('ready'); };
+  const say = (type, o) => f.events.push({ type, ...o }), to = s => { f.stage = s; f.t = 0; }, home = why => { if (why) say(why); f.hooked = null; f.strain = f.fray = hurt = f.load = peak = 0; nib = eye = null; to('ready'); };
   const size = x => { const q = luck.next() + (dim ? 0.13 : 0) + (rich ? 0.05 : 0); const far = x > 8.5 ? 0.1 : 0; return far && deep > 5 && q > 0.7 ? 4 : q > 0.82 - far * 3 ? 3 : q > 0.46 - far ? 2 : 1; };
   const come = (x = luck.range(2.8, 17), see = 0) => { const n = size(x), [a, b] = DEPTH[n]; f.fish.push({ id: ++id, x, y: luck.range(a, Math.min(b, deep - 0.4)), home: 0, vx: luck.chance(0.5) ? 0.3 : -0.3, vy: 0, size: n, see, clear: 0.2, mood: 'idle', want: 0, pace: luck.range(0.18, 0.42) }); const q = f.fish.at(-1); q.home = q.y; };
   const many = rich ? 10 : 7; for (let i = 0; i < many; i++) come(2.8 + (i + luck.next()) * 14 / many, 1);
@@ -55,7 +55,7 @@ export function makeFishing({ luck, pole = 'wood', rich = false, deep = 20, dim 
     const x = x0 - pulled(), y = Math.max(0.25, sunk - up), k = 1 - Math.exp(-dt * 9); B.x += (x - B.x) * k; B.y += clamp((y - B.y) * k, -9, 1.5 * dt); f.float.x = B.x; f.bend = clamp(0.06 + Math.max(0, f.swing) * 0.05 + 0.12 * f.rate + (f.stage === 'bite' ? 0.4 : 0), 0, 0.7);
     if (B.x < 1.1 || (f.stage === 'bait' && f.rod > 2.15 && (pole === 'wood' || B.x < 4))) return home('reeled');
     if (f.stage === 'bite') {
-      if (quick) { f.hooked = { size: eye.size, x: B.x, y: B.y, vx: 0, vy: 0, away: true, tired: 0 }; f.fish = f.fish.filter(q => q !== eye); more = more || luck.range(5, 9); line = B.x + pulled() - 0.4; f.strain = 0.25; hurt = 0; beat = luck.range(0.8, 1.2); over = slack = 0; eye = nib = null; to('fight'); return say('struck', { size: f.hooked.size }); }
+      if (quick) { f.hooked = { size: eye.size, x: B.x, y: B.y, vx: 0, vy: 0, away: true, tired: 0 }; f.fish = f.fish.filter(q => q !== eye); more = more || luck.range(5, 9); line = B.x + pulled() - 0.4; f.strain = 0.25; f.fray = hurt = 0; beat = luck.range(0.8, 1.2); over = slack = 0; eye = nib = null; to('fight'); return say('struck', { size: f.hooked.size }); }
       if (f.t > WINDOW[eye.size]) { flee(eye); say('slipped'); to('bait'); } return;
     }
     const [slow, most] = P.lively, wild = stir > most * 2.1;
@@ -74,12 +74,14 @@ export function makeFishing({ luck, pole = 'wood', rich = false, deep = 20, dim 
   function fight(dt) {
     const h = f.hooked, z = h.size - 1, wood = pole === 'wood', spent = clamp(h.tired / (3.5 + z * 2.6), 0, 1), draw = (f.rod - LEVEL) * 1.15; beat -= dt;
     if (beat <= 0) { if (h.away) { h.away = false; beat = luck.range(1.7, 2.6) * (1 + spent * 0.8) - z * 0.1; say('turn'); } else if (luck.chance(1 - spent * 0.6)) { h.away = true; beat = luck.range(0.8, 1.3) + z * 0.15; say('run'); } else beat = 0.8; }
-    if (h.away && quick) { hurt += 0.62 + z * 0.08; say('strain'); } hurt = Math.max(0, hurt - dt * 0.35);
+    if (h.away && quick) { hurt += 0.3 + z * 0.06; say('strain'); } hurt = Math.max(0, hurt - dt * 0.35);
     const over0 = h.x - (line - draw), pull = clamp(over0 / STRETCH, 0, 1.3); h.x += dt * ((h.away ? (1.35 + z * 0.3) * (1 - 0.45 * spent) : 0.1) - pull * (3.4 - z * (wood ? 0.42 : 0.3)) * (h.away ? 0.8 : 1.25)); h.x = Math.min(P.far + 7, h.x);
     if (f.rate) line -= dt * f.rate * (h.away ? 1.2 : 2.9); else if (wood && !h.away && over0 < 0) line -= Math.min(-over0, dt * 2.6); if (!wood && !f.rate && pull > SLIP) { line += (pull - SLIP) * 9 * dt; if ((slip += dt) > 0.09) { slip = 0; say('reeling'); } } line = Math.max(0.8, line);
-    f.strain += (clamp(pull + hurt + (h.away ? f.rate * 0.5 : 0), 0, 1) - f.strain) * (1 - Math.exp(-dt * 14)); h.tired += dt * (0.12 + pull); h.vx = h.away ? 1.4 : -1; h.y += (clamp(0.5 + z * 0.5 + (h.away ? 0.9 : 0) - spent * 0.7, 0.3, deep) - h.y) * Math.min(1, dt * 1.8);
+    f.strain += (clamp(pull + hurt + (h.away ? f.rate * 0.75 + 0.35 * clamp((f.rod - 0.8) / 0.7, 0, 1) : 0), 0, 1) - f.strain) * (1 - Math.exp(-dt * 14)); h.tired += dt * (0.12 + pull); h.vx = h.away ? 1.4 : -1; h.y += (clamp(0.5 + z * 0.5 + (h.away ? 0.9 : 0) - spent * 0.7, 0.3, deep) - h.y) * Math.min(1, dt * 1.8);
     f.bend = clamp(0.1 + f.strain * 0.85, 0, 1); if (h.away) f.tug = Math.max(f.tug, 0.35); f.bait.x = f.float.x = h.x; f.bait.y = h.y;
-    over = f.strain > 0.97 ? over + dt : 0; slack = over0 < -0.25 ? slack + dt : Math.max(0, slack - dt * 2); if (over > 0.25) return home('snapped'); if (slack > 3) return home('slipped'); if (h.x <= 1.6) { const n = h.size; f.caught.push(n); f.last = n; say('landed', { size: n, n: FOOD[n], bones: BONES[n] }); f.strain = 0; to('landed'); }
+    // Pulled tight, the line frays, and only frayed through does it snap. Ease off, and it recovers.
+    const was = f.fray; f.fray = Math.max(0, f.fray + dt * (f.strain > TAUT ? (0.5 + z * 0.07) * (0.6 + 4 * (f.strain - TAUT)) : f.strain < 0.8 ? -0.45 : 0)); if (f.fray > 0.12 && f.fray > was && (over -= dt) <= 0) { over = 0.34; f.tug = 1; say('fraying'); } if (f.fray <= was) over = 0;
+    slack = over0 < -0.25 ? slack + dt : Math.max(0, slack - dt * 2); if (f.fray >= 1) return home('snapped'); if (slack > 4.5) return home('slipped'); if (h.x <= 1.6) { const n = h.size; f.caught.push(n); f.last = n; say('landed', { size: n, n: FOOD[n], bones: BONES[n] }); f.strain = 0; to('landed'); }
   }
   let slip = 0;
   /** Lays the pole down with the line still out. */
@@ -87,14 +89,15 @@ export function makeFishing({ luck, pole = 'wood', rich = false, deep = 20, dim 
 }
 
 /** Someone who knows how, as a thumb and a finger on the wheel: { down, out, up, crank }. slow: how long they take to see something. */
-export function angler({ slow = 0.3, cast = null, care = 0.7 } = {}) {
-  let c = null, base = null, a = REST, spin = 0, was = '', last = 0, dir = 1; return (f, dt) => {
+/** lag: in a fight they act on what was true that many seconds ago, hurry, and only mind the line once it frays. */
+export function angler({ slow = 0.3, cast = null, care = 0.7, lag = 0 } = {}) {
+  let c = null, base = null, a = REST, spin = 0, was = '', last = 0, dir = 1; const seen = []; return (f, dt) => {
     if (f.stage !== was) { was = f.stage; last = f.clock; dir = 1; } const at = f.clock - last, P = POLES[f.pole]; let to = REST, v = 3, turn = 0;
     if (f.stage === 'ready') { if (at > 0.25) { if (c == null) { const best = f.fish.filter(q => q.mood !== 'flee' && q.x < P.far + 1 && q.y < P.rest + 1).sort((p, q) => q.size - p.size)[0]; c = cast ?? clamp(((best ? best.x - 0.9 : P.far * 0.6) - P.near) / (P.far - P.near), 0.05, 1); } to = BACK + 0.8 * c; v = 5; } }
     else if (f.stage === 'load') { const top = BACK + 0.8 * (c ??= 0.5); if (f.rod > top - 0.04) dir = -1; if (dir < 0) { to = 0.35; v = 14; } else { to = top + 0.02; v = 5; } } else c = null;
     if (f.stage === 'fly') to = 0.35; if (f.stage === 'bite') { to = at > slow ? 1.8 : a; v = 10; }
     if (f.stage === 'bait') { if (f.pole === 'wood') to = 0.85 + 0.38 * Math.sin(f.clock * 2.1); else { const B = f.bait, near = f.fish.filter(q => q.mood !== 'flee' && Math.abs(q.x - B.x) < 3.6).sort((p, q) => q.size - p.size)[0], y = near ? near.home : 1.5; to = 0.6; if (B.y > y + 0.4 || (B.y > y - 0.5 && at % 1.5 < 0.75) || f.fish.some(q => q.mood === 'come')) turn = 9; } }
-    if (f.stage === 'fight') { if (f.hooked.away) { to = 0.1; v = 4; dir = 1; } else if (dir > 0) { to = 1.9; v = f.strain > care ? 0 : 2.4; if (f.rod > 1.85) dir = -1; } else { to = 0.3; v = 3; if (f.rod < 0.35) dir = 1; } if (f.pole === 'reel' && !f.hooked.away && f.strain < care * 0.8) turn = 9; }
+    if (f.stage === 'fight' && lag) { seen.push([f.clock, f.hooked.away, f.fray]); while (seen.length > 1 && seen[0][0] < f.clock - lag) seen.shift(); const [, away, fray] = seen[0]; to = away || fray > 0.3 ? 0.2 : 1.8; v = 6; if (f.pole === 'reel' && !away) turn = 7; } else if (f.stage === 'fight') { if (f.hooked.away) { to = 0.1; v = 4; dir = 1; } else if (dir > 0) { to = 1.9; v = f.strain > care ? 0 : 2.4; if (f.rod > 1.85) dir = -1; } else { to = 0.3; v = 3; if (f.rod < 0.35) dir = 1; } if (f.pole === 'reel' && !f.hooked.away && f.strain < care * 0.8) turn = 9; }
     if (base == null) { base = a = f.rod; } a += clamp(to - a, -v * dt, v * dt); a = clamp(a, LOW, HIGH); spin += turn * dt; const s = (a - base) / GAIN / (WAY[0] ** 2 + WAY[1] ** 2); return { down: true, out: s * WAY[0], up: s * WAY[1], crank: turn ? spin : null };
   };
 }

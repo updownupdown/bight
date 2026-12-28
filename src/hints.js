@@ -14,7 +14,7 @@ export const HINTS = [
   { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
   { id: 'locked', text: () => 'An iron bar would open this.' },
   { id: 'glow', text: () => 'Glowing things brighten your jar.' },
-  { id: 'chop', times: 2, when: s => s.walk?.chop && !s.walk.chop.down, text: () => 'Hold to chop. Let go at the gold, and it bites deeper.' },
+  { id: 'chop', times: 2, when: s => s.walk?.chop && !s.walk.chop.down, text: () => 'Hold to chop. Let go when the rings meet, and it bites deeper.' },
   { id: 'hold', when: s => (s.d?.near && s.d.near.kind !== 'chest') || (s.walk?.near && !['raft', 'tree'].includes(s.walk.near.kind)), text: s => (s.hands ? 'Hold the button until the ring closes.' : 'Hold your other thumb down until the ring closes.') },
   { id: 'air', when: s => s.d && s.d.way > 4, text: () => 'At the white mark, you have just enough air to get back up.' },
   { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Tap one in your bag to drop it.') },
@@ -40,7 +40,7 @@ export const HINTS = [
   { id: 'strike', times: 3, when: s => s.fish && ['look', 'come'].includes(s.fish.fish.find(q => q.mood === 'come')?.mood), text: () => 'Small tugs are nibbles. Raise the rod quickly when it bends hard.' },
   { id: 'bob', times: 2, when: s => s.fish?.stage === 'bait' && s.fish.pole === 'wood', text: () => 'Raise and lower the rod gently. The bait moves with it, and fish come to look.' },
   { id: 'lure', times: 2, when: s => s.fish?.stage === 'bait' && s.fish.pole === 'reel', text: () => 'Let it sink, then turn the wheel to draw it past them.' },
-  { id: 'lift', times: 3, when: s => s.fish?.stage === 'fight' && s.fish.pole === 'wood', text: () => 'Lower the rod while it runs, raise it when it turns.' },
+  { id: 'lift', times: 3, when: s => s.fish?.stage === 'fight' && s.fish.pole === 'wood', text: () => 'Lower the rod while it runs or the line frays, raise it when it turns.' },
   { id: 'reel', times: 3, when: s => s.fish?.stage === 'fight' && s.fish.pole === 'reel', text: () => 'Raise the rod to draw it in. Wind as you lower it, but not while it runs.' },
   // ---- on the map
   { id: 'turn', when: s => s.sheet === 'chart', text: () => 'Tap the map to face that way.' },

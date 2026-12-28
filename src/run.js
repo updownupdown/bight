@@ -153,7 +153,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
     const a = ((0.022 + 0.034 * w.force + 0.025 * s.pull.slide) * (own('sail2') ? 1.2 : 1) * (1 + 0.05 * g.out()) + 0.05 * wet) * ramp(s.t, 0, 2); s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
     if (r.iso) r.step(dt, { way: ask.way }); else r.step(dt, { swell: a * (Math.sin(s.t * 1.25) + 0.5 * Math.sin(s.t * 2.05 + g.day)), heave: a * 0.7 * Math.sin(s.t * 1.7) });
     // Things adrift come up on the bow and fall behind. There is more of it down the wind from something broken.
-    const past = (0.55 + s.speed * 0.95) * dt; for (const it of s.drift) it.x -= past; s.drift = s.drift.filter(it => it.x > -12 - r.width / 2); s.next -= dt * (0.45 + s.speed * 0.35);
+    const past = (0.55 + s.speed * 0.95) * dt; g.ran = ((g.ran || 0) + past) % 256; for (const it of s.drift) it.x -= past; s.drift = s.drift.filter(it => it.x > -12 - r.width / 2); s.next -= dt * (0.45 + s.speed * 0.35);
     if (s.next < 0) { const rich = g.sea.near(s.x, s.y, 7).some(q => q.kind === 'wreck' || q.kind === 'town'); s.next = luck.range(...DRIFT) * (rich ? 0.6 : 1); s.drift.push(thing(adrift(luck.next()), 10 + r.width / 2, 0, { bob: luck.range(0, 6), off: luck.range(-3, 3) })); }
     if (s.hook) { s.hook.t += dt; const it = s.hook.it; if (s.hook.t > 0.75) { s.hook = null; if (s.drift.includes(it)) { s.drift.splice(s.drift.indexOf(it), 1); r.stow({ ...it, x: 0, y: 0 }); g.count.hooked++; say('hooked', { it }); } } }
     if (g.hour >= DUSK) g.anchor('dusk');
@@ -224,7 +224,8 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
 
   // ---- what you make of the sky
   /** Marks a sign on the chart: a line from here, the way it was seen. Whether it means anything is for you to say. */
-  g.note = sign => { if (g.notes.some(n => n.day === g.day && n.id === sign.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5)) return false; g.notes.push({ day: g.day, hour: g.hour, x: g.x, y: g.y, bearing: sign.bearing, kind: sign.kind, id: sign.id }); say('noted', { sign }); return true; };
+  g.marked = sign => g.notes.some(n => n.day === g.day && n.id === sign.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5);
+  g.note = sign => { if (g.marked(sign)) return false; g.notes.push({ day: g.day, hour: g.hour, x: g.x, y: g.y, bearing: sign.bearing, kind: sign.kind, id: sign.id }); say('noted', { sign }); return true; };
   g.lines = () => g.notes.filter(n => own('log') || n.day >= g.day - 1);
 
   /** Whether the anchor holds here tonight. In open water it finds no bottom, and off bare rock it drags in a wind. */
