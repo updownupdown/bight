@@ -20,6 +20,11 @@ export function tree(m, x, y, z, s, k, o = {}) {
     const L = o.leaves ?? 26; for (let j = 0; j < L; j++) { const u = hash(k + i, j) * 6.28, v = 0.62 - 1.1 * hash(k + i * 3, j + 40), q = Math.sqrt(1 - Math.min(1, v * v)), N = [Math.cos(u) * q, Math.sin(u) * q, v], P = [p[0] + N[0] * w, p[1] + N[1] * w, p[2] + v * w * 0.62], e = (0.08 + 0.07 * hash(j, k)) * s, tx = -Math.sin(u), ty = Math.cos(u), f = hash(k + j, i); m.quad([P[0] - tx * e, P[1] - ty * e, P[2]], [P[0] + N[0] * e * 0.9, P[1] + N[1] * e * 0.9, P[2] + e * (f - 0.2)], [P[0] + tx * e, P[1] + ty * e, P[2]], [P[0] - N[0] * e * 0.4, P[1] - N[1] * e * 0.4, P[2] + e * 0.9], mix(c, G.leaf2, 0.5 * f), { n: [N[0] * 0.7, N[1] * 0.7, 0.35 + 0.6 * Math.max(0, v)], k: 0.88 + 0.3 * f }); }
   }
 }
+/** A tree without leaves, bleached by salt. */
+export function dead(m, x, y, z, s, k) {
+  const col = mix(G.bark, G.wall, 0.42), a = hash(k, 1) * 6.28, L = 0.45 * s, P = u => [x + Math.cos(a) * L * u * u, y + Math.sin(a) * L * u * u, z - 0.15 + 2.5 * s * u]; m.limb(P(0), P(0.45), 0.15 * s, 0.11 * s, col, { n: 7 }); m.limb(P(0.45), P(1), 0.11 * s, 0.035 * s, col, { n: 6 });
+  for (let i = 0; i < 6; i++) { const u = 0.45 + 0.09 * i, b = a + 1 + i * 2.2, l = (1.05 - u * 0.55) * s * (0.7 + 0.5 * hash(k, i)), A = P(u), M = [A[0] + Math.cos(b) * l * 0.6, A[1] + Math.sin(b) * l * 0.6, A[2] + l * 0.35], E = [M[0] + Math.cos(b + 0.4) * l * 0.5, M[1] + Math.sin(b + 0.4) * l * 0.5, M[2] + l * 0.55]; m.limb(A, M, 0.055 * s, 0.035 * s, col, { n: 5 }); m.limb(M, E, 0.035 * s, 0.012 * s, col, { n: 5 }); m.limb(M, [M[0] + Math.cos(b - 0.8) * l * 0.35, M[1] + Math.sin(b - 0.8) * l * 0.35, M[2] + l * 0.3], 0.025 * s, 0.01 * s, col, { n: 4 }); }
+}
 /** A palm: a leaning trunk with rings, and long leaves that hang. */
 export function palm(m, x, y, z, s, k) {
   const a = hash(k, 1) * 6.28, L = 0.9 * s, P = i => { const u = i / 5; return [x + Math.cos(a) * L * u * u, y + Math.sin(a) * L * u * u, z - 0.15 + 3.0 * s * u]; }; for (let i = 0; i < 5; i++) m.limb(P(i), P(i + 1), (0.14 - i * 0.012) * s, (0.115 - i * 0.012) * s, mix(G.bark, G.sand, 0.22), { n: 7, k: i % 2 ? 0.9 : 1 }); const [X, Y, Z] = P(5); m.ball(X, Y, Z - 0.04, 0.13 * s, G.bark, { n: 6 });
