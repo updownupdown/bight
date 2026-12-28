@@ -92,7 +92,7 @@ export function makeView(newCanvas) {
     c.fillStyle = '#6a5236'; c.strokeStyle = '#4a3a26'; c.lineWidth = 2; for (let x = -w / 2; x < w / 2 - 2; x += s * 0.8) { const q = Math.min(s * 0.8, w / 2 - x); c.beginPath(); c.roundRect(x, s * 0.1, q, s * HULL - s * 0.1, q * 0.3); c.fill(); c.stroke(); } c.fillStyle = '#a5855c'; c.fillRect(-w / 2, 0, w, s * 0.17);
     c.strokeStyle = '#6f5a3f'; c.lineWidth = s * 0.14; line(0, 0, 0, -s * 3.7); v.sea.sail(c, g, s, t);
     for (const a of r.deck) { const h0 = THINGS[a.kind].h, n = a.n || 1, some = Math.min(n, 4); for (let i = 0; i < some; i++) item(a.kind, (a.x + (some > 1 ? (i % 2 ? 0.06 : -0.06) : 0)) * s, -(a.y + h0 / 2 + (a.h - h0) * (some > 1 ? i / (some - 1) : 0)) * s, s); }
-    if (g.phase !== 'dive') person(r.body * s, -s * 0.95, s, -r.tilt * 0.7, 0, null, 0);
+    if (g.phase !== 'dive' && g.phase !== 'ashore') person(r.body * s, -s * 0.95, s, -r.tilt * 0.7, 0, null, 0);
     c.restore(); counts(g, hover, at);
   }
 

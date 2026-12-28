@@ -21,6 +21,12 @@ export const HINTS = [
   { id: 'light', when: s => s.d && pull(s.d) < -2.5, text: () => 'Barrels and floats lift you.' },
   { id: 'climb', when: s => s.d && s.d.y > 5 && !s.d.onLine && (s.d.way > s.d.air * 0.4 || s.d.held.length > 3), text: () => 'The anchor line is the quickest way up.' },
   { id: 'barrel', when: s => s.d?.bell && !s.d.inBell && s.d.air < s.d.breath * 0.6, text: () => 'There is air in the barrel under the raft.' },
+  // ---- ashore on foot
+  { id: 'walk', when: s => s.walk && s.walk.far < 4, text: () => 'Slide a thumb to walk.' },
+  { id: 'vine', when: s => s.walk?.on === 'ground' && s.walk.isle.climbs.some(c => Math.abs(c.x - s.walk.x) < 1.2 && Math.abs(c.foot - s.walk.y) < 0.8), text: () => 'Push up to climb.' },
+  { id: 'daylight', when: s => s.walk && s.walk.back() > 9 && !s.g.night, text: () => 'At the white mark, you have just enough daylight to walk back.' },
+  { id: 'looked', text: () => 'The lines on your map point to what you saw from up here.' },
+  { id: 'darkout', when: s => s.walk && s.g.hour > 19.4, text: () => 'Sleep out here, and you wake hungry, thirsty and short of breath.' },
   // ---- under sail
   { id: 'wind', times: 3, when: s => s.sail?.pull && s.sail.t > 0.6 && s.sail.pull.power < 0.12, text: s => (s.g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can\'t sail into the wind. Turn the way the streamer blows.') },
   { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },

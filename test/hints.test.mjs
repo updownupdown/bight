@@ -29,5 +29,5 @@ for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`dev mode at ${w
 });
 test('dev mode gives, teaches and moves', () => {
   const g = makeRun(4).begin(); assert.equal(g.give('timber', 400), 400 - (400 - g.raft.count('timber'))); assert.ok(g.raft.count('timber') < 100, 'a chest has an end'); g.raft.roomy = true; const n = g.raft.count('iron'); assert.equal(g.give('iron', 200), 200); assert.equal(g.raft.count('iron'), n + 200); assert.ok(g.raft.load().low < 0.4, 'and nothing sinks');
-  g.grant('hearth'); assert.equal(g.raft.count('hearth'), 1); g.grant('hearth'); assert.equal(g.raft.count('hearth'), 1); g.grant('hearth', false); assert.equal(g.raft.count('hearth'), 0); assert.ok(g.goTo('green')); assert.equal(g.place.trait, 'green'); assert.ok(g.ashore().length); g.clearOut('chest'); assert.equal(g.raft.used(), 0);
+  g.grant('hearth'); assert.equal(g.raft.count('hearth'), 1); g.grant('hearth'); assert.equal(g.raft.count('hearth'), 1); g.grant('hearth', false); assert.equal(g.raft.count('hearth'), 0); assert.ok(g.goTo('green')); assert.equal(g.place.trait, 'green'); assert.ok(g.canLand()); g.clearOut('chest'); assert.equal(g.raft.used(), 0);
 });

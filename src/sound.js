@@ -9,6 +9,7 @@ const MASTER = 0.9, HUSH = 0.35, OFF = -90;
 const CEILING = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1, v = Math.abs(x); return Math.sign(x) * (v < 0.7 ? v : 0.7 + 0.25 * Math.tanh((v - 0.7) / 0.25)); });
 /** What an event sounds like: [sound, dB, options]. wait: seconds. wet: how much of the room under water. pitch: how far takes differ. */
 const EVENTS = {
+  ashore: [['slap', -10], ['soft', -9, { wait: 0.35 }]], aboard: [['wood', -7], ['slap', -12, { wait: 0.2 }]], chop: [['wood', -7], ['wood', -6, { wait: 0.5 }], ['wood', -6, { wait: 1 }]], felled: [['wood', -2], ['soft', -5, { wait: 0.3 }]], dig: [['soft', -6], ['soft', -7, { wait: 0.55 }]], reach: [['soft', -12]], looked: [['tap', -10]], tools: [['pry', -9], ['tap', -8, { wait: 0.3 }]], hop: [['soft', -11]], climb: [['soft', -10], ['soft', -13, { wait: 0.3 }]], land: [['soft', -8]], flutter: [['throw', -17], ['throw', -19, { wait: 0.16 }], ['throw', -21, { wait: 0.31 }]],
   gear: [['tap', -8], ['soft', -9, { wait: 0.05 }]],
   rock: [['stone', -5], ['leak', -14, { wait: 0.1 }]], drop: [['tap', -4], ['leak', -12, { wait: 0.1 }]], pry: [['pry', -5]], locked: [['rattle', -3]], opened: [['burstopen', 0]], full: [['no', -6]], glow: [['glow', -5, { wet: 0.6 }], ['leak', -16]], sting: [['sting', -3]], hunted: [['growl', 0, { wet: 0.7 }]], bitten: [['bite', 3], ['burst', -4, { wait: 0.1 }]], driven: [['flee', -1], ['growl', -6, { wait: 0.1, pitch: 1.2 }]], speared: [['spear', -1]], killed: [['kill', 2]],
   breathe: [['up', -6], ['gasp', -3, { wait: 0.12 }]], barrel: [['gasp', -6, { wet: 0.5 }], ['leak', -10, { wait: 0.7 }]], home: [['up', -3], ['gasp', -4, { wait: 0.15 }], ['slap', -8, { wait: 0.8 }]], blackout: [['burst', 2], ['dark', 2, { wait: 0.15 }]], lost: [['tap', -8]], gone: [['groan', -20, { wet: 0.9 }]],
@@ -32,7 +33,7 @@ export function scene(g, fear = 0) {
   const force = g.wind?.().force ?? 0.8, sq = g.squall?.() || 0, night = g.night || 0, s = g.phase === 'sail' ? g.sail : null, blow = clamp((force - 0.5) / 1.3, 0, 1), tilt = Math.abs(g.raft?.tilt || 0);
   up('sea', lerp(-11, -5, blow) + 4 * sq - 2.5 * night); up('lap', -9 + (s ? 2 : 0) - 2 * night + 3 * sq); up('wind', lerp(-19, -8, blow) + 5 * sq - 2 * night); if (force > 0.75) up('rope', lerp(-30, -17, ramp(force, 0.75, 1.7)) + (s ? 3 : 0));
   if (s) { up('wake', lerp(-28, -6, clamp((s.speed || 0) / 2.4, 0, 1))); const set = s.pull?.set ?? 1; if (set < 0.62) up('flap', lerp(-9, -30, clamp(set / 0.62, 0, 1)) + 5 * blow); } if (sq > 0.02) up('rain', lerp(-20, 1, clamp(sq * 1.8, 0, 1))); if (g.sky?.rain) up('rain', -9);
-  if (!s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-21, -11, night)); return { ...q, depth: 0, below: false, rock: tilt };
+  if (!s && g.raft?.deck?.some(a => a.kind === 'hearth')) up('fire', lerp(-21, -11, night)); if (g.phase === 'ashore' && g.walk) { const in2 = clamp(Math.min(g.walk.x, g.isle.end - g.walk.x) / 24, 0, 1); q.sea -= 5 + 9 * in2; q.lap -= 24 * in2; q.rope = OFF; q.wind += 3 * clamp(-g.walk.y / 13, 0, 1); } return { ...q, depth: 0, below: false, rock: g.phase === 'ashore' ? 0 : tilt };
 }
 
 export function makeSound({ context, make } = {}) {

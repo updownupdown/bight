@@ -1,5 +1,6 @@
 // Whole days played by bots that read the sky well, badly, or not at all: node tools/days.mjs [days] [seeds]
 import { makeRun, FOUND } from '../src/run.js';
+import { trip } from './walker.mjs';
 import { makeBot } from '../src/bot.js';
 import { THINGS } from '../src/things.js';
 import { STEPS } from '../src/tech.js';
@@ -20,7 +21,7 @@ export function days(seed, { until = 10, reads = 'well', log } = {}) {
   let days0 = 0; while (g.day <= until && days0++ < until) {
     const today = g.day; let stops = 0, guard = 0;
     while (g.isDay() && g.day === today && guard++ < 12) {
-      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; fresh(`place ${g.place.trait}`); t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) { const want = plan(g)[k] || 0; for (let z = 0; z < 2 && (g.raft.count(k) < Math.max(k === 'timber' ? 3 : 1, want + g.raft.count(k))) && g.isDay(); z++) g.fetch(k); } stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
+      if (g.place && !visited.has(g.place.key + today)) { visited.add(g.place.key + today); stops++; fresh(`place ${g.place.trait}`); t.places++; t.kinds[g.place.kind] = (t.kinds[g.place.kind] || 0) + 1; if (g.place.kind === 'island') { for (let z = 0; z < 2 && g.land(); z++) { const lack = plan(g); trip(g, k => (k === 'water' ? (g.raft.count('water') < 4 ? 3 : 0) : ['look', 'tools'].includes(k) ? 5 : (lack[k] ? 5 : 0) + (g.raft.count(k) < 3 ? 2 : 0))); t.walks = (t.walks || 0) + 1; ev(); stow(); } g.fetch('water'); for (const k of ['rock', 'clay', 'timber', 'sand']) { const want = plan(g)[k] || 0; for (let z = 0; z < 2 && (g.raft.count(k) < Math.max(k === 'timber' ? 3 : 1, want + g.raft.count(k))) && g.isDay(); z++) g.fetch(k); } stow(); } for (let i = 0; i < 3 && g.canDive(); i++) dive(); }
       if (!g.canSail()) break;
       // Look round, and choose.
       const s = g.signs().filter(s => (reads === 'well' ? s.true : true) && !(s.place && visited.has(s.place.key + today)) && s.far > 0.9), lee = g.own('leeboard'), w = g.wind(), can = b => pull(b, w, 0, lee).power;

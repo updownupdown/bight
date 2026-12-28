@@ -1,0 +1,21 @@
+// Someone who walks an island by themselves, to test that everything on it can be reached and is worth the day it takes.
+const REST = { x: 0, y: 0 };
+/** Which way to push to get nearer to a place. */
+export function toward(w, x, y) {
+  const I = w.isle, L = I.cellar, R = I.ruin, below = w.y > R.y + 0.7 && w.x > L.x - 0.2 && w.x < L.x + L.w + 0.2, above = w.y < R.y - 1.6 && w.x > R.x + 3 && w.x < R.x + R.w, [down, up] = I.climbs.filter(c => c.kind === 'ladder'), deep = y > R.y + 0.7 && x > L.x && x < L.x + L.w; if (w.hop || w.work) return REST; if (w.climb) return { x: 0, y: w.climb === down && deep ? 1 : -1 };
+  const high = y < R.y - 1.6 && x > R.x + 3.3 && x < R.x + R.w, go = (q, push) => (Math.abs(q - w.x) < 0.3 ? { x: 0, y: push } : { x: Math.sign(q - w.x), y: 0 });
+  if (below && !deep) return go(down.x, -1); if (deep && !below) return above ? { x: -1, y: 0 } : roam(down.x, 1); if (high && !above) return roam(up.x, -1); if (above && !high) return { x: -1, y: 0 }; return roam(x, 0);
+  function roam(q, push) { const dir = Math.sign(q - w.x) || 1; if (Math.abs(q - w.x) < 0.3) return { x: 0, y: push }; const c = I.climbs.find(c => c.kind === 'vine' && c.to === dir && Math.abs(c.x - w.x) < 0.6 && Math.abs(c.foot - w.y) < 0.6 && (q - c.x) * dir > 0); return c ? { x: 0, y: -1 } : { x: dir, y: 0 }; }
+}
+/** Walks to one thing and does what there is to do there. Says whether it worked. */
+export function reach(w, it, step, most = 90) {
+  for (let i = 0; i < most * 60; i++) { if (w.near === it && !w.work && !w.climb && !w.hop && Math.abs(it.x - w.x) < 0.9) { w.act(); for (let k = 0; k < 400 && w.work; k++) step({ x: 0, y: 0 }); return true; } if (Math.abs(it.x - w.x) < 0.3 && w.near && w.near !== it && w.near.kind !== 'raft' && Math.abs(it.y - w.y) < 1.2 && w.can() === 'take') w.act(); step(toward(w, it.x, it.y)); if (w.done || !w.isle) return false; } return false;
+}
+/** One trip: takes what is wanted most for the way, and comes back. want(kind) says how much. */
+export function trip(g, want = () => 1) {
+  const w = g.walk, I = g.isle, step = a => g.step(1 / 60, a), gives = q => (q.left !== undefined ? { tree: 'timber', clay: 'clay', sand: 'sand', spring: 'water', look: 'look', tools: 'tools' }[q.kind] : q.kind), late = () => g.daylight() < w.back() + 25;
+  for (let n = 0; n < 40 && g.phase === 'ashore' && !late(); n++) {
+    const full = w.held.length >= w.room, all = [...I.things, ...I.spots.filter(s => s.left > 0)].filter(q => (q.kind !== 'chest' || w.bar) && (!full || ['look', 'tools'].includes(q.kind))).map(q => [q, want(gives(q)) / (6 + Math.abs(q.x - w.x))]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]); if (!all.length) break; if (!reach(w, all[0][0], step, 60)) break;
+  }
+  for (let i = 0; i < 60 * 120 && g.phase === 'ashore'; i++) { if (w.near?.kind === 'raft' && !w.work) w.act(); step(toward(w, 0.8, I.ground(0.8))); } return g.phase === 'deck';
+}

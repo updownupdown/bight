@@ -25,6 +25,7 @@ export function makeSeaView(v) {
     if (g.phase !== 'deck') return list; list.push({ id: 'line', x: -e - 0.75, y: low - 1.7, r: 38 });
     if (g.canDive()) list.push({ id: 'dive', side: 1, x: e + 0.95, y: 0.95, r: 56, text: 'Dive' }, { id: 'dive', side: -1, x: -e - 0.95, y: 0.95, r: 56, text: 'Dive' });
     if (g.canSail()) list.push({ id: 'sail', first: true, x: 0, y: low - 3.5, wide: 1.5, high: 0.75, text: 'Sail' }); if (g.hour > 17.2) list.push({ id: 'sleep', first: true, x: g.raft.body, y: low - 2.2, wide: 0.9, high: 0.55, text: 'Sleep' });
+    if (g.canLand()) list.push({ id: 'land', x: v.tall ? 0 : -3.4, y: -(v.tall ? 6 : 3.4) * v.base / v.px, r: 52, text: 'Go ashore' });
     const shore = g.ashore(); shore.forEach((kind, i) => { const wide = Math.min(v.W * 0.94, 560) / v.px, off = i - (shore.length - 1) / 2, clear = v.tall ? 0 : (off < 0 ? -1 : 1) * 1.6; list.push({ id: 'fetch', kind, x: off * wide / 5 + clear, y: -(v.tall ? 6.3 : 3.6) * v.base / v.px, r: 34, text: FETCH[kind][0] }); });
     return list;
   };
