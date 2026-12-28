@@ -17,7 +17,7 @@ export const HINTS = [
   { id: 'chop', times: 2, when: s => s.walk?.chop && !s.walk.chop.down, text: () => 'Hold to chop. Let go when the rings meet, and it bites deeper.' },
   { id: 'hold', when: s => (s.d?.near && s.d.near.kind !== 'chest') || (s.walk?.near && !['raft', 'tree'].includes(s.walk.near.kind)), text: s => (s.hands ? 'Hold the button until the ring closes.' : 'Hold your other thumb down until the ring closes.') },
   { id: 'air', when: s => s.d && s.d.way > 4, text: () => 'At the white mark, you have just enough air to get back up.' },
-  { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Tap one in your bag to drop it.') },
+  { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: () => 'Heavy things drag you down. Hold one in your bag to drop it.' },
   { id: 'light', when: s => s.d && pull(s.d) < -2.5, text: () => 'Barrels and floats lift you.' },
   { id: 'climb', when: s => s.d && s.d.y > 5 && !s.d.onLine && (s.d.way > s.d.air * 0.4 || s.d.held.length > 3), text: () => 'The anchor line is the quickest way up.' },
   { id: 'barrel', when: s => s.d?.bell && !s.d.inBell && s.d.air < s.d.breath * 0.6, text: () => 'There is air in the barrel under the raft.' },
@@ -48,6 +48,7 @@ export const HINTS = [
   // ---- on the raft
   { id: 'place', when: s => s.panel === 'build' && (s.ghost || s.squares), text: () => 'Tap the raft to choose where it goes.' },
   { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
+  { id: 'drop', when: s => s.walk && s.walk.held.length >= s.walk.room - 1 && !s.walk.chop, text: () => 'Hold a thing in your bag to put it down.' },
   { id: 'carry', when: s => s.panel === 'chest', text: () => 'Tap a thing to see it. Hold and drag to move it.' },
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
   { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: s => (s.iso ? 'A heavy raft sails slower. More deck carries more.' : 'A heavy raft sails slower. Build it longer, or lash floats under it.') },

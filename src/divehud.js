@@ -2,6 +2,7 @@
 import { clamp } from './util.js';
 import { THINGS, stacks, hasRoom } from './things.js';
 import { depth, gearslot } from './plain.js';
+import { drawPockets } from './bar.js';
 
 /** What the big button would do just now: { id, text, icon | kind, off, fill }. */
 export function mainAct(g) {
@@ -15,9 +16,9 @@ export function mainAct(g) {
 export function drawDive(u, g, o) {
   const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = safe.top, w = tall ? W - safe.left - safe.right - 58 : Math.min(330, W * 0.36);
   const left = Math.max(0, d.air), need = d.way; u.air(x, y, w, { left, full: d.breath, way: need, bell: d.inBell, hit: d.hits.at(-1) });
-  // The bag. A tap on a thing lets go of that very thing.
+  // The bag. Holding on to a thing lets go of that very thing.
   const bag = stacks(d.held), n = d.room, gap = 5, s = Math.min(40, (w + 58 - 14 - gap * n) / (n + 1)), hx = x + w + 58 - s, by = tall ? y + 58 : y + 56, pull = d.pull() - (d.stone ? THINGS.stone.wet : 0);
-  for (let i = 0; i < n; i++) { const it = bag[i], b = { id: `bag${i}`, x: x + i * (s + gap), y: by, w: s, h: s, quick: true }; u.pocket(b.x, b.y, s, it?.kind, o.down === b.id, it?.items.length); if (it) out.push(b); }
+  out.push(...drawPockets(u, bag, n, { x, y: by, w: n * (s + gap) - gap, down: o.down, quick: true, bag: o.bag }));
   // What is in your hand, with the strikes it has left.
   if (d.hand) { gearslot(u, { x: hx, y: by, s, icon: d.hand, glass: true, n: d.hand === 'bar' ? 0 : d.strikes }); if (d.hand !== 'bar') for (let i = 0; i < d.strikes; i++) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(hx + s / 2 + (i - (d.strikes - 1) / 2) * 7, by + s + 6, 2.2, 0, 6.3); c.fill(); } }
   // How deep: a line down the edge, from the surface to the deepest there is.

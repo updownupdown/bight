@@ -47,7 +47,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     it.loose = true; it.pin = 0; it.n = 1; d.held.push(it); d.work = null; say('take', { it });
   }
   function letGo(why = 'drop', it = d.held.at(-1)) {
-    if (!d.held.includes(it)) return; d.held.splice(d.held.indexOf(it), 1); it.x = d.x - d.face * 0.3; it.y = d.y + 0.2; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
+    if (!d.held.includes(it) || THINGS[it.kind].gear) return; d.held.splice(d.held.indexOf(it), 1); it.x = d.x - d.face * 0.3; it.y = d.y + 0.2; it.vx = d.vx * 0.5; it.vy = 0; it.loose = true; it.fresh = 0.8;
     site.things.push(it); say(why, { it });
   }
   d.letGo = letGo; d.dropStone = () => { if (d.stone) dropStone(); };
@@ -87,7 +87,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
     trail(dt); sink(site, dt);
     for (const it of site.fish) school(it, dt); drifters(dt);
     // ---- the end of it
-    if (d.air <= 0) { d.air = 0; if (d.stone) dropStone(); while (d.held.length) { d.dropped.push(d.held.at(-1)); letGo('lost'); } d.done = 'blackout'; }
+    if (d.air <= 0) { d.air = 0; if (d.stone) dropStone(); for (const it of d.held.filter(h => !THINGS[h.kind].gear)) { d.dropped.push(it); letGo('lost', it); } d.done = 'blackout'; }
     else if (d.deepest > 2.5 && d.y < 0.95 && Math.abs(d.x) < half + 0.9 && uy * eff < 0.3) { d.done = 'home'; }
   };
   /** What a spear would reach: a hunter that has come close, or a fish still too far to take by hand. */

@@ -29,6 +29,12 @@ export const THINGS = {
   pewter:  { name: 'Pewter',  wet: 1.5,  dry: 1.2, w: 0.6, h: 0.45, pin: 0.4, bulk: 4 },
   bone:    { name: 'Bone',    wet: 0.4,  dry: 0.4, w: 0.8, h: 0.3, pin: 0.3, bulk: 5 },
   skin:    { name: 'Hunter skin', wet: 0.4, dry: 0.6, w: 0.9, h: 0.3, bulk: 4 },
+  // What you wear or hold. Made once, and never lost: it can't be dropped, and stays with you when the rest sinks.
+  spear:   { name: 'Stone spear', wet: 0, dry: 0.3, w: 1.6, h: 0.3, gear: 'hand' },
+  harpoon: { name: 'Harpoon', wet: 0, dry: 0.4, w: 1.7, h: 0.3, gear: 'hand' },
+  bar:     { name: 'Iron bar', wet: 0, dry: 0.6, w: 1.2, h: 0.3, gear: 'hand' },
+  goggles: { name: 'Goggles', wet: 0, dry: 0.1, w: 0.6, h: 0.4, gear: 'face' },
+  fins:    { name: 'Fins', wet: 0, dry: 0.2, w: 0.8, h: 0.6, gear: 'feet' },
   chest:   { name: 'Locked chest', wet: 9, dry: 4, w: 1, h: 0.7, pin: 2.6 },
   // Your own chest. What you find goes into it, and weighs on the raft where the chest stands.
   box:     { name: 'Chest', wet: 3, dry: 1.2, w: 1.25, h: 0.8, stays: true },
