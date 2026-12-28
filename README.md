@@ -9,6 +9,8 @@ A 2D raft and diving game for phones, at an early stage. What is here is one who
 - **Morning: read and choose.** Drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit.
 - **Sail.** Tap the sail. A raft runs before the wind, and goes well only when the sail is set to it. From the deck you drag the sky to steer and the sail to set it. **From above** you hold a thumb where you want to go and slide along the bottom for the sail. Long, bright streaks on the water are stronger wind. Two fingers zoom.
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better. Leave the line over the stern and pull when it jerks.
+- **Chest.** What you find goes into the chest, twelve kinds or bundles to a chest. Open it to eat, cook, drink, or throw something out. What has no room lies on deck and can slide off. Everything weighs on the raft where the chest stands.
+- **Build.** The build menu shows every piece, what it takes and what you have, and where it would go on the raft. Slide a thumb along the raft to place it. Tap a placed piece to move it or take it apart.
 - **Dive.** A stone takes you down. One thumb swims, a tap with the other takes what is ringed, and a hold lets go of the last thing on your cord. Iron drags you down and barrels lift you. When the dark closes in, you have just enough breath to get up *with what you carry*. Run out and the haul sinks: on a ledge it waits for you, over the deep it is gone.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
@@ -39,7 +41,9 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | `src/raft.js`, `src/things.js` | Balance and cargo, and what everything weighs |
 | `src/tech.js` | The tech tree, as data |
 | `src/above.js` | The sea from above as plain data, in metres and true to scale |
-| `src/draw.js`, `seaview.js`, `aboveview.js`, `treeview.js` | Plain drawings of the dive, the deck, the view from above and the tree |
+| `src/draw.js`, `seaview.js`, `aboveview.js` | Plain drawings of the dive, the deck and the view from above |
+| `src/chestview.js`, `buildview.js`, `treeview.js` | The chest, the build menu and the tech tree. `touch.js` is how a thumb taps and scrolls in them |
+| `src/build.js` | What can be built, as plain data |
 | `src/input.js`, `sound.js`, `main.js` | Thumbs, a little sound, and the loop |
 | `src/bot.js` | A diver that plays by itself, to test the numbers |
 

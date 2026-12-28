@@ -23,7 +23,7 @@ export function makeTree() {
   v.draw = (u, dt) => {
     t.begin(dt); const { W, H, tall, safe } = u, c = u.ctx(), sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#1b2a36'); sky.addColorStop(1, '#0b121a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
     const th = tall ? 62 : 48, foot = th + safe.bottom, top = safe.top + (tall ? 50 : 34), s = v.chosen && step(v.chosen), sw = tall ? W - safe.left - safe.right : Math.min(380, W * 0.43), sh = tall ? Math.min(292, H * 0.42) : H - top - foot - 4; sheet = s ? { x: tall ? safe.left : W - safe.right - sw, y: tall ? H - foot - 8 - sh : top, w: sw, h: sh } : null;
-    area = { x: 0, y: top, w: tall || !s ? W : W - sw - safe.right - 6, h: H - top - foot - 6 - (tall && s ? sh + 6 : 0) };
+    area = { x: tall ? 0 : safe.left - 8, y: top, w: tall ? W : (s ? W - sw - safe.right - 6 : W - safe.right) - safe.left + 8, h: H - top - foot - 6 - (tall && s ? sh + 6 : 0) };
     // Which path, and the way out.
     const path = PATHS.find(p => p.id === v.tab), own = path && STEPS.filter(q => q.path === path.id), title = path ? path.name : 'Within reach', ty = safe.top + (tall ? 20 : 12); u.title(title, safe.left + 8, ty); u.text(path ? `${own.filter(q => g.own(q.id)).length} of ${own.length} are yours` : 'Learn or make next', safe.left + 18 + u.wide(title, 21, 600), ty + 1, { size: 14, tone: 'dim' });
     u.icon('close', W - safe.right - 22, ty, 26); t.spot(W - safe.right - 56, 0, 56 + safe.right, ty + 26, () => 'close');
