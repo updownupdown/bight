@@ -86,7 +86,7 @@ export function makeSite(seed, n = 0, kind = null, trait = null) {
   // Glowing things: some drift, some grow on rock.
   const glows = [], glow = (x, y, grows) => glows.push({ x, y, grows, beat: r.range(0, 6), taken: false });
   for (const l of ledges.slice(0, 2)) glow(mid(l) + 0.6, l.y - 0.3, true); glow(open(3), 0, true); glow(open(2), 0, true); for (const g of glows) if (!g.y) g.y = ground(g.x) - 0.3;
-  for (let i = 0; i < 3 + Math.min(n, 4); i++) { const x = r.range(-26, 26); glow(x, r.range(0.6, 0.95) * Math.min(ground(x), low) - 0.6, false); }
+  for (let i = 0; i < 3 + Math.min(n, 4) + (T.glow || 0); i++) { const x = r.range(-26, 26); glow(x, r.range(0.6, 0.95) * Math.min(ground(x), low) - 0.6, false); }
   // Only to look at: weed, and a shoal of fry that parts around you.
   const weed = []; for (let i = 0; i < 46; i++) { const x = r.range(-30, 30); if (!inside(x) && ground(x) < low + 4 && ground(x) > 1) weed.push({ x, y: ground(x), tall: r.range(0.6, 3.2), lean: r.range(0, 6) }); }
   const fry = [0, 1].map(i => ({ x: r.range(-18, 18), y: deep * (0.3 + 0.25 * i), way: r.chance(0.5) ? 1 : -1, all: Array.from({ length: 16 }, () => [r.range(-1.8, 1.8), r.range(-0.8, 0.8), 0, 0]) }));

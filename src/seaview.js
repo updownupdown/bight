@@ -128,3 +128,12 @@ export function makeSeaView(v) {
   };
   return q;
 }
+
+/** The signs of rare places on the horizon, drawn over whatever drew the rest. Each s has sx and sy from there. */
+export function clueMarks(c, signs, t) {
+  for (const s of signs || []) { const x = s.sx, y = s.sy; if (x == null) continue; c.save();
+    if (s.kind === 'rust' || s.kind === 'shimmer') { const gold = s.kind === 'shimmer', w = 60 + 120 * s.near, h = 7 + 14 * s.near, al = gold ? (0.4 + 0.3 * Math.sin(t * 1.1 + s.bearing)) * (0.5 + 0.5 * s.near) : 0.35 + 0.45 * s.near, q = c.createRadialGradient(0, 0, 0, 0, 0, 1), k = gold ? '214,255,150' : '176,88,46'; q.addColorStop(0, `rgba(${k},${al})`); q.addColorStop(1, `rgba(${k},0)`); c.translate(x, y + h * 0.55); c.scale(w, h); c.fillStyle = q; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); }
+    if (s.kind === 'gulls') { c.strokeStyle = '#2c3a40'; c.lineWidth = 1.7; c.lineCap = 'round'; const z = 3 + 5 * s.near; s.sy = y - 16 - 30 * s.near; for (let i = 0; i < 8; i++) { const a = t * (0.5 + 0.07 * (i % 3)) + i * 0.8, px = x + Math.cos(a) * z * (3 + (i % 3) * 1.6), py = y - 10 - z * 4 + Math.sin(a) * z * 1.3 - (i % 4) * z, f = Math.sin(t * 8 + i) * z * 0.45; c.beginPath(); c.moveTo(px - z, py - f); c.lineTo(px, py); c.lineTo(px + z, py - f); c.stroke(); } }
+    if (s.kind === 'bell') { c.strokeStyle = '#e8d6a6'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const u = (t * 0.22 + i / 3) % 1; c.globalAlpha = (1 - u) * (0.35 + 0.5 * s.near); c.beginPath(); c.ellipse(x, y + 3, 10 + 70 * u, 2 + 9 * u, 0, 0, 6.3); c.stroke(); } }
+    c.restore(); }
+}

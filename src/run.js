@@ -35,7 +35,7 @@ const ERRANDS = ['water', 'timber', 'rock', 'sand', 'clay', 'float'], LAND = 2;
 /** iso: the raft as a floor you walk on. A voyage that has one keeps it, and an older one is given one to match. */
 export function makeRun(seed = 1, saved = null, { iso = false, land = false } = {}) {
   const g = {
-    seed, phase: 'deck', day: 1, hour: DAWN, sea: makeSea(seed), x: 0, y: 0, look: 0, clock: 0, sky: null,
+    seed, phase: 'deck', day: 1, hour: DAWN, sea: makeSea(seed, saved?.seen), x: 0, y: 0, look: 0, clock: 0, sky: null,
     raft: iso && !saved ? settle(makeDeck()) : makeRaft(5.8), bag: [], gear: { hand: null, face: null, feet: null, belt: null }, dive: null, walk: null, isle: null, sail: null, place: null, site: null, sites: new Map(), isles: new Map(), jar: 1, dives: 0,
     fishing: null,
     known: new Set(), made: new Set(STEPS.filter(s => s.start).map(s => s.id)), notes: [], track: [[0, 0]], seen: {}, events: [], last: null, count: { studied: 0, made: 0, fish: 0, hooked: 0 },
@@ -176,7 +176,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   }
 
   g.step = (dt, ask = {}) => {
-    if (g.frail) ask.run = false; g.clock += dt; if (g.asleep) { g.dream(dt * g.asleep.rate); if (g.raft.iso) { g.raft.halt(); g.raft.step(dt); if (g.asleep) g.raft.person.doing = 'sleep'; } return; } g.raft.tired = g.tired;
+    if (g.frail) ask.run = false; g.clock += dt; if (!g.asleep && (g.phase === 'deck' || g.phase === 'sail')) listen(dt); if (g.asleep) { g.dream(dt * g.asleep.rate); if (g.raft.iso) { g.raft.halt(); g.raft.step(dt); if (g.asleep) g.raft.person.doing = 'sleep'; } return; } g.raft.tired = g.tired;
     if (g.phase === 'dive') { g.pass(dt * DIVING); g.dive.step(dt, ask); for (const e of g.dive.events.splice(0)) { g.events.push(e); const n = HURTS[e.type]; if (n && g.harm(n)) g.dive.done ||= 'faint'; } if (g.dive.done) { const out = g.dive.done === 'blackout' && g.harm(1 / 3); climbOut(); if (out || g.last.why === 'faint') g.swoon(); } }
     else if (g.phase === 'ashore') afoot(dt, ask);
     else if (g.phase === 'sail') underSail(dt, ask);
@@ -245,6 +245,14 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
 
   // ---- what you make of the sky
   /** Marks a sign on the chart: a line from here, the way it was seen. Whether it means anything is for you to say. */
+  /** The signs of rare places, by what gives them away. */
+  const RARE = new Set(['rust', 'gulls', 'bell', 'shimmer']), told = new Map(); let ears = 0;
+  /** Whether you have found a place that gives itself away like this before, and which it was. */
+  g.reads = kind => Object.values(g.seen).map(p => TRAITS[p.trait]).find(t => t?.sign === kind)?.name || null;
+  /** Now and then you look up: a sign of a rare place is told once a day, and a bell goes on tolling while you are near enough. */
+  function listen(dt) {
+    if ((ears -= dt) > 0) return; ears = 1; for (const s of g.signs()) { if (!RARE.has(s.kind) || s.place === g.place) continue; const t = g.clock, bell = s.kind === 'bell', was = told.get(s.id), side = Math.sin((s.bearing - (g.sail ? g.sail.heading : g.look)) * Math.PI / 180) * 5; if (was?.day !== g.day) { told.set(s.id, { day: g.day, at: t }); say(bell ? 'tolls' : 'clue', { sign: s, first: true, it: { x: side } }); } else if (bell && t - was.at > 24 - 12 * s.near) { was.at = t; say('tolls', { sign: s, it: { x: side } }); } }
+  }
   g.marked = sign => g.notes.some(n => n.day === g.day && n.id === sign.id && Math.hypot(n.x - g.x, n.y - g.y) < 1.5);
   g.note = sign => { if (g.marked(sign)) return false; g.notes.push({ day: g.day, hour: g.hour, x: g.x, y: g.y, bearing: sign.bearing, kind: sign.kind, id: sign.id }); say('noted', { sign }); return true; };
   g.lines = () => g.notes.filter(n => own('log') || n.day >= g.day - 1);

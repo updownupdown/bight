@@ -33,6 +33,7 @@ export const HINTS = [
   { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
   { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
   { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above || (s.iso && !s.watch) ? 'Turn the wheel to steer.' : 'Drag the sky to steer.') },
+  { id: 'clue', text: () => 'Rare places give themselves away. Follow the sign, or mark it from the mast.' },
   { id: 'weak', times: 3, text: () => 'You are weak. Eat, drink and sleep.' },
   // ---- fishing
   { id: 'cast', when: s => ['ready', 'load'].includes(s.fish?.stage), text: () => 'Your thumb tips the rod. Bring it back, then swing it forward to cast.' },

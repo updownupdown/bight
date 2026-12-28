@@ -1,7 +1,7 @@
 // The sea seen from above: where things lie, how the wind blows, what gives a place away, and how the raft sails.
 // No drawing here. x is miles east, y is miles north, bearings are degrees clockwise from north.
 import { clamp, lerp, ramp, seeded } from './util.js';
-import { traitFor } from './places.js';
+import { TRAITS, rareFor, traitFor } from './places.js';
 
 export const CELL = 7, NEAR = 1.1, HOURS = 1 / 6;       // miles between places, how near counts as there, hours that pass in a second under sail
 export const turn = a => ((a % 360) + 540) % 360 - 180;   // the short way round, -180 to 180
@@ -13,14 +13,18 @@ export const METRES = 40, SIZE = { island: 32, shoal: 45, wreck: 18, town: 36 },
 const SKY = 26;   // empty clouds come round again after so many miles
 export const PLACES = { island: 'Island', shoal: 'Shallows', wreck: 'Wreck', town: 'Drowned houses' };
 
-export function makeSea(seed) {
+/** known: places of this voyage that were found already, by key. They stay as they were found, however the sea is laid out since. */
+export function makeSea(seed, known = {}) {
   const cells = new Map(), r0 = seeded(mix(seed, 77)), blows = r0.range(0, 360), first = blows + r0.range(-18, 18), isle = blows + r0.pick([-1, 1]) * r0.range(48, 62), at = (b, d) => [Math.sin(rad(b)) * d, Math.cos(rad(b)) * d];
   const make = (key, kind, x, y, trait) => { const n = Math.min(8, Math.floor(Math.hypot(x, y) / RING)), s = mix(seed, Math.round(x * 100), Math.round(y * 100)) % 1e6; return { key, kind, trait: trait || traitFor(kind, n, (s % 997) / 997), x, y, n, seed: s }; };
   // Two places are always there to begin with: a wreck before the wind, and an island off to one side.
   const start = [make('first', 'wreck', ...at(first, 3.9), 'coaster'), make('isle', 'island', ...at(isle, 8.6), 'green')];
+  // And one rare place not too far, so that you soon meet a sign you can't read yet.
+  const [rx, ry] = at(first + r0.pick([-1, 1]) * r0.range(25, 50), r0.range(15, 18)), odd = rareFor(1, r0.next()); if (known.rare || !Object.values(known).some(q => Math.hypot(q.x - rx, q.y - ry) < 5)) start.push(make('rare', TRAITS[odd].kind, rx, ry, odd));
+  const rare = (k, x, y, q) => { const t = rareFor(Math.min(8, Math.floor(Math.hypot(x, y) / RING)), q); return make(k, TRAITS[t].kind, x, y, t); };
   const cell = (i, j) => {
-    const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next();
-    const p = r.chance(0.92) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? make(k, q < 0.32 ? 'island' : q < 0.6 ? 'shoal' : q < 0.82 ? 'wreck' : 'town', x, y) : null; cells.set(k, p); return p;
+    const k = `${i},${j}`; if (cells.has(k)) return cells.get(k); const r = seeded(mix(seed, i, j)), x = (i + r.range(-0.36, 0.36)) * CELL, y = (j + r.range(-0.36, 0.36)) * CELL, q = r.next(), was = known[k];
+    const p = was ? make(k, was.kind, was.x, was.y, was.trait) : r.chance(0.94) && !start.some(s => Math.hypot(s.x - x, s.y - y) < 6) && Math.hypot(x, y) > 7 ? (q > 0.9 ? rare(k, x, y, r.next()) : make(k, q < 0.32 ? 'island' : q < 0.64 ? 'shoal' : q < 0.78 ? 'wreck' : 'town', x, y)) : null; cells.set(k, p); return p;
   };
   return {
     seed, blows,
@@ -55,15 +59,18 @@ export const squallAt = (day, x, y, hour, clock) => Math.max(0, ...cloudsAt(day,
 
 /** Everything on the horizon that means something, or seems to. Reading it is up to the player.
  *  By day: land itself, cloud that stays put over an island, paler water over shallows. Birds leave land at dawn and go back at dusk.
+ *  A rare place has its own: rust that runs downwind, gulls that circle at midday, a bell from dusk to dawn, a shimmer by night.
  *  By night: glow over shallow water. Among them drift clouds that mean nothing. */
 export function signsAt(sea, x, y, hour, day, sight = 1, clock = 0) {
   const see = sight * (day.rain ? 0.55 : 1), light = hour > 5.4 && hour < 18.8, out = [], wind = windAt(day, hour);
   for (const p of sea.near(x, y, 13 * see)) {
-    const far = Math.hypot(p.x - x, p.y - y), b = bearing(p.x - x, p.y - y), add = (kind, reach, more) => { if (far < reach * see && far > 0.5) out.push({ id: `${kind} ${p.key}`, kind, bearing: b, near: 1 - far / (reach * see), far, place: p, true: true, ...more }); };
+    const far = Math.hypot(p.x - x, p.y - y), b = bearing(p.x - x, p.y - y), add = (kind, reach, more) => { if (far < reach * see && far > 0.5) out.push({ id: `${kind} ${p.key}`, kind, bearing: b, near: 1 - far / (reach * see), far, place: p, true: true, ...more }); }, own = TRAITS[p.trait]?.sign;
     if (light) {
       if (p.kind === 'island') { add('land', 3.6); if (!day.rain) add('cloud', 11.5); if (hour < 9.5) add('birds', 8, { way: 'from' }); if (hour > 15.5) add('birds', 8, { way: 'to' }); }
       add('pale', 5);
-    } else if (p.kind !== 'island') add('glow', 9); else add('surf', 5);
+    } else if (own !== 'shimmer' && p.kind !== 'island') add('glow', 9); else if (p.kind === 'island') add('surf', 5);
+    // The rare ones each have a sign that nothing else has.
+    if (own === 'rust' && light) add('rust', 10); if (own === 'gulls' && hour > 9 && hour < 16) add('gulls', 10); if (own === 'shimmer' && !light) add('shimmer', 13); if (own === 'bell' && (hour < 7.5 || hour > 17)) add('bell', 10 / see);
   }
   // Empty clouds go with the wind, so they slide along the horizon.
   if (light) for (const c of cloudsAt(day, x, y, hour, clock)) if (c.far < 11.5 * see && c.far > 1.2) out.push({ id: c.id, kind: c.squall ? 'squall' : 'cloud', bearing: bearing(c.x - x, c.y - y), near: 0.7 * (1 - c.far / 11.5), far: c.far, true: false, heap: c.heap });

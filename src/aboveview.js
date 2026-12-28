@@ -7,7 +7,7 @@ import { above } from './above.js';
 import { TRAITS } from './places.js';
 import { north, windrose } from './plain.js';
 import { PLACES, bearing, turn, METRES as M } from './sea.js';
-const KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6', squall: '#9fb0ba' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf', squall: 'squall' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' }, LONG = { land: 160, pale: 240, birds: 400, cloud: 520, glow: 400, surf: 240, squall: 300 };
+const KIND = { cloud: '#e9ecdf', land: '#a9d3a0', birds: '#e3b9a0', pale: '#8fe0cf', glow: '#8cffcd', surf: '#cfd9e6', squall: '#9fb0ba', rust: '#c98a5c', gulls: '#f2f1e6', bell: '#e8d6a6', shimmer: '#d8ff9a' }, SAY = { cloud: 'cloud', land: 'land', birds: 'birds', pale: 'pale water', glow: 'glow', surf: 'surf', squall: 'squall', rust: 'rust', gulls: 'gulls', bell: 'bell', shimmer: 'shimmer' }, SPOT = { island: '#a9d3a0', shoal: '#8fe0cf', wreck: '#d39a63', town: '#c7b3e6' }, LONG = { land: 160, pale: 240, birds: 400, cloud: 520, glow: 400, surf: 240, squall: 300, rust: 400, gulls: 400, bell: 400, shimmer: 480 };
 const rad = a => a * Math.PI / 180;
 
 export function makeAboveView() {
@@ -35,7 +35,7 @@ export function makeAboveView() {
   v.draw = (c, dt) => {
     v.clock += dt; const A = v.data = above(g), a = rad(A.raft.heading);
     if (v.live) { const lead = 26 / v.s * (v.H > v.W ? 1 : 1.6), k = 1 - Math.exp(-dt * 3); v.x += (A.raft.x + Math.sin(a) * lead - v.x) * k; v.y += (A.raft.y + Math.cos(a) * lead - v.y) * k; }
-    if (v.paint?.(c, A, v)) over(c, A, v); else plain(c, A, v); words(c, v, A);
+    if (v.paint?.(c, A, v)) over(c, A, v); else plain(c, A, v); clues(c, A, v); words(c, v, A);
   };
   return v;
 }
@@ -52,6 +52,17 @@ const mix = (a, b, t) => a.map((q, i) => Math.round(q + (b[i] - q) * t)), rgb = 
 function over(c, A, v) {
   const [rx, ry] = v.at(A.raft.x, A.raft.y), n = A.night; for (const d of A.drift) { const [x, y] = v.at(d.x, d.y); if (Math.hypot(d.x - A.raft.x, d.y - A.raft.y) < A.raft.reach) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1.5; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, Math.max(13, 1.8 * v.s), 0, 6.3); c.stroke(); c.setLineDash([]); } if (A.hook?.it === d.it) { c.strokeStyle = '#d9c79c'; c.lineWidth = 1.5; line(c, rx, ry, x, y); } }
   raftAbove(c, A.raft, rx, ry, v.s, v.clock, A.wind, [1 - 0.28 * n, 1 - 0.42 * n, 1 - 0.52 * n]);
+}
+/** The signs of rare places: a rust stain that runs downwind, gulls that circle, a bell's rings that pass the raft, a shimmer by night. */
+function clues(c, A, v) {
+  const s = v.s, t = v.clock, [rx, ry] = v.at(A.raft.x, A.raft.y); for (const k of A.clues || []) {
+    const [x, y] = v.at(k.x, k.y), a = rad(k.to), dx = Math.sin(a), dy = -Math.cos(a), seen = clamp(k.near * 3, 0, 1); c.save();
+    if (k.kind === 'rust') { const L = 320 * s, r = seeded(k.seed); for (let i = 0; i < 26; i++) { const u = (i + r.next()) / 26, w = (5 + 34 * u) * s, off = (r.next() - 0.5) * w * 0.7, q = c.createRadialGradient(0, 0, 0, 0, 0, 1), al = 0.34 * (1 - u) ** 0.8 * seen; q.addColorStop(0, `rgba(168,84,44,${al})`); q.addColorStop(1, 'rgba(168,84,44,0)'); const px = x + dx * L * u - dy * off, py = y + dy * L * u + dx * off; if (px < -w * 2 || px > v.W + w * 2 || py < -w * 2 || py > v.H + w * 2) { r.next(); continue; } c.save(); c.translate(px, py); c.rotate(a); c.scale(w * 0.62, 24 * s * (0.7 + 0.6 * r.next())); c.fillStyle = q; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); c.restore(); } }
+    if (k.kind === 'shimmer') { const w = 60 * s, al = (0.16 + 0.12 * Math.sin(t * 1.1 + k.seed)) * seen + 0.05, q = c.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, `rgba(226,255,150,${al * 2})`); q.addColorStop(0.4, `rgba(150,255,170,${al})`); q.addColorStop(1, 'rgba(150,255,170,0)'); c.fillStyle = q; dot(c, x, y, w); }
+    if (k.kind === 'bell') { const b = Math.atan2(y - ry, x - rx), p = (t * 0.16) % 1; c.strokeStyle = '#f0dfae'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { const u = (p + i / 3) % 1, d = 190 - 150 * u, R = 90 + 60 * u; c.globalAlpha = Math.sin(u * Math.PI) * (0.35 + 0.55 * k.near); c.beginPath(); c.arc(rx + Math.cos(b) * (d + R * 0.2), ry + Math.sin(b) * (d + R * 0.2), R * 0.5, b + Math.PI - 0.8, b + Math.PI + 0.8); c.stroke(); } }
+    if (k.kind === 'gulls') { c.strokeStyle = '#f2f1e6'; c.lineCap = 'round'; c.lineWidth = 1.7; const bird = (px, py, i, al) => { if (px < -20 || px > v.W + 20 || py < -20 || py > v.H + 20) return; const f = 2.2 + 1.6 * Math.sin(t * 7 + i); c.globalAlpha = al; c.beginPath(); c.moveTo(px - 5, py - f); c.lineTo(px, py); c.lineTo(px + 5, py - f); c.stroke(); }; for (let i = 0; i < 9; i++) { const q = t * (0.35 + 0.05 * (i % 3)) + i * 0.72, R = (9 + 5 * (i % 4)) * s; bird(x + Math.cos(q) * R, y + Math.sin(q) * R * 0.8, i, 0.9); } for (let i = 0; i < 6; i++) { const u = 1 - ((t * 0.03 + i / 6) % 1), q = k.seed + i * 1.05; bird(x + Math.cos(q) * u * 330 * s, y + Math.sin(q) * u * 330 * s, i + 20, Math.min(1, u * 5, (1 - u) * 6) * 0.8); } }
+    c.restore();
+  }
 }
 /** The sea and all that is on it, to scale. */
 function plain(c, A, v) {

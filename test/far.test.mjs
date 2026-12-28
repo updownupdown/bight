@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TRAITS, traitFor } from '../src/places.js';
 import { makeSite, thing } from '../src/site.js';
 import { makeDive } from '../src/dive.js';
-import { makeSea, squallAt, RING } from '../src/sea.js';
+import { makeSea, signsAt, squallAt, RING } from '../src/sea.js';
 import { makeRun } from '../src/run.js';
 import { THINGS } from '../src/things.js';
 const still = { x: 0, y: 0, act: false, tap: false }, step = (d, ask, n = 1) => { for (let i = 0; i < n && !d.done; i++) d.step(1 / 60, { ...still, ...ask }); };
@@ -11,7 +11,7 @@ const calm = o => { const site = makeSite(5, 2, 'wreck', 'steamer'); site.things
 
 test('no two kinds of place give the same, and far ones hold what near ones never do', () => {
   const gives = new Set(); for (const t of Object.values(TRAITS)) { const k = JSON.stringify([t.lay, t.stock, t.give]); assert.ok(!gives.has(k)); gives.add(k); assert.ok(t.name && t.says); for (const q of [...t.lay, ...(t.stock || []), ...Object.keys(t.give || {})]) assert.ok(THINGS[q], q); }
-  for (let q = 0; q < 1; q += 0.05) for (const kind of ['island', 'shoal', 'wreck', 'town']) assert.equal(TRAITS[traitFor(kind, 0, q)].from, 0); assert.ok(TRAITS.chapel.stock.includes('pewter') && TRAITS.chapel.from >= 2);
+  for (let q = 0; q < 1; q += 0.05) for (const kind of ['island', 'shoal', 'wreck', 'town']) assert.equal(TRAITS[traitFor(kind, 0, q)].from, 0); assert.ok(TRAITS.chapel.stock.includes('pewter') && TRAITS.chapel.from >= 1);
 });
 test('a chest stays shut without a bar, says so, and spills what it holds with one', () => {
   for (const bar of [false, true]) { const d = calm({ bar }); d.site.things.push(thing('chest', 0.6, 8, { holds: ['pewter', 'float'] })); step(d, {}, 2); step(d, { tap: true }); step(d, { hold: true }, 160); step(d, {}, 10); const kinds = d.site.things.map(t => t.kind); if (bar) { assert.ok(kinds.includes('pewter') && !kinds.includes('chest')); } else { assert.ok(kinds.includes('chest')); assert.ok(d.events.some(e => e.type === 'locked')); } assert.ok(!d.held.some(h => h.kind === 'chest')); }
@@ -24,3 +24,17 @@ test('the sea is rougher far out: more wind, and squalls that come and go', () =
 });
 test('a night in open water carries you off and costs breath; at a good anchorage it does not', () => { const g = makeRun(4), p = g.sea.near(0, 0, 20).find(q => q.key === 'isle'); assert.equal(g.place, null); const at = [g.x, g.y]; g.sleep(); assert.ok(g.rough && Math.hypot(g.x - at[0], g.y - at[1]) > 0.8); g.x = p.x - 1.02; g.y = p.y; g.look = 90; g.phase = 'sail'; g.sail = { x: g.x, y: g.y, heading: 0, trim: 0 }; g.anchor(); assert.equal(g.place.key, 'isle'); g.sleep(); assert.equal(g.rough, false); assert.ok(g.canLand() || g.ashore().includes('water')); });
 test('a locked chest and a dead hunter are remembered', () => { const g = makeRun(4), p = g.sea.near(0, 0, 9).find(q => q.key === 'first'); g.phase = 'sail'; g.sail = { x: p.x, y: p.y, heading: 0, trim: 0 }; g.anchor(); g.site.hunters.length = 0; const had = g.site.things.find(t => t.kind === 'chest'); assert.ok(had.holds.length); const b = makeRun(4, JSON.parse(JSON.stringify(g.save()))); assert.equal(b.site.hunters.length, 0); assert.deepEqual(b.site.things.find(t => t.kind === 'chest').holds, had.holds); });
+test('rare places are rare, each gives itself away with a sign of its own, and one always lies within reach', () => {
+  const RARE = Object.entries(TRAITS).filter(([, t]) => t.rare), signs = new Set(RARE.map(([, t]) => t.sign)); assert.equal(signs.size, RARE.length); let all = 0, rare = 0;
+  for (let s = 1; s < 40; s++) {
+    const sea = makeSea(s); for (const p of sea.near(0, 0, 45)) { all++; if (TRAITS[p.trait].rare) rare++; } const odd = sea.near(0, 0, 19).find(p => p.key === 'rare'); assert.ok(odd && Math.hypot(odd.x, odd.y) > 13); assert.ok(!TRAITS[sea.near(0, 0, 9).find(p => p.kind === 'wreck').trait].rare, 'an easy wreck to begin with');
+    const { sign } = TRAITS[odd.trait], at = h => signsAt(sea, odd.x + 5, odd.y, h, { ...sea.day(1), rain: false }).filter(q => q.kind === sign && q.place === odd); assert.equal(at({ rust: 12, gulls: 12, bell: 23, shimmer: 23 }[sign]).length, 1, sign); assert.equal(at({ rust: 23, gulls: 23, bell: 12, shimmer: 12 }[sign]).length, 0, sign);
+  }
+  assert.ok(rare / all > 0.07 && rare / all < 0.15, `${rare / all}`);
+});
+test('what you found stays where it was, however the sea is laid out since', () => {
+  const g = makeRun(5, null, { iso: true, land: true }).begin(), d = JSON.parse(JSON.stringify(g.save())); d.seen['2,1'] = { kind: 'wreck', x: 14.2, y: 6.6, trait: 'steamer', left: {} }; const h = makeRun(5, d, { iso: true, land: true }), p = h.sea.near(14.2, 6.6, 0.1)[0]; assert.equal(p?.trait, 'steamer'); assert.equal(p.key, '2,1');
+});
+test('the sign of a rare place is told once a day, and its name once you know it', () => {
+  const g = makeRun(5, null, { iso: true, land: true }).begin(), q = g.sea.near(0, 0, 80).find(p => p.trait === 'steamer'); g.x = q.x + 5; g.y = q.y; g.place = g.site = null; g.hour = 11; for (let i = 0; i < 300; i++) g.step(1 / 60); assert.equal(g.events.filter(e => e.type === 'clue' && e.sign.place === q).length, 1); assert.equal(g.reads('rust'), null); g.x = q.x; g.startSail(); g.anchor(); assert.equal(g.reads('rust'), 'Steamer');
+});

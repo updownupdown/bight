@@ -10,7 +10,7 @@ import { makeDeep } from './iso/deep.js';
 import { landAt } from './landview.js';
 import { makeDeckView, drawDeckHud, deckAct, deckActs } from './deckview.js';
 import { above as seen } from './above.js';
-import { makeSeaView } from './seaview.js';
+import { makeSeaView, clueMarks } from './seaview.js';
 import { FAR, makeInput, REACH } from './input.js';
 import { makeSound } from './sound.js';
 import { SHOW_TREE, STEPS, step as techStep } from './tech.js';
@@ -34,7 +34,7 @@ import { makePictures } from './iso/portrait.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -175,7 +175,8 @@ function turnWheel(x, y) {
   if (g.phase !== 'sail') return; if (helm.part === 'sail') { g.trim = g.sail.trim = clamp(helm.from + (x - helm.x) / 78, -1, 1); if (Math.abs(x - helm.x) > 20) hints.learn('trim'); return; }
   const a = angle(x, y), by = ((a - helm.at + 540) % 360) - 180; helm.at = a; spun += by; helm.far += Math.abs(by); g.sail.want = (g.sail.want + by * 1.5 + 360) % 360; if (helm.far > 8) hints.learn('steer');
 }
-const SIGHT = { land: 'ashore', birds: 'ashore', cloud: 'spyglass', pale: 'goggles', glow: 'goggles', surf: 'ashore', squall: 'spyglass' };
+const SIGHT = { land: 'ashore', birds: 'ashore', cloud: 'spyglass', pale: 'goggles', glow: 'goggles', surf: 'ashore', squall: 'spyglass', rust: 'goggles', gulls: 'goggles', bell: 'goggles', shimmer: 'goggles' };
+const CLUE = { rust: 'Rust on the water.', gulls: 'Gulls, circling over open sea.', bell: 'A bell, far off.', shimmer: 'The water shimmers, far off.' }, clue = s => `${CLUE[s.kind]}${g.reads(s.kind) ? ` ${g.reads(s.kind)}.` : ''}`;
 function drawWheel() {
   // Round the rim: what is in sight, and what you marked from about here within the last day.
   const s = g.sail, A = seen(g), marks = [...A.places.map(p => ({ at: Math.atan2(p.x - A.raft.x, p.y - A.raft.y) * 180 / Math.PI, icon: p.kind === 'island' ? 'ashore' : 'goggles' })), ...A.notes.filter(n => n.age < 1 && Math.hypot(n.x - A.raft.x, n.y - A.raft.y) < 80).map(n => ({ at: n.bearing, icon: SIGHT[n.kind] || 'spyglass' }))].filter((m, i, all) => !all.slice(0, i).some(q => Math.abs(((q.at - m.at + 540) % 360) - 180) < 12));
@@ -235,7 +236,7 @@ function piecesAt(id, x, y) {
   if (best) { const from = r.under.includes(best) ? 'under' : 'deck'; r.take(best); drag = { id, it: best, from, home: best.x, x, y, x0: x, y0: y, t: 0, far: 0 }; return true; } return false;
 }
 /** You point at something in the sky or on the horizon. */
-function sighted(x, y) { const s = (view.sea.signs || []).filter(s => Math.abs(s.sx - x) < 46 && Math.abs(s.sy - y) < 60).sort((a, b) => Math.hypot(a.sx - x, a.sy - y) - Math.hypot(b.sx - x, b.sy - y))[0]; if (!s) return; if (g.note(s)) { hints.learn('mark'); gain(null, 1, 'map'); } tell({ cloud: 'Cloud', land: 'Land', birds: 'Birds', pale: 'Pale water', glow: 'Glow', surf: 'Surf', squall: 'Squall' }[s.kind], 1.4); }
+function sighted(x, y) { const s = (view.sea.signs || []).filter(s => Math.abs(s.sx - x) < 46 && Math.abs(s.sy - y) < 60).sort((a, b) => Math.hypot(a.sx - x, a.sy - y) - Math.hypot(b.sx - x, b.sy - y))[0]; if (!s) return; if (g.note(s)) { hints.learn('mark'); gain(null, 1, 'map'); } tell(CLUE[s.kind] ? clue(s) : { cloud: 'Cloud', land: 'Land', birds: 'Birds', pale: 'Pale water', glow: 'Glow', surf: 'Surf', squall: 'Squall' }[s.kind], 1.4); }
 
 // ---- carrying things about on the raft
 const dragAt = () => [drag.x, drag.y - Math.min(62, 16 + Math.hypot(drag.x - drag.x0, drag.y - drag.y0) * 0.6)];   // it floats above the thumb, so you can see where it goes
@@ -295,7 +296,7 @@ function hear() {
     if (T === 'hooked') gain(kind); if (T === 'nibble') buzz(12); if (T === 'bite') buzz([45, 40, 45]); if (T === 'run') buzz(60); if (T === 'strain') buzz(30); if (T === 'landed') { buzz(35); gain('fish', e.n); if (e.bones) gain('bone', e.bones); hints.learn('cast', 'bob', 'strike', g.fishing.pole === 'reel' ? 'reel' : 'lift'); save(); } if (T === 'snapped') tell('The line snapped.', 1.8); if (T === 'slipped') tell('It got away.', 1.5); if (T === 'early') tell('Too early.', 1.3); if (T === 'fled') tell('Too wild. It fled.', 1.5); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', e.n); if (T === 'toss' && kind && !chest.open) gain(kind, -1);
     if (T === 'nowood') tell('No timber to burn.', 1.8); if (T === 'no' && e.why === 'room') tell('No room in the bag.', 1.8); if (T === 'no' && e.why === 'last') tell('You need one chest.', 1.8); if (T === 'squall') tell('Squall!', 2, true); if (T === 'near') tell(TRAITS[e.place.trait].says, 4, true);
     if (T === 'anchored') tell(e.place ? TRAITS[e.place.trait].name : 'Too deep to dive here.', 2, true);
-    if (T === 'weak') hints.poke('weak'); if (T === 'dawn' && e.rough) tell('No anchor held you. You drifted.', 3.4, true);
+    if (T === 'weak') hints.poke('weak'); if ((T === 'clue' || T === 'tolls') && e.first) { tell(clue(e.sign), 3.4); hints.poke('clue'); } if (T === 'dawn' && e.rough) tell('No anchor held you. You drifted.', 3.4, true);
     if (['fetched', 'home', 'blackout', 'anchored', 'cooked', 'boiled', 'ate', 'drank'].includes(T)) save();
   }
 }
@@ -326,7 +327,7 @@ function topRow() {
   kit.top = q.low + 6; if (!g.asleep) buttons.push(...q.out.filter(b => b.id !== 'wear:hand' || g.phase === 'deck'));
 }
 /** Up the mast: a ring round each sign you can still mark, and a gold one round those on your map. */
-function signRings() { for (const s of view.sea.signs || []) { const on = g.marked(s), r = on ? 20 : 23 + 1.5 * Math.sin(view.clock * 3); cx.strokeStyle = '#0c111980'; cx.lineWidth = 4; cx.beginPath(); cx.arc(s.sx, s.sy, r, 0, 6.3); cx.stroke(); cx.strokeStyle = on ? '#f2c46d' : '#fff'; cx.lineWidth = 2; if (!on) cx.setLineDash([5, 6]); cx.beginPath(); cx.arc(s.sx, s.sy, r, 0, 6.3); cx.stroke(); cx.setLineDash([]); if (on) kit.icon('map', s.sx + r * 0.75, s.sy - r * 0.75, 17, 'gold'); } }
+function signRings() { clueMarks(cx, view.sea.signs, view.clock); for (const s of view.sea.signs || []) { const on = g.marked(s), r = on ? 20 : 23 + 1.5 * Math.sin(view.clock * 3); cx.strokeStyle = '#0c111980'; cx.lineWidth = 4; cx.beginPath(); cx.arc(s.sx, s.sy, r, 0, 6.3); cx.stroke(); cx.strokeStyle = on ? '#f2c46d' : '#fff'; cx.lineWidth = 2; if (!on) cx.setLineDash([5, 6]); cx.beginPath(); cx.arc(s.sx, s.sy, r, 0, 6.3); cx.stroke(); cx.setLineDash([]); if (on) kit.icon('map', s.sx + r * 0.75, s.sy - r * 0.75, 17, 'gold'); } }
 function hud(dt) {
   buttons = []; kit.use(cx, { W, H, tall: view.tall });
   if (view.flash > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, view.flash)})`; cx.fillRect(0, 0, W, H); }
