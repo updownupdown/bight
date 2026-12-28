@@ -15,6 +15,6 @@ export const PIECES = [
   // gone: no longer built, but an old voyage may have one, and can take it apart.
   { id: 'iron', tab: 'raft', name: 'Iron keel', how: 'under', kind: 'iron', cost: { iron: 1, cord: 1 }, gone: true, does: 'Weight hung low. The raft sits deeper, and leans less.' },
   { id: 'box', tab: 'deck', name: 'Chest', how: 'deck', kind: 'box', cost: { timber: 3, cord: 1 }, does: 'Twelve more places for what you find.' },
-  ...STEPS.filter(s => s.now && !s.start && s.id !== 'bundles').map(s => ({ id: s.id, step: s.id, tab: KIND[s.id] ? 'deck' : s.path === 'raft' ? 'raft' : 'gear', icon: s.id, name: s.name, how: KIND[s.id] ? 'deck' : 'gear', kind: KIND[s.id], cost: Object.fromEntries(Object.entries(s.build).map(([k, n]) => [k === 'glass' ? 'float' : k, n])), does: s.does, once: true })),
+  ...STEPS.filter(s => s.now && !s.start && s.id !== 'bundles').map(s => ({ id: s.id, step: s.id, tab: KIND[s.id] ? 'deck' : s.path === 'raft' ? 'raft' : 'gear', icon: s.id, name: s.name, how: KIND[s.id] ? 'deck' : 'gear', kind: KIND[s.id], gives: s.gives, cost: Object.fromEntries(Object.entries(s.build).map(([k, n]) => [k === 'glass' ? 'float' : k, n])), does: s.does, once: !s.many })),
 ];
 export const piece = id => PIECES.find(p => p.id === id);

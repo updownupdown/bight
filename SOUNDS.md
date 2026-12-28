@@ -15,6 +15,7 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [Fire_Wood_Crackle_Dry](https://freesound.org/s/418274/) | 29chaza | CC0 1.0 | fire |
 | [Chuck-will's-widow](https://freesound.org/s/240131/) | 48deakins | CC0 1.0 | nightjar |
 | [Crack_of_branch](https://freesound.org/s/144890/) | Adam_N | CC0 1.0 | creak, ropes, open, cracking, lash, groan, eaten, draw, fling, hand, tow |
+| [Squelch_4](https://freesound.org/s/148972/) | Adam_N | CC0 1.0 | popped |
 | [Thud_metallic_1](https://freesound.org/s/164220/) | Adam_N | CC0 1.0 | metal, pry, rear |
 | [Crack of branch 3](https://freesound.org/s/164472/) | Adam_N | CC0 1.0 | breakopen, cracking, pry, bitten, eaten |
 | [Water splash 4](https://freesound.org/s/164591/) | Adam_N | CC0 1.0 | bite |
@@ -82,22 +83,25 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [evening_rain](https://freesound.org/s/91113/) | Fasolt | CC0 1.0 | rain |
 | [Waves 001](https://freesound.org/s/363118/) | FractalStudios | CC0 1.0 | wake |
 | [Water splash & drops 2](https://freesound.org/s/386440/) | giddster | CC0 1.0 | float, haul, lift, strike, anchor, over, plop, slap, surface |
-| [SFX_Steps_Gravel_Run](https://freesound.org/s/401346/) | GiocoSound | CC0 1.0 | stone, dig, climb, rock |
+| [SFX_Steps_Gravel_Run](https://freesound.org/s/401346/) | GiocoSound | CC0 1.0 | stone, dig, climb, rock, cloud |
 | [Small Splash (field recording walk with daughter - rec 3)](https://freesound.org/s/425140/) | gis_sweden | CC0 1.0 | dart, lift |
 | [Bathtub Submerge](https://freesound.org/s/322391/) | Glitchedtones | CC0 1.0 | plunge, surface |
 | [wings2](https://freesound.org/s/240469/) | Godowan | CC0 1.0 | flutter |
 | [wings](https://freesound.org/s/240476/) | Godowan | CC0 1.0 | flutter |
-| [splat2](https://freesound.org/s/361030/) | gprosser | CC0 1.0 | fishy, mud, kill, pierce |
-| [Tapping on Desk](https://freesound.org/s/250139/) | Hephaestus | CC0 1.0 | anchor, board, knock, sailup, slap, step, latch, metal, open, shut, stone, stow, breakopen, chop, chopwell, felled, lash, pry, climb, grass, mud, sand, heart, bitten, kill, dark, flare, rammed, eaten, pierce, glance, lodged, torn, no |
+| [splat2](https://freesound.org/s/361030/) | gprosser | CC0 1.0 | fishy, mud, kill, pierce, popped |
+| [Tapping on Desk](https://freesound.org/s/250139/) | Hephaestus | CC0 1.0 | anchor, board, knock, sailup, slap, step, latch, metal, open, shut, stone, stow, breakopen, chop, chopwell, felled, lash, pry, climb, grass, mud, sand, heart, bitten, kill, dark, flare, rammed, eaten, pierce, glance, lodged, torn, popped, cloud, no |
 | [ThunderRoll03](https://freesound.org/s/96079/) | higginsdj | CC0 1.0 | thunder |
 | [footsteps in a water puddle](https://freesound.org/s/249911/) | hintringer | CC0 1.0 | mud, wade |
 | [220814_010 Night Sounds.WAV](https://freesound.org/s/647300/) | hotemogf | CC0 1.0 | crickets |
 | [great_tit](https://freesound.org/s/429156/) | isbeorn | CC0 1.0 | finch |
 | [Foley Snow Footsteps ](https://freesound.org/s/187381/) | jamesrodavidson | CC0 1.0 | sand |
 | [Creak 12](https://freesound.org/s/323553/) | jameswrowles | CC0 1.0 | whale |
-| [Water Bubbles and Gurgles](https://freesound.org/s/411761/) | Jamsponge | CC0 1.0 | anchor, drink, under, plunge, leak, flee, spear, sting, lunge, eaten, fling, pierce, missed, spent |
+| [Water Bubbles and Gurgles](https://freesound.org/s/411761/) | Jamsponge | CC0 1.0 | anchor, drink, under, plunge, leak, flee, spear, sting, lunge, eaten, fling, pierce, missed, spent, popped, cloud |
 | [Male Gasp 4](https://freesound.org/s/344415/) | jawbutch | CC0 1.0 | gasp |
 | [Ocean Crete ](https://freesound.org/s/404684/) | johnderekbishop | CC0 1.0 | sea |
+| [ceramicCups2](https://freesound.org/s/214186/) | kikuchiyo | CC0 1.0 | cloud |
+| [ceramicCups4](https://freesound.org/s/214190/) | kikuchiyo | CC0 1.0 | cloud |
+| [ceramicCups3](https://freesound.org/s/214191/) | kikuchiyo | CC0 1.0 | cloud |
 | [Bubbling Sauce](https://freesound.org/s/351275/) | Kinoton | CC0 1.0 | boil |
 | [Whoosh #1](https://freesound.org/s/427823/) | Kinoton | CC0 1.0 | payout, whip, heave |
 | [WaterVariations-003](https://freesound.org/s/406758/) | kretopi | CC0 1.0 | nibble |
@@ -112,6 +116,7 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [Wood - Chopping 4](https://freesound.org/s/386222/) | ldezem | CC0 1.0 | chopwell |
 | [Frogs](https://freesound.org/s/149092/) | lepolainyann | CC0 1.0 | frog |
 | [#1 Bag Crumple](https://freesound.org/s/363067/) | LittleLuigi | CC0 1.0 | grip, soft |
+| [Watermelon_Splat3](https://freesound.org/s/159663/) | lolamadeus | CC0 1.0 | popped |
 | [water splash 2](https://freesound.org/s/269003/) | lwdickens | CC0 1.0 | thrash, over |
 | [water splash 6](https://freesound.org/s/269007/) | lwdickens | CC0 1.0 | haul |
 | [Drain glug](https://freesound.org/s/137028/) | majorasflask | CC0 1.0 | drink |
@@ -120,6 +125,7 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [Slosh of Liquid in Pitcher x1 FF352](https://freesound.org/s/199441/) | martinimeniscus | CC0 1.0 | lift, swirl, board, bottle, stroke, draw, missed, hand |
 | [Sloshes In Big Bottle FF265](https://freesound.org/s/199443/) | martinimeniscus | CC0 1.0 | swirl, board, bottle, stroke, lunge, hand, torn |
 | [Sloshes In Big Bottle FF264](https://freesound.org/s/199444/) | martinimeniscus | CC0 1.0 | swirl, board, bottle, stroke, flee, lunge, eaten, hand, tow |
+| [splatter](https://freesound.org/s/402402/) | MattLeschuck | CC0 1.0 | popped |
 | [Goccia_02](https://freesound.org/s/47385/) | melarancida | CC0 1.0 | float, haul, lift, nibble, strike, anchor, over, plop, slap, surface |
 | [Metallic_Chain_Dropping_Onto_Wood](https://freesound.org/s/340534/) | mickyman5000 | CC0 1.0 | latch, glance |
 | [Rain on Canvas 01](https://freesound.org/s/348024/) | mikala_oidua | CC0 1.0 | rain |
@@ -144,7 +150,8 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [Tropical Island](https://freesound.org/s/451743/) | richwise | CC0 1.0 | under |
 | [Splash-eau-goudron2](https://freesound.org/s/186747/) | rombart | CC0 1.0 | flop |
 | [writing_pencil_2](https://freesound.org/s/365891/) | rui_aires | CC0 1.0 | write, glance |
-| [Wood_Knocks_Muffled_1](https://freesound.org/s/104002/) | RutgerMuller | CC0 1.0 | anchor, board, knock, sailup, slap, step, latch, metal, open, shut, stone, stow, breakopen, chop, chopwell, felled, lash, pry, climb, grass, mud, sand, heart, bitten, kill, dark, flare, rammed, eaten, pierce, glance, lodged, torn, no |
+| [Wood_Knocks_Muffled_1](https://freesound.org/s/104002/) | RutgerMuller | CC0 1.0 | anchor, board, knock, sailup, slap, step, latch, metal, open, shut, stone, stow, breakopen, chop, chopwell, felled, lash, pry, climb, grass, mud, sand, heart, bitten, kill, dark, flare, rammed, eaten, pierce, glance, lodged, torn, popped, cloud, no |
+| [Plate](https://freesound.org/s/51161/) | RutgerMuller | CC0 1.0 | cloud |
 | [pot hit 2](https://freesound.org/s/202015/) | ryancacophony | CC0 1.0 | metal, pry |
 | [pot hit 1](https://freesound.org/s/202016/) | ryancacophony | CC0 1.0 | metal, pry, glance |
 | [Door creak 2](https://freesound.org/s/125956/) | Ryding | CC0 1.0 | creak, ropes, open, cracking, lash, groan, draw, fling, hand, tow |
@@ -158,7 +165,7 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [oheň_v_lese_v_noci-flame_in_night_in_woods](https://freesound.org/s/400407/) | speedyrce | CC0 1.0 | crackle |
 | [Footsteps, Solid Wood, Female Socks, Jumping](https://freesound.org/s/148796/) | SpliceSound | CC0 1.0 | step, rock |
 | [floorboards creaking](https://freesound.org/s/248258/) | stondi | CC0 1.0 | bend, bite, fray, grip, strike, creak, ropes, open, cracking, lash, groan, draw, fling, hand, tow |
-| [Autumn wind grabbs the trees](https://freesound.org/s/403764/) | straget | CC0 1.0 | gale, gust, wind, leaves, lunge |
+| [Autumn wind grabbs the trees](https://freesound.org/s/403764/) | straget | CC0 1.0 | gale, gust, wind, leaves, lunge, cloud |
 | [Splash](https://freesound.org/s/398032/) | swordofkings128 | CC0 1.0 | haul |
 | [Sigh1](https://freesound.org/s/146769/) | tgfcoder | CC0 1.0 | breath |
 | [Eating a cracker](https://freesound.org/s/215639/) | Thedust82 | CC0 1.0 | eat |
@@ -175,7 +182,7 @@ To make them again: `pip install numpy scipy soundfile`, have `ffmpeg` with Opus
 | [Log Split](https://freesound.org/s/177045/) | Veridiansunrise | CC0 1.0 | chopwell, bitten, eaten |
 | [keys_rattle1](https://freesound.org/s/51441/) | vibe_crc | CC0 1.0 | latch |
 | [Seagull](https://freesound.org/s/318092/) | Vurca | CC0 1.0 | gull |
-| [dirt/gravel footstep 2](https://freesound.org/s/166510/) | Yoyodaman234 | CC0 1.0 | stone |
+| [dirt/gravel footstep 2](https://freesound.org/s/166510/) | Yoyodaman234 | CC0 1.0 | stone, cloud |
 | [Night Birds 1](https://freesound.org/s/262214/) | Zajjman | CC0 1.0 | warbler |
 | [Burning_wood_3](https://freesound.org/s/150864/) | Zbylut | CC0 1.0 | fire |
 | [Water splash (.wav)](https://freesound.org/s/381243/) | zxin | CC0 1.0 | thrash, anchor, over |

@@ -1,7 +1,7 @@
 // Day after day: read the sky, sail, gather, dive, and work through the night. Ties the sea, the raft and the dive together.
 // Phases: 'deck' (lying still), 'sail', 'dive', 'ashore', 'fish'. The clock runs in all of them, slowly while you are just there, and stands still in menus.
 import { clamp, ramp, seeded } from './util.js';
-import { THINGS, hasRoom } from './things.js';
+import { THINGS, bulk, hasRoom, stacks } from './things.js';
 import { step as techStep, STEPS } from './tech.js';
 import { piece, PIECES } from './build.js';
 import { makeSite, rest, thing } from './site.js';
@@ -120,11 +120,20 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   const weigh = () => { g.raft.load0 = g.bag.reduce((m, it) => m + THINGS[it.kind].dry, 0); };
   /** Moves things from the bag to a chest: these, or all of them. into: which chest, or whichever has room. Says how many moved: what has no room stays in the bag. */
   g.unload = (it, into = null) => { let n = 0; for (const q of it ? [it].flat() : [...g.bag]) if (g.raft.pack(q.kind, into)) { g.bag.splice(g.bag.indexOf(q), 1); n++; } weigh(); if (n) say('stow', { it: [it].flat()[0] || { kind: 'timber' }, n }); return n; };
-  /** Carries up to n of a kind from one place to another: 'bag', a chest, or null for what lies loose on deck. Says how many went. */
-  g.carry = (kind, n, from, to) => {
-    if (from === to) return 0; let k = 0; const out = () => { if (from === 'bag') { const i = g.bag.findLastIndex(q => q.kind === kind); if (i < 0) return false; g.bag.splice(i, 1); return true; } if (from) return g.raft.unpack(kind, from); const a = g.raft.deck.find(q => q.kind === kind && !q.goods && !THINGS[kind].stays); if (!a) return false; if ((a.n || 1) > 1) { a.n--; g.raft.size(a); } else g.raft.deck.splice(g.raft.deck.indexOf(a), 1); return true; }, fits = () => (to === 'bag' ? hasRoom(g.bag, kind, g.room()) : g.raft.fits4(kind, to));
+  /** Carries up to n of a kind from one place to another: 'bag', a chest, or null for what lies loose on deck. pile: the very one it comes from, a pile in a chest or a list of things in the bag. Says how many went. */
+  g.carry = (kind, n, from, to, pile = null) => {
+    if (from === to) return 0; let k = 0; const out = () => { if (from === 'bag') { const it = Array.isArray(pile) && pile.findLast(q => g.bag.includes(q)), i = it ? g.bag.indexOf(it) : g.bag.findLastIndex(q => q.kind === kind); if (i < 0) return false; g.bag.splice(i, 1); return true; } if (from) return g.raft.unpack(kind, from, pile); const a = g.raft.deck.find(q => q.kind === kind && !q.goods && !THINGS[kind].stays); if (!a) return false; if ((a.n || 1) > 1) { a.n--; g.raft.size(a); } else g.raft.deck.splice(g.raft.deck.indexOf(a), 1); return true; }, fits = () => (to === 'bag' ? hasRoom(g.bag, kind, g.room()) : g.raft.fits4(kind, to));
     while (k < n && fits() && out()) { if (to === 'bag') g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); else g.raft.pack(kind, to); k++; } g.raft.settle(); weigh(); if (k) say(to === 'bag' ? 'fill' : 'stow', { it: { kind }, n: k }); return k;
   };
+  /** From now on the piles of a kind in the bag keep apart, each under a number. */
+  const apart = kind => { let s = 1 + Math.max(0, ...g.bag.map(q => q.s || 0)); for (const q of stacks(g.bag)) if (q.kind === kind) { for (const it of q.items) it.s = s; s++; } return s; };
+  /** Halves a pile where it lies, in the bag or in a chest: half of it takes a place of its own. */
+  g.halve = (from, pile) => {
+    if (from !== 'bag') { const ok = !!from && g.raft.split(from, pile); if (ok) say('fill', { it: { kind: pile.kind }, n: 1 }); return ok; }
+    if (pile.length < 2 || stacks(g.bag).length >= g.room()) return false; const s = apart(pile[0].kind); for (const q of pile.slice(Math.ceil(pile.length / 2))) q.s = s; say('fill', { it: pile[0], n: 1 }); return true;
+  };
+  /** Puts a pile onto another of its kind, where they lie. */
+  g.merge = (from, a, b) => { if (from !== 'bag') return from ? g.raft.merge(from, a, b) : 0; if (a[0] === b[0] || a[0].kind !== b[0].kind) return 0; const n = Math.min(a.length, bulk(a[0].kind) - b.length); if (n < 1) return 0; apart(a[0].kind); for (const q of a.slice(-n)) q.s = b[0].s; say('fill', { it: a[0], n: 1 }); return n; };
   g.canBag = kind => hasRoom(g.bag, kind, g.room());
   /** The other way: up to n of a kind out of a chest and into the bag. */
   g.fill = (kind, from, n = 1) => { let k = 0; while (k < n && hasRoom(g.bag, kind, g.room()) && g.raft.unpack(kind, from)) { g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); k++; } weigh(); if (k) say('fill', { it: { kind }, n: k }); return k; };
@@ -205,6 +214,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   g.study = id => { const t = g.tech(id); if (t.act !== 'study' || !t.ok) return false; for (const [k, n] of Object.entries(techStep(id).study)) g.raft.use(FOUND(k), n); g.known.add(id); g.count.studied++; if (id === 'bundles') { g.made.add(id); fit(); } say('learned', { id }); return true; };
   g.make = (id, x = null) => {
     const t = g.tech(id); if (t.act !== 'make' || !t.ok) return false; for (const [k, n] of Object.entries(techStep(id).build)) g.raft.use(FOUND(k), n);
+    const gives = techStep(id).gives; if (gives) { g.count.made++; if (!g.give(gives, 1, 'bag') && !g.give(gives)) g.raft.stow(thing(gives, 0, 0, { pin: 0 })); say('made', { id }); return true; }   // something to use up: made again whenever you like
     g.made.add(id); g.count.made++; if (standing(id)) { const it = thing(standing(id), 0, 0, { pin: 0 }); if (x == null) g.raft.stow(it); else g.raft.put(it, 'deck', x); } fit(); wear(); say('made', { id }); return true;
   };
   /** A square of deck is about half of what a whole section used to be. */
@@ -216,7 +226,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   };
   /** Builds it, at x where that matters. */
   g.build = (id, x = 0) => {
-    const { p, ok } = g.plan(id); if (!ok) return false; if (g.raft.iso && x && typeof x === 'object' && (p.how === 'widen' ? !g.raft.edges().some(q => q[0] === x.x && q[1] === x.y) : p.kind && g.raft.fits(p.kind, x.x, x.y, x.turn))) return false; if (p.once) { const did = g.make(id, x); if (did) say('build', { id, how: p.how }); return did; }
+    const { p, ok } = g.plan(id); if (!ok) return false; if (g.raft.iso && x && typeof x === 'object' && (p.how === 'widen' ? !g.raft.edges().some(q => q[0] === x.x && q[1] === x.y) : p.kind && g.raft.fits(p.kind, x.x, x.y, x.turn))) return false; if (p.once || p.how === 'gear') { const did = g.make(id, x); if (did) say('build', { id, how: p.how }); return did; }
     if (p.how === 'under' && (x = g.raft.room(p.kind, x, 99)) == null) return false; for (const [k, n] of Object.entries(costOf(p))) g.raft.use(k, n); g.raft.put(thing(p.kind, 0, 0, { pin: 0 }), p.how, x); g.raft.tidy(); say('build', { id, how: p.how }); return true;
   };
   /** What a placed thing was made of, or null for what the raft can't do without and for loose finds. */
@@ -271,21 +281,21 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   g.give = (kind, n = 1, to = 'chest') => { let k = 0; for (; k < n; k++) { if (to === 'bag') { if (!hasRoom(g.bag, kind, g.room())) break; g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); } else if (!g.raft.pack(kind)) break; } weigh(); return k; };
   g.clearOut = to => { if (to === 'bag') g.bag.length = 0; else { for (const b of g.raft.boxes()) b.goods.length = 0; for (const a of g.raft.deck.filter(a => !THINGS[a.kind].stays)) g.raft.take(a); } weigh(); };
   /** Learns and makes a step, or takes it back. */
-  g.grant = (id, yes = true) => { const kind = standing(id), there = g.raft.deck.find(a => a.kind === kind); if (yes) { g.known.add(id); g.made.add(id); if (kind && !there) g.raft.stow(thing(kind, 0, 0, { pin: 0 })); } else { g.known.delete(id); g.made.delete(id); if (there) g.raft.take(there); } fit(); wear(); };
+  g.grant = (id, yes = true) => { if (techStep(id)?.gives) { if (yes) g.known.add(id); else g.known.delete(id); return; } const kind = standing(id), there = g.raft.deck.find(a => a.kind === kind); if (yes) { g.known.add(id); g.made.add(id); if (kind && !there) g.raft.stow(thing(kind, 0, 0, { pin: 0 })); } else { g.known.delete(id); g.made.delete(id); if (there) g.raft.take(there); } fit(); wear(); };
   /** Moves the raft to the nearest place of a sort. */
   g.goTo = trait => { if (g.phase !== 'deck') return false; for (const far of [12, 40, 120]) { const p = g.sea.near(g.x, g.y, far).filter(q => q.trait === trait).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0]; if (p) { g.x = p.x; g.y = p.y + (p.kind === 'island' ? -SHORE : 0); here(); g.track.push([g.x, g.y]); return !!g.place; } } return false; };
 
   // ---- keeping it
   g.save = () => { for (const [k, s] of g.isles) if (g.seen[k]) g.seen[k].isle = { v: s.land ? `land${LAID}` : LAYOUT, day: s.day, spots: s.spots.map(q => (q.left === Infinity ? -1 : q.left)), things: s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), ...(t.holds ? [t.holds] : [])]) }; return {
     v: 2, seed, day: g.day, hour: g.hour, x: g.x, y: g.y, look: g.look, trim: g.trim, jar: g.jar, ...g.clockSave(), known: [...g.known], made: [...g.made], notes: g.notes.slice(-60), track: g.track.slice(-80), seen: g.seen, count: g.count,
-    width: g.raft.width, deck: g.raft.deck.map(a => [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : [])]), ...(g.raft.iso ? { floor: g.raft.squares(), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => h.kind), gear: { ...g.gear }, geared: 1,
+    width: g.raft.width, deck: g.raft.deck.map(a => [a.kind, a.x, a.n, ...(a.goods ? [a.goods.map(q => [q.kind, q.n]), a.name] : [])]), ...(g.raft.iso ? { floor: g.raft.squares(), lay: g.raft.deck.map(a => [a.y, a.turn || 0]), stand: [+g.raft.person.x.toFixed(2), +g.raft.person.y.toFixed(2)] } : {}), under: g.raft.under.map(a => [a.kind, a.x]), bag: (g.walk?.held || g.bag).map(h => (h.s == null ? h.kind : [h.kind, h.s])), gear: { ...g.gear }, geared: 1,
     sites: [...g.sites].map(([k, s]) => [k, s.things.map(t => [t.kind, +t.x.toFixed(2), +t.y.toFixed(2), +t.pin.toFixed(1), t.loose ? 1 : 0, ...(t.holds ? [t.holds] : [])]), s.glows.map(q => (q.taken ? 1 : 0)), left(s), s.hunters.length]),
   }; };
   let old = 0;   // a voyage from before gear was a thing among others: 2, before there were slots
   /** Voyages from before the sea bed was reshaped: nothing is left inside a slope, or hanging over one. */
   function restore(d) {
     for (const k of ['day', 'hour', 'x', 'y', 'look', 'trim', 'jar', 'notes', 'track', 'seen', 'count']) if (d[k] !== undefined) g[k] = d[k];
-    g.clockLoad(d); g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); const aboard = ([k, , n, goods, name]) => ({ kind: k, n: n || 1, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }); if (d.floor) { g.raft = makeDeck(d.floor.map(([i, j]) => `${i},${j}`)); d.deck.forEach((a, i) => g.raft.lay(aboard(a), { x: a[1], y: d.lay[i][0], turn: d.lay[i][1] })); [g.raft.person.x, g.raft.person.y] = d.stand; } else g.raft = makeRaft(d.width); if (!d.floor) for (const [k, x, n, goods, name] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => thing(k, 0, 0, { pin: 0, n: 1 })); if (d.gear) Object.assign(g.gear, d.gear); else g.gear.belt = d.rock ? 'rock' : null; if (!d.geared) old = d.gear ? 1 : 2; weigh();
+    g.clockLoad(d); g.known = new Set(d.known); g.made = new Set(d.made); if (g.known.has('bundles')) g.made.add('bundles'); const aboard = ([k, , n, goods, name]) => ({ kind: k, n: n || 1, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }); if (d.floor) { g.raft = makeDeck(d.floor.map(([i, j]) => `${i},${j}`)); d.deck.forEach((a, i) => g.raft.lay(aboard(a), { x: a[1], y: d.lay[i][0], turn: d.lay[i][1] })); [g.raft.person.x, g.raft.person.y] = d.stand; } else g.raft = makeRaft(d.width); if (!d.floor) for (const [k, x, n, goods, name] of d.deck) g.raft.put(thing(k, 0, 0, { n, pin: 0, ...(goods ? { goods: goods.map(([kind, m]) => ({ kind, n: m })), ...(name ? { name } : {}) } : {}) }), 'deck', x); for (const [k, x] of d.under) g.raft.put(thing(k, 0, 0), 'under', x); g.bag = (d.bag || (d.haul || []).flatMap(([k, n]) => Array(n).fill(k))).map(k => (Array.isArray(k) ? thing(k[0], 0, 0, { pin: 0, n: 1, s: k[1] }) : thing(k, 0, 0, { pin: 0, n: 1 }))); if (d.gear) Object.assign(g.gear, d.gear); else g.gear.belt = d.rock ? 'rock' : null; if (!d.geared) old = d.gear ? 1 : 2; weigh();
     for (const [key, things, glows, fish, hunters] of d.sites) { const s = g.seen[key], p = s && g.sea.near(s.x, s.y, 0.5).find(q => q.key === key); if (!p) continue; const site = siteOf(p); site.things = things.map(([k, x, y, pin, loose, holds]) => thing(k, x, rest(site, k, x, y), { pin, loose: !!loose, ...(holds ? { holds } : {}) })); glows.forEach((t, i) => { if (site.glows[i]) site.glows[i].taken = !!t; }); keepOnly(site, fish); if (hunters != null) site.hunters.length = Math.min(site.hunters.length, hunters); }
     luck = seeded(seed * 31 + g.day * 101 + 7);
   }

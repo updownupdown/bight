@@ -21,7 +21,7 @@ import { makeBuild } from './buildview.js';
 import { makeAboveView, drawMapHud, raftAbove } from './aboveview.js';
 import { makeUI, inside } from './ui.js';
 import { drawMenu, drawTop } from './menu.js';
-import { drawBar, drawGear, barHeight, gearHeight, fanAt } from './bar.js';
+import { drawBar, barHeight, fanAt } from './bar.js';
 import { topBar, topWide, fan, fanPart, wheel, wheelAt as rudderAt, wheelPart } from './hud.js';
 import { askName } from './namebox.js';
 import { drawDive, drawSail } from './divehud.js';
@@ -39,7 +39,7 @@ import { makePictures } from './iso/portrait.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -315,8 +315,8 @@ const holding = () => (drag ? { eat: 'Eat', drink: 'Drink', cook: 'Cook' }[feedi
 function words(dt, over = false) {
   const beside = over ? null : panel(), dive = g.phase === 'dive', tall = view.tall, say = menu ? '' : note?.text || holding() || (g.asleep ? (g.asleep.faint ? 'You passed out.' : 'Tap to wake up') : ''), hint = menu || g.asleep ? null : hints.now(dt, scene(), !!say), text = say || hint?.text, e = hint ? 28 : 0;
   // Under the top bar, clear of what stands there. On its side, beside the bar. Where a panel fills all of that, at the bottom.
-  const l = tall || beside ? kit.safe.left : kit.safe.left + topWide(kit) + 14, r = beside && !tall ? W - beside.size - 8 : W - kit.safe.right, full = tall && !build.open && beside?.area?.y < kit.top + 40, low = full || (build.open && !tall), sunk = tall && g.phase === 'fish' && !over && !beside ? roomLow(g.fishing, W, kit.safe) : 0, mid = sunk ? l + sunk / 2 : (l + r) / 2, room = (sunk || r - l) - 34 - e; let y = tall || beside ? kit.top + 24 : kit.safe.top + 22;
-  if (over && tree.open) y = kit.safe.top + (tall ? 122 : 72); else if (chart.open) y += 46; else if (tall) y += dive ? 26 : build.open ? 48 : 0; if (low) y = H - (full ? kit.safe.bottom + 32 : 46);
+  const A = beside === chest && chest.area, l = A && !tall ? A.x + A.w + 8 : tall || beside ? kit.safe.left : kit.safe.left + topWide(kit) + 14, r = beside && !A && !tall ? W - beside.size - 8 : W - kit.safe.right, full = tall && !build.open && !A && beside?.area?.y < kit.top + 40, low = full || (build.open && !tall), sunk = tall && g.phase === 'fish' && !over && !beside ? roomLow(g.fishing, W, kit.safe) : 0, mid = sunk ? l + sunk / 2 : (l + r) / 2, room = (sunk || r - l) - 34 - e; let y = tall || beside ? kit.top + 24 : kit.safe.top + 22;
+  if (over && tree.open) y = kit.safe.top + (tall ? 122 : 72); else if (chart.open) y += 46; else if (tall) y += dive ? 26 : build.open ? 48 : 0; if (low) y = H - (full ? kit.safe.bottom + 32 : 46); if (A) y = tall ? Math.min(A.y + A.h + 28, H - barHeight(kit) - 22) : kit.safe.top + 22;
   if (text) { const size = 16, parts = []; let row = ''; for (const w of text.split(' ')) { if (row && kit.wide(`${row} ${w}`, size, 600) > room) { parts.push(row); row = w; } else row = row ? `${row} ${w}` : w; } parts.push(row); if (sunk) y = H - kit.safe.bottom - 24 - (parts.length - 1) * 22 - (g.fishing.stage === 'fight' ? 54 : 0); if (low && parts.length > 1) y -= 14; kit.toast(parts, mid, y, { a: say ? (note ? Math.min(1, note.t * 2) : 1) : hint.a, hint: !!hint }); y += parts.length * 22 + 26; }
   if (beside || over) gains = []; gains = gains.filter(q => (q.t -= dt) > 0); let x = mid - (gains.length - 1) * 44; for (const q of gains) { kit.gain(q, x, y - Math.max(0, 0.4 - q.t) * 30, Math.min(1, q.t * 2.5, (1.8 - q.t) * 8 + 0.2)); x += 88; }
 }
@@ -329,8 +329,8 @@ function lowBar() {
 function topRow() {
   // What was just taken shows for a moment, so that you see how much it was.
   if (shown === null || g.health > shown || shown - g.health < 0.02) { shown = g.health; ache = 0.9; } else if (!menu) { ache -= 1 / 60; if (ache <= 0) shown = Math.max(g.health, shown - 0.012); }
-  const d = g.phase === 'dive' && g.dive, w = g.phase === 'ashore' && g.walk, from = d || w, quick = pressed?.[2] ? pressed[1] : null;
-  const q = topBar(kit, { hour: g.hour, day: g.day, dawn, health: g.health, lost: Math.max(0, shown - g.health), food: g.food, water: g.water, tired: g.tired, bag: stacks(from ? from.held : g.bag), room: from ? from.room : g.room(), id: from ? 'bag' : 'pocket', quick: !!from, down: pressed?.[1], hold: { on: quick?.startsWith('bag') ? +quick.slice(3) : null, k: grip.hold / GRIP, pick: grip.pick }, hand: d ? d.hand : g.gear.hand });
+  const from0 = chest.shrink(1 / 60), d = g.phase === 'dive' && g.dive, w = g.phase === 'ashore' && g.walk, from = d || w, quick = pressed?.[2] ? pressed[1] : null;
+  const q = topBar(kit, { hour: g.hour, day: g.day, dawn, health: g.health, lost: Math.max(0, shown - g.health), food: g.food, water: g.water, tired: g.tired, bag: stacks(from ? from.held : g.bag), room: from ? from.room : g.room(), id: from ? 'bag' : 'pocket', quick: !!from, down: pressed?.[1], hold: { on: quick?.startsWith('bag') ? +quick.slice(3) : null, k: grip.hold / GRIP, pick: grip.pick }, hand: d ? d.hand : g.gear.hand, paused: !!panel() || !!sheet(), open: chest.open, from: from0 });
   kit.top = q.low + 6; if (!g.asleep) buttons.push(...q.out.filter(b => b.id !== 'wear:hand' || g.phase === 'deck'));
 }
 /** Up the mast: a ring round each sign you can still mark, and a gold one round those on your map. */
@@ -349,8 +349,8 @@ function hud(dt) {
   if (input.home && !input.stick) kit.stick(...input.home, 46);
   if (g.phase === 'dive') { const d = g.dive, at = { X: q => px(q), Y: q => py(q), px: view.px, W, H, top: kit.top + 20, t: view.clock }; drawSilt(kit, d, at); drawWarnings(kit, d, at); if (d.sp) { drawSpear(kit, d, at); } buttons.push(...drawDive(kit, g, { ...o, spear: !!spearing.finger, dev: dev.on ? dev : null })); if (d.sp) drawKnob(kit, spearing); } if (g.phase === 'ashore') buttons.push(...drawWalk(kit, g, o)); if (g.phase === 'sail') { if (steering()) drawWheel(); buttons.push(...drawSail(kit, g, { ...o, lift: steering() && view.tall ? 118 : 0 })); }
   kit.W = W; if (chart.open) buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] }));
-  if (build.open) build.marks(kit, (x, y) => deckv.at(x, y), deckv.cam.s, lifted?.at ? { ...lifted.at, kind: lifted.it.kind } : null); if (beside) { beside.draw(kit, dt, view.tall ? foot : 0, gearHeight(kit) - barHeight(kit)); ui.panel = { side: beside.side, size: beside.size, top: beside.top, raft: beside === build }; } else ui.panel = null;
-  if (chest.open) { const all = drawGear(kit, g, { down: pressed?.[1], on: chest.chosen?.slot }); buttons.push(...all); chest.gear = all; } else chest.gear = []; if (beside === chest) chest.over(kit);
+  if (build.open) build.marks(kit, (x, y) => deckv.at(x, y), deckv.cam.s, lifted?.at ? { ...lifted.at, kind: lifted.it.kind } : null); if (beside) { chest.press = pressed?.[1]; beside.draw(kit, dt, view.tall || beside === chest ? foot : 0); ui.panel = { side: beside.side, size: beside.size, top: beside.top, raft: beside === build }; } else ui.panel = null;
+  if (chest.open) { buttons.push(...chest.gear); chest.over(kit); } else chest.gear = [];
   drawRing(); if (!ring) words(dt);
 }
 
@@ -365,7 +365,7 @@ export function frame(now) {
       if (g.phase === 'sail') { if (Math.abs(((g.sail.want - g.sail.heading + 540) % 360) - 180) > 25) hints.learn('steer'); ask.lean = lean ? clamp((lean.x - lean.x0) / 46, -1, 1) : 0; if (ask.x) { g.sail.want = (g.sail.want + ask.x * 0.7 + 360) % 360; spun += ask.x * 0.7; } if (ask.y) g.trim = g.sail.trim = clamp(g.sail.trim + ask.y * 0.02, -1, 1); } else if (g.phase === 'deck' && ask.x && !onDeck()) g.look = (g.look + ask.x + 360) % 360;
       if (g.phase === 'sail' && chart.open) ask.lean = -clamp(g.raft.tilt * 7, -1, 1);
       ask.hover = g.phase === 'deck' ? hover() : null; if (ask.hover?.how === 'widen' || ask.hover?.into) ask.hover = null;
-      ask.still = !!panel(); if (!build.open) g.step(STEP, ask); if (g.raft.iso && g.raft.person.speed > 1 && (strode += STEP) > 0.8) hints.learn('stroll'); if (g.raft.iso) for (const e of g.raft.events.splice(0)) if (e.type === 'arrived' && e.goal.act && g.phase === 'deck') perform(e.goal.act, e.goal.it); if (g.phase === 'dive' && Math.hypot(ask.x, ask.y) > 0.5 && (swum += STEP) > 1.2) hints.learn('swim'); gripping(STEP); if (note && (note.t -= STEP) <= 0) note = null; if (view.flash > 0) view.flash -= STEP * 0.7;
+      ask.still = !!panel(); if (!build.open && !chest.open) g.step(STEP, ask); if (g.raft.iso && g.raft.person.speed > 1 && (strode += STEP) > 0.8) hints.learn('stroll'); if (g.raft.iso) for (const e of g.raft.events.splice(0)) if (e.type === 'arrived' && e.goal.act && g.phase === 'deck') perform(e.goal.act, e.goal.it); if (g.phase === 'dive' && Math.hypot(ask.x, ask.y) > 0.5 && (swum += STEP) > 1.2) hints.learn('swim'); gripping(STEP); if (note && (note.t -= STEP) <= 0) note = null; if (view.flash > 0) view.flash -= STEP * 0.7;
     }
     sound.tick(dt, g, g.phase === 'dive' ? view.fear : 0); hear();
   } else sound.tick(dt, g, 0, true);
