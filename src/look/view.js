@@ -275,7 +275,7 @@ export function makeView(newCanvas) {
   /** For dev mode: how sharp the picture is being drawn, and how many shapes and pieces of sea bed it holds. */
   v.speed = () => `picture ${Math.round(res * 100)}%   ${E.used / 4 | 0} shapes${E.clock ? `   chip ${E.clock.ms.toFixed(1)} ms` : ''}`;
   /** If this phone can't keep up, the picture is worked out a little smaller. It never gets less than three fifths. */
-  function pace(dt) { if (dt > 0 && dt < 0.05) { const goal = v.goal || 1 / 60; slow ||= goal; slow += (dt - slow) * Math.min(1, dt * 1.2); if (slow > goal * 1.3 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = goal; } } }
+  let aimed = 0; function pace(dt) { if (dt > 0 && dt < 0.05) { const goal = v.goal || 1 / 60; if (aimed !== goal) { aimed = goal; slow = goal; } slow += (dt - slow) * Math.min(1, dt * 1.2); if (slow > goal * 1.3 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = goal; } } }
   function line(g, at, sail) {
     const e = g.raft.width / 2, a = at(-e + 0.1, 0), b = [a[0] - 1.15, a[1] - 1.35]; rope(curve(a, [a[0] - 0.5, a[1] - 1.3], b), 0.085, [150, 108, 86, 255], { tip: 0.4 });
   }
