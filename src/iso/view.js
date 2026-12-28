@@ -15,7 +15,7 @@ export { DECK, SEA };
 
 export function makeIso(newCanvas, tone) {
   const glass = newCanvas(4, 4), E = makeIsoGL(glass, makeNoise(newCanvas)); if (!E) return null;
-  const cam = makeCamera(), deck = makeMesh(16384), flats = makeMesh(2048), moving = makeMesh(16384), ghost = makeMesh(2048), body = makeBody(), stills = new Map(), talls = new Map(), fades = new Map(), eye = { x: 0, y: 0, s: 0 }, land = makeMesh(8192); let was = '', field = null, t = 0, run = [0, 0], isle = null, slid = 1, splash = null;
+  const cam = makeCamera(), deck = makeMesh(16384), flats = makeMesh(2048), moving = makeMesh(16384), ghost = makeMesh(2048), body = makeBody(), stills = new Map(), talls = new Map(), fades = new Map(), eye = { x: 0, y: 0, s: 0 }, land = makeMesh(8192); let was = '', field = null, t = 0, run = [0, 0], isle = null, slid = 1, splash = null, slow = 0;
   const v = { cam, glass, E, W: 412, H: 915, res: 1, body };
   /** What never moves is built once for each kind, turn and look, and laid down where it stands. */
   const model = (map, q, part, k = '') => { const id = `${q.id}`, sig = `${q.kind},${q.x},${q.y},${q.turn || 0},${k}`; let o = map.get(id); if (!o || o.sig !== sig) { if (o) E.free(o.m); o = { sig, m: makeMesh(512), seen: 0 }; o.m.put(q.x, q.y, DECK, (q.turn || 0) * Math.PI / 2, m => MODELS[q.kind][part](m, q)); map.set(id, o); } o.seen = t; return o.m; };
@@ -44,11 +44,13 @@ export function makeIso(newCanvas, tone) {
     if (now.travel) run = now.travel; const pr = Math.min(globalThis.devicePixelRatio || 1, 2) * v.res, w = Math.round(v.W * pr), h = Math.round(v.H * pr); if (glass.width !== w || glass.height !== h) { glass.width = w; glass.height = h; }
     const R = Math.max(field.box[2], field.box[3]) * 0.5 + 0.6, mid = [field.box[0] + field.box[2] / 2, field.box[1] + field.box[3] / 2, 0.8], day = lerp(1, 0.52, night) * (1 - 0.20 * rain);
     E.draw({ w, h, W: v.W, H: v.H, cam, solids, flats, under, u: { t: t % 4000, C: new Float32Array(['top', 'low', 'sun', 'far', 'water', 'deep', 'light', 'shade'].flatMap(k => H[k])), day: [day, night, rain, 0.9], sun, hue: now.hue || [0.62, 0.98, 1.22], S: axes(sun), sm: [...mid, R], lamps, lampC, sea: SEA, coast: coast ? [isle.I.box[0] + coast[0], isle.I.box[1] + coast[1], isle.I.box[2], isle.I.box[3]] : null, box: field.box, run: [run[0] % 256, run[1] % 256, wd[0], wd[1]], ground: [now.shallow || 0, 0, 0, 0] } });
-    ctx.drawImage(glass, 0, 0, v.W, v.H); v.shapes = E.corners; return true;
+    ctx.drawImage(glass, 0, 0, v.W, v.H); v.shapes = E.corners; pace(dt); return true;
 
     function board(x, y, z, r, col, al) { const u = [cam.co * r, -cam.si * r, 0], w = [-cam.si * cam.st * r, -cam.co * cam.st * r, cam.ct * r], P = (a, b) => [x + u[0] * a + w[0] * b, y + u[1] * a + w[1] * b, z + w[2] * b]; flats.quad(P(-1, 1), P(1, 1), P(1, -1), P(-1, -1), col, { n: [0, 0, 1], e: 4, glow: al }); }
     function ringAt(x, y, z, r, col, al) { const n = 12, w = Math.max(0.012, 0.9 / cam.s); for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, q = (r0, c) => [x + Math.cos(c) * r0, y + Math.sin(c) * r0, z]; flats.quad(q(r, a), q(r, b), q(r - w, b), q(r - w, a), col, { n: [0, 0, 1], e: 5, glow: al }); } }
   };
+  /** If this phone can't keep up, the picture is worked out a little smaller, never less than three fifths. */
+  function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && v.res > 0.6) { v.res = Math.max(0.6, v.res - 0.13); slow = 0.1; } } }
   /** The island you lie at. It comes in from ahead and stays behind when you leave. Returns where it has got to. */
   function shore(D, now, dt) {
     const p = now.place?.kind === 'island' && !(now.speed > 0.05) ? now.place : null, x0 = Math.min(...squares(D.tiles).map(q => q[0])), id = p && `${p.key || p.seed},${p.trait},${x0}`; if (p && isle?.id !== id) { const again = isle && isle.key === `${p.key || p.seed}`; E.free(land); isle = { id, key: `${p.key || p.seed}`, I: shoreMesh(land, p.trait || 'green', p.seed || 1, x0) }; const f = shoreField(isle.I); E.coast(f.N, f.bytes); if (!again) slid = v.fresh === false ? 1 : 0; } v.fresh = false;

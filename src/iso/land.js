@@ -37,7 +37,7 @@ export function shape(trait, seed, x0) {
   /** Metres inland, below zero at sea. */
   const inland = (x, y) => { const u = (x - cx) / rx, v = (y - cy) / ry, r = Math.hypot(u, v); return (1 - r) * (r > 0.01 ? Math.hypot(u * rx, v * ry) / r : rx) * 0.92 + 1.1 * n(x * 0.17 + 3, y * 0.17) + 0.45 * n(x * 0.45, y * 0.45 + 7) - 0.3; };
   const height = (x, y) => { const d = inland(x, y); if (d < 0) return SEA + d * 0.45; const slope = 0.16 * Math.min(d, S.beach), up = ramp(d, S.beach, S.beach + 1.3) * 0.55, hill = ramp(d, S.beach + 0.6, 9.5) ** 1.15 * S.peak * (0.86 + 0.24 * n(x * 0.21 + 9, y * 0.21)); return SEA + slope + up + hill + 0.07 * n(x * 1.1, y * 1.1) * Math.min(1, d); };
-  return { S, n, inland, height, box: [cx - rx - 5, cy - ry - 5, rx * 2 + 9, ry * 2 + 10], cx, cy, rx, ry };
+  return { S, n, inland, height, box: [cx - rx - 8, cy - ry - 8, rx * 2 + 16, ry * 2 + 16], cx, cy, rx, ry };
 }
 /** Builds the whole island into m. */
 export function shoreMesh(m, trait, seed, x0) {
@@ -57,4 +57,4 @@ export function shoreMesh(m, trait, seed, x0) {
   m.fresh = true; return I;
 }
 /** How far the water is from the land, 0 at the shore to 255 at 6 m, for foam and shallows. */
-export function shoreField(I, N = 96) { const [x, y, w, h] = I.box, out = new Uint8Array(N * N); for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) out[b * N + a] = clamp(-I.inland(x + (a + 0.5) / N * w, y + (b + 0.5) / N * h) / 6 * 255, 0, 255); return { bytes: out, N }; }
+export function shoreField(I, N = 128) { const [x, y, w, h] = I.box, out = new Uint8Array(N * N); for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) out[b * N + a] = clamp(-I.inland(x + (a + 0.5) / N * w, y + (b + 0.5) / N * h) / 6 * 255, 0, 255); return { bytes: out, N }; }
