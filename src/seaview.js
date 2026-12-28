@@ -108,7 +108,7 @@ export function makeSeaView(v) {
     if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); if (!ui.menu) q.hints(ctx, g, ui, t, night);
   };
   /** A word you can press, in the same dress as the buttons. */
-  const pill = (text, x, y, a = 1, size = 15) => { const h = size * 2.1; c.font = `600 ${size}px ${FONT}`; const w = c.measureText(text).width + size * 1.6, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = '#242c3ef2'; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.44); c.fill(); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); words(text, x, y + 0.5, size, '#f3ead8', 'center', 600); c.globalAlpha = was; };
+  const pill = (text, x, y, a = 1, size = 15) => { const h = size * 2.1; c.font = `600 ${size}px ${FONT}`; const w = c.measureText(text).width + size * 1.6, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = 'rgba(26,32,42,.95)'; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, 7); c.fill(); c.strokeStyle = '#f6eddc38'; c.lineWidth = 1.3; c.stroke(); words(text, x, y + 0.5, size, '#f3ead8', 'center', 600); c.globalAlpha = was; };
   /** Everything on the glass above water: marks, names and what a thumb could do here. */
   q.hints = (ctx, g, ui, t, night) => {
     c = ctx; k.use(ctx); const sail = g.phase === 'sail', W = v.W, y = q.level(), e = g.raft.width / 2, marks = q.marks(g);
@@ -122,7 +122,7 @@ export function makeSeaView(v) {
       if (!m.text) continue; const x = X(m.x), yy = Y(m.y), p = 0.5 + 0.5 * Math.sin(t * 2.4);
       if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.35 + 0.4 * p; for (const i of [0, 1]) { const y2 = yy + i * 9 + p * 4; c.beginPath(); c.moveTo(x - 9, y2); c.lineTo(x, y2 + 8); c.lineTo(x + 9, y2); c.stroke(); } c.globalAlpha = 1; pill(m.text, x, yy + 44); }
       else if (m.id === 'anchor') { c.globalAlpha = m.call ? 0.75 + 0.25 * p : 0.85; c.strokeStyle = '#eef6f0'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, yy - 16, 4, 0, 6.3); c.moveTo(x, yy - 12); c.lineTo(x, yy + 8); c.moveTo(x - 11, yy); c.quadraticCurveTo(x - 8, yy + 9, x, yy + 9); c.quadraticCurveTo(x + 8, yy + 9, x + 11, yy); c.stroke(); if (m.call) { c.beginPath(); c.arc(x, yy - 3, 26 + 5 * p, 0, 6.3); c.stroke(); } c.globalAlpha = 1; pill(m.text, x, yy + 38); }
-      else if (m.id === 'fetch') { const yb = yy - 8; c.fillStyle = '#121826b8'; c.beginPath(); c.arc(x, yb, 24, 0, 6.3); c.fill(); c.strokeStyle = '#f3ead8'; c.lineWidth = 2; c.stroke(); const fit = { timber: 19, water: 35 }[m.kind] || 40; k.item(m.kind, x, yb, fit); pill(m.text, x, yb + 38, 1, 13); }
+      else if (m.id === 'fetch') { const yb = yy - 8; c.fillStyle = 'rgba(36,44,56,.92)'; c.beginPath(); c.roundRect(x - 23, yb - 23, 46, 46, 8); c.fill(); c.strokeStyle = '#f6eddcb8'; c.lineWidth = 1.8; c.stroke(); const fit = { timber: 19, water: 35 }[m.kind] || 40; k.item(m.kind, x, yb, fit); pill(m.text, x, yb + 38, 1, 13); }
       else if (m.id === 'sleep') pill('Sleep', x, yy);
       else pill(m.text, x, yy + v.px * 0.1);
     }

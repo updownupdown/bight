@@ -232,6 +232,8 @@ export function makeView(newCanvas) {
   };
   /** The water takes the colour of the place, slowly. */
   function hue(p) { const kind = p?.kind, to = OWN[p?.trait] || HUES[kind] || OPEN, k = v.hue ? Math.min(1, (v.dt || 0) * 0.8) : 1; v.hue = (v.hue || to).map((c, i) => c + (to[i] - c) * k); const tw = kind === 'town' ? 1 : kind === 'wreck' ? 0.55 : kind ? 0.12 : 0; v.town = (v.town ?? tw) + (tw - (v.town ?? tw)) * k; }
+  /** For dev mode: how sharp the picture is being drawn, and how many shapes and pieces of sea bed it holds. */
+  v.speed = () => `picture ${Math.round(res * 100)}%   ${E.used / 4 | 0} shapes`;
   /** If this phone can't keep up, the picture is worked out a little smaller. It never gets less than three fifths. */
   function pace(dt) { if (dt > 0 && dt < 0.05) { slow += ((dt > 0.0215 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && res > 0.6) { res = Math.max(0.6, res - 0.13); slow = 0.1; } } }
   function line(g, at, sail) {
