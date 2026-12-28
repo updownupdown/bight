@@ -16,7 +16,7 @@ export function makeDeckView(makeIso) {
   const v = { cam: makeCamera(), W: 412, H: 915, tall: true, clock: 0, pinch: 1, iso: undefined, frame: null }; const eye = { s: 0 };
   /** The box of floor to show, and the parts of the screen that are taken. The camera does the rest by itself. */
   v.want = (g, ui) => {
-    const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', free = { l: 0, t: v.tall ? 70 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
+    const r = g.raft, [a, b, c, d] = r.box(), p = r.person, sail = g.phase === 'sail', free = { l: 0, t: v.tall ? 90 : 20, r: ui.panel?.side === 'right' ? ui.panel.size : 0, b: ui.panel?.side === 'bottom' ? ui.panel.size : ui.foot || 0 }, room = [free.l, free.t, free.r, free.b];
     if (sail) { const m = v.tall ? 2.2 : 2.4; return { box: [a - m, b - m, c + m, d + m], near: 44, far: 11, tall: 2.6, room }; }
     if (ui.building) return { box: [a - 1.2, b - 1.2, c + 1.2, d + 1.2], near: 70, far: 12, tall: 0.2, room: [0, ui.panel?.top || free.t, free.r, free.b], top: 1, quick: 6 };
     const near = ui.panel ? 2.1 : 3.1, m = 0.7, x0 = clamp(p.x - near, a - m, Math.max(a - m, c + m - near * 2)), y0 = clamp(p.y - near, b - m, Math.max(b - m, d + m - near * 2)); return { box: [x0, y0, Math.min(c + m, x0 + near * 2), Math.min(d + m, y0 + near * 2)], near: 74, far: 14, tall: ui.panel ? 1.2 : 2.4, room };
@@ -26,7 +26,7 @@ export function makeDeckView(makeIso) {
   v.at.back = (px, py, z) => v.cam.floorAt(px, py, z);
   /** Ashore. The full look may take over with drawLand; it gets the same frame, scene and light. */
   v.land = (cx, g, ui, dt) => {
-    v.clock += dt; const F = v.frame = landFrame(g, v, [0, v.tall ? 90 : 20, 0, v.tall ? 70 : 0]), D = Object.assign(landScene(g, dt), { raft: { tiles: g.raft.tiles, things: list(g, ui, dt) } }), wi = g.wind(), a = wi.to * Math.PI / 180, now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind: { x: Math.sin(a), y: -Math.cos(a), force: wi.force }, blow: 0.15, speed: 0 };
+    v.clock += dt; const F = v.frame = landFrame(g, v, [0, v.tall ? 90 : 20, 0, v.tall ? 70 : 0]), D = Object.assign(landScene(g, dt), { raft: { tiles: g.raft.tiles, things: list(g, ui, dt) } }), wi = g.wind(), a = wi.to * Math.PI / 180, now = { hour: g.hour, night: g.night || 0, rain: g.rain, wind: { x: Math.sin(a), y: -Math.cos(a), force: wi.force }, blow: 0.15, speed: 0 };
     if (v.iso === undefined) load(); let drawn = false; if (v.iso?.drawLand) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; try { drawn = v.iso.drawLand(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the land stopped', e); v.why = String(e?.message || e); v.iso.drawLand = null; } } if (!drawn) { if (v.cam === v.iso?.cam) { v.cam = makeCamera(); eye.s = 0; } aim(F, dt); plainLand(cx, v, D, now); } if (!ui.menu) landMarks(cx, v, g, v.clock);
   };
   const load = () => { try { v.iso = makeIso?.() || null; } catch (e) { console.warn('no full look on deck', e); v.why = String(e?.message || e); v.iso = null; } };
@@ -37,7 +37,7 @@ export function makeDeckView(makeIso) {
     v.clock += dt; const F = v.frame = v.want(g, ui), w = g.wind(), s = g.sail, rel = (w.to - (s ? s.heading : g.look)) * Math.PI / 180, wind = { x: Math.sin(rel), y: -Math.cos(rel), force: w.force }, things = list(g, ui, dt);
     if (v.iso === undefined) load();
     const p = g.raft.person, D = { tiles: g.raft.tiles, things, person: ui.away ? null : { x: p.x, y: p.y, face: p.face, speed: p.speed, doing: s && p.speed < 0.1 ? 'work' : p.doing }, show: ui.show || [], bag: g.bag.length, jar: g.jar, ghost: ui.ghost && { ...ui.ghost, kind: lookOf(ui.ghost.kind), foot: wide(ui.ghost) }, tilesOpen: ui.squares || (ui.square ? [ui.square] : null), chosen: ui.square || null, near: ui.picked ? { ...ui.picked, foot: wide(ui.picked) } : !ui.building && g.phase === 'deck' && g.raft.near?.id ? { ...g.raft.near, foot: wide(g.raft.near) } : null, drift: s ? afloat(g) : null, hook: s?.hook ? { from: { x: p.x, y: p.y }, to: spotOf(g, s.hook.it), t: s.hook.t } : null };
-    const now = { hour: g.hour, night: g.night || 0, rain: g.sky.rain && g.hour < 20 ? 1 : 0, wind, blow: s ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: s ? null : g.place, speed: s?.speed || 0, travel: [0, -(g.ran || 0)], shallow: g.place && !s ? 0.4 : 0 };
+    const now = { hour: g.hour, night: g.night || 0, rain: g.rain, wind, blow: s ? clamp((s.pull?.set || 0) * (s.pull?.power || 0) * 1.4, 0.1, 1) : 0.15, place: s ? null : g.place, speed: s?.speed || 0, travel: [0, -(g.ran || 0)], shallow: g.place && !s ? 0.4 : 0 };
     if (v.iso) { v.iso.W = v.W; v.iso.H = v.H; v.iso.aim({ ...F, near: F.near * v.pinch, far: F.far * Math.min(1, v.pinch) }, dt); v.cam = v.iso.cam; let drawn = false; try { drawn = v.iso.draw(cx, D, now, dt) !== false; } catch (e) { console.warn('the full look of the deck stopped', e); v.why = String(e?.message || e); v.iso = null; v.cam = makeCamera(); eye.s = 0; } if (drawn) return true; }
     aim(F, dt); plain(cx, v, D, now); return true;
   };
@@ -50,7 +50,7 @@ const afloat = g => g.sail.drift.map(it => { const [x, y] = spotOf(g, it); retur
 /** Everything on deck that does something, and where its name stands: { id, x, y, z, text, goal }. */
 export function deckMarks(g) {
   const r = g.raft, out = [], of = kind => r.deck.find(it => it.kind === kind), put = (id, it, z, text) => it && out.push({ id, x: it.x, y: it.y, z, text, goal: { x: it.x, y: it.y, it, act: id } }); if (g.phase !== 'deck') return out;
-  if (g.canSail()) put('sail', of('mast'), 1.7, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.hour > 17.2) put('sleep', of('bedroll'), 0.75, 'Sleep');
+  if (g.canSail()) put('sail', of('mast'), 1.7, 'Sail'); if (g.canFish()) put('fish', of('pole'), 1.75, 'Fish'); if (g.canSleep()) put('sleep', of('bedroll'), 0.75, 'Sleep');
   if (g.canDive()) for (const [dx, dy] of [[0, 1], [1, 0]]) { const e = shoreOf(r, dx, dy); if (e) out.push({ id: 'dive', x: e.x + dx * 0.55, y: e.y + dy * 0.55, z: -0.2, text: 'Dive', goal: { x: e.x - dx * 0.3, y: e.y - dy * 0.3, it: e, act: 'dive' } }); } return out;
 }
 /** The open side of the deck that faces a way, nearest to its middle. */
@@ -59,13 +59,13 @@ export function shoreOf(r, dx, dy) { const [a, b, c, d] = r.box(), mx = (a + c) 
 export function deckAct(g) {
   const n = g.raft.near; if (!n || g.phase !== 'deck') return null; switch (n.kind) {
     case 'box': return { id: 'open', text: 'Open', icon: 'chest' }; case 'hearth': return { id: 'cook', text: 'Cook', icon: 'cook' }; case 'still': return { id: 'boil', text: 'Boil', icon: 'drink' };
-    case 'mast': return g.canSail() ? { id: 'sail', text: 'Sail', icon: 'sail' } : null; case 'pole': return g.canFish() ? { id: 'fish', text: 'Fish', icon: 'handline' } : null; case 'bedroll': return g.hour > 17.2 ? { id: 'sleep', text: 'Sleep', icon: 'star' } : null; case 'edge': return g.canDive() ? { id: 'dive', text: 'Dive', icon: 'down' } : null; default: return null;
+    case 'mast': return g.canSail() ? { id: 'sail', text: 'Sail', icon: 'sail' } : null; case 'pole': return g.canFish() ? { id: 'fish', text: 'Fish', icon: 'handline' } : null; case 'bedroll': return g.canSleep() ? { id: 'sleep', text: 'Sleep', icon: 'star' } : null; case 'edge': return g.canDive() ? { id: 'dive', text: 'Dive', icon: 'down' } : null; default: return null;
   }
 }
 
 /** The names over the raft, the shore if there is one, and the round button for what you stand next to. Hands back what can be pressed. */
 export function drawDeckHud(v, u, g, o) {
-  const { W, H, tall, safe } = u, out = [], c = u.ctx(), p = 0.5 + 0.5 * Math.sin(v.clock * 2.4), top = safe.top + (tall ? 74 : 26);
+  const { W, H, tall, safe } = u, out = [], c = u.ctx(), p = 0.5 + 0.5 * Math.sin(v.clock * 2.4), top = tall ? u.top + 30 : safe.top + 26;
   const press = (id, x, y, text, m, small) => { const size = small ? 13 : 15, w = u.wide(text, size, 600) + size * 1.7, h = size * 2.2, bx = clamp(x - w / 2, safe.left, W - safe.right - w), by = clamp(y - h / 2, top, H - 40); u.button({ x: bx, y: by, w, h, text, down: o.press === id }); out.push({ id, m, x: bx - 5, y: by - 6, w: w + 10, h: h + 12 }); return [bx + w / 2, by + h / 2]; };
   if (g.phase === 'sail') { const reach = g.reach(); if (reach && !g.sail.hook) { const [x, y] = v.at(...spotOf(g, reach), 0); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, 24 + 2 * p, 0, TAU); c.stroke(); c.setLineDash([]); } return out; }
   if (g.phase !== 'deck' || o.quiet || g.raft.person.doing === 'jump') return out;

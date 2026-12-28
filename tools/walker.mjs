@@ -1,4 +1,6 @@
 // Someone who walks an island by themselves, to test that everything on it can be reached and is worth the day it takes.
+import { DUSK } from '../src/clock.js';
+import { WALKING } from '../src/walk.js';
 import { hasRoom } from '../src/things.js';
 import { feller } from '../src/chop.js';
 const REST = { x: 0, y: 0 };
@@ -21,7 +23,7 @@ function reachOn(w, it, step, most) {
 }
 /** One trip: takes what is wanted most for the way, and comes back. want(kind) says how much. */
 export function trip(g, want = () => 1) {
-  const w = g.walk, I = g.isle, step = a => g.step(1 / 60, a), gives = q => (q.left !== undefined ? { tree: 'timber', clay: 'clay', sand: 'sand', spring: 'water', look: 'look', tools: 'tools' }[q.kind] : q.kind), late = () => g.daylight() < w.back() + 25;
+  const w = g.walk, I = g.isle, step = a => g.step(1 / 60, a), gives = q => (q.left !== undefined ? { tree: 'timber', clay: 'clay', sand: 'sand', spring: 'water', look: 'look', tools: 'tools' }[q.kind] : q.kind), late = () => (DUSK - g.hour) / WALKING < w.back() + 25;
   for (let n = 0; n < 40 && g.phase === 'ashore' && !late(); n++) {
     const full = !hasRoom(w.held, 'none', w.room), all = [...I.things, ...I.spots.filter(s => s.left > 0)].filter(q => (q.kind !== 'chest' || w.bar) && (!full || ['look', 'tools', 'tree'].includes(q.kind) || (q.left === undefined && hasRoom(w.held, q.kind, w.room)))).map(q => [q, want(gives(q)) / (6 + (I.land ? (I.home.far.get(I.at(q.x, q.y)) ?? 99) : Math.abs(q.x - w.x)))]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]); if (!all.length) break; if (!reach(w, all[0][0], step, 60)) break;
   }

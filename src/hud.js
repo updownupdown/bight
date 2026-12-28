@@ -2,6 +2,7 @@
 // Everything draws through makeUI's kit `u`, and says what can be pressed. Nothing here knows the rules.
 import { clamp, lerp } from './util.js';
 import { GROUND, ICONS, ROUND, TONE } from './ui.js';
+import { drawPockets } from './bar.js';
 const TAU = Math.PI * 2, rgb = (c, a = 1) => `rgba(${c.map(v => Math.round(v))},${a})`, mix3 = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 Object.assign(ICONS, {
   heart: ['!M12 20.5Q3 14 3 8.6Q3 4 7.4 4Q10.4 4 12 7Q13.6 4 16.6 4Q21 4 21 8.6Q21 14 12 20.5Z'], bowl: ['!M2.5 12Q8 5 14.5 9L19 5.5Q20.5 5 20.3 7Q19.6 12 20.3 17Q20.5 19 19 18.5L14.5 15Q8 19 2.5 12Z'], drop: ['!M12 2.5Q19 11 19 15Q19 21.5 12 21.5Q5 21.5 5 15Q5 11 12 2.5Z'],
@@ -23,27 +24,20 @@ export function globe(u, x, y, r, { hour, day, dawn = 0, paused = false }) {
   c.fillStyle = TONE.gold; c.strokeStyle = GROUND.solid; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 5, y - r - 2); c.lineTo(x + 5, y - r - 2); c.lineTo(x, y - r + 6); c.closePath(); c.stroke(); c.fill();
   if (dawn > 0) { c.strokeStyle = TONE.gold; c.globalAlpha = Math.min(1, dawn * 2); c.lineWidth = 2.6; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, (1 - dawn) * 2.2)); c.stroke(); c.globalAlpha = 1; } c.restore();
 }
-/** The other way to show the day: a small window on the sky, with the sun or moon on its way over the sea. */
-export function sill(u, x, y, w, h, { hour }) {
-  const c = u.ctx(), sky = skyAt(hour), low = skyAt(hour + (hour < 12 ? -0.9 : 0.9)), day = hour > 5.6 && hour < 19, f = day ? (hour - 5.6) / 13.4 : (((hour + 24 - 19) % 24) / 10.6), sea = y + h * 0.76; c.save(); c.beginPath(); c.roundRect(x, y, w, h, ROUND.button); c.fillStyle = GROUND.solid; c.fill(); c.strokeStyle = GROUND.edge; c.lineWidth = 1.3; c.stroke(); c.beginPath(); c.roundRect(x + 3, y + 3, w - 6, h - 6, 5); c.clip(); const g = c.createLinearGradient(0, y, 0, sea); g.addColorStop(0, rgb(mix3(sky, [40, 60, 100], 0.25))); g.addColorStop(1, rgb(mix3(sky, low, 0.6))); c.fillStyle = g; c.fillRect(x, y, w, h);
-  if (!day) { c.fillStyle = '#e9edf6'; for (const [a, b] of [[0.2, 0.2], [0.36, 0.42], [0.6, 0.18], [0.8, 0.36], [0.9, 0.16], [0.12, 0.5]]) c.fillRect(x + w * a, y + h * b, 1.4, 1.4); } const px = x + 9 + (w - 18) * f, py = sea - 4 - Math.sin(f * Math.PI) * h * 0.5; (day ? sunDisc : moonDisc)(c, px, py, 5.4);
-  c.fillStyle = rgb(mix3(sky, [16, 44, 58], 0.72)); c.fillRect(x, sea, w, h); c.fillStyle = rgb(mix3(sky, [255, 244, 214], 0.5), 0.7); for (let i = 0; i < 3; i++) c.fillRect(px - 5 + i * 1.5, sea + 2.5 + i * 3, 10 - i * 3, 1.2); c.restore();
-}
 const tone = (v, col) => (v < 0.15 ? [240, 110, 92] : v < 0.32 ? [242, 196, 109] : col);
 /** One need as a bar: its picture and how much is left. */
 export function bar(u, x, y, w, h, icon, v, col) { const c = u.ctx(), q = tone(v, col), k = h * 0.26, bx = x + h * 0.98, bw = w - h * 0.98 - 9; c.beginPath(); c.roundRect(x, y, w, h, ROUND.slot); c.fillStyle = GROUND.panel; c.fill(); c.strokeStyle = v < 0.15 ? rgb(q) : GROUND.line; c.lineWidth = v < 0.15 ? 1.8 : 1.3; c.stroke(); u.icon(icon, x + h * 0.54, y + h / 2, h * 0.6, rgb(q)); c.fillStyle = '#0d1219'; c.beginPath(); c.roundRect(bx, y + h / 2 - k / 2 - 1, bw, k + 2, 3); c.fill(); if (v > 0.01) { c.fillStyle = rgb(q); c.beginPath(); c.roundRect(bx + 1, y + h / 2 - k / 2, Math.max(4, (bw - 2) * clamp(v, 0, 1)), k, 2.4); c.fill(); } }
-/** One need as a small tile that empties downwards. */
-export function cup(u, x, y, s, icon, v, col) { const c = u.ctx(), q = tone(v, col); c.save(); c.beginPath(); c.roundRect(x, y, s, s, ROUND.slot); c.fillStyle = GROUND.panel; c.fill(); c.clip(); c.fillStyle = rgb(mix3(q, [26, 32, 42], 0.5)); const top = y + s * (1 - clamp(v, 0, 1)); c.fillRect(x, top, s, s); c.fillStyle = rgb(q); c.fillRect(x, top, s, 2); c.restore(); c.beginPath(); c.roundRect(x, y, s, s, ROUND.slot); c.strokeStyle = v < 0.15 ? rgb(q) : GROUND.edge; c.lineWidth = v < 0.15 ? 2 : 1.3; c.stroke(); u.icon(icon, x + s / 2, y + s / 2, s * 0.62, '#f6eddc'); }
-
-/** The top of the screen, the same everywhere. o: { hour, health, food, water, bag: [{ kind, n }], room, hand, air, kind: 'sphere' | 'window', dawn, day }. Says how far down it reaches. */
+/** The top of the screen, the same everywhere: the time of day, what your body needs, your bag and what is in your hand.
+ * o: { hour, day, dawn, health (left out while there is no such thing), food, water, tired, bag: stacks, room, id, quick, down, hold: { on, k, pick }, hand, strikes }. Says how far down it reaches, and what can be pressed. */
+export const topWide = u => (u.tall ? u.W - u.safe.left - u.safe.right : Math.min(388, u.W - u.safe.left - u.safe.right));
 export function topBar(u, o) {
-  const c = u.ctx(), { safe, W, tall } = u, x = safe.left, y = safe.top, w = tall ? W - safe.left - safe.right : 388, menu = 38, gap = 6, slot = (px, py, s, q) => u.pocket(px, py, s, q?.kind, false, q?.n);
-  let low; if (o.kind !== 'window') {
-    const r = 35, bx = x + r * 2 + 8, mw = (w - r * 2 - 8 - menu - gap * 3) / 3; globe(u, x + r, y + r, r, o); [['heart', o.health, HEALTH], ['bowl', o.food, FOOD], ['drop', o.water, WATER]].forEach(([i, v, col], k) => bar(u, bx + k * (mw + gap), y, mw, 28, i, v, col));
-    const s = 36, by = y + 34; for (let i = 0; i < o.room; i++) slot(bx + i * (s + 5), by, s, o.bag[i]); if (o.dawn > 0) { c.globalAlpha = Math.min(1, o.dawn * 1.6); u.pill(`Day ${o.day}`, x + r, y + r * 2 + 15, 'gold', 'center'); c.globalAlpha = 1; } low = y + 70;
-  } else { const s = 38; sill(u, x, y, 74, s, o); [['heart', o.health, HEALTH], ['bowl', o.food, FOOD], ['drop', o.water, WATER]].forEach(([i, v, col], k) => cup(u, x + 82 + k * (s + 6), y, s, i, v, col)); for (let i = 0; i < o.room; i++) slot(x + i * (s + 5), y + s + 7, s, o.bag[i]); low = y + s * 2 + 7; if (o.dawn > 0) { c.globalAlpha = Math.min(1, o.dawn * 1.6); u.text(`Day ${o.day}`, x + 82 + 3 * 44 + 10, y + 20, { size: 14, weight: 700, tone: 'gold' }); c.globalAlpha = 1; } }
-  const mx = x + w - menu; u.button({ x: mx, y, w: menu, h: o.kind !== 'window' ? 28 : 38, icon: 'pause' }); const hs = o.kind !== 'window' ? 36 : 38; if (o.hand !== undefined) u.gearslot({ x: mx + menu - hs, y: low - hs, s: hs, kind: o.hand || undefined, icon: o.hand ? undefined : 'hand', empty: !o.hand });
-  if (o.air) { u.air(x, low + 6, w, o.air); low += 52; } return low;
+  const c = u.ctx(), { safe } = u, x = safe.left, y = safe.top, w = topWide(u), menu = 44, gap = 6, r = 35, bx = x + r * 2 + 8, needs = [['heart', o.health, HEALTH], ['bowl', o.food, FOOD], ['drop', o.water, WATER]].filter(q => q[1] != null), mw = (w - r * 2 - 8 - menu - gap * needs.length) / needs.length, mx = x + w - menu, out = [];
+  globe(u, x + r, y + r, r, o); needs.forEach(([i, v, col], k) => bar(u, bx + k * (mw + gap), y, mw, 28, i, v, col));
+  u.button({ x: mx, y: y - 2, w: menu, h: 32, icon: 'pause', down: o.down === 'menu' }); out.push({ id: 'menu', x: mx - 4, y: y - 10, w: menu + 12, h: 43 });
+  const by = y + 34, hs = 36, hx = x + w - hs, all = drawPockets(u, o.bag, o.room, { x: bx, y: by, w: hx - bx - 6, id: o.id, down: o.down, quick: o.quick, bag: o.hold, size: 36, per: 6 }); out.push(...all);
+  u.gearslot({ x: hx, y: by, s: hs, icon: o.hand || 'hand', empty: !o.hand, down: o.down === 'wear:hand' }); if (o.strikes != null) for (let i = 0; i < o.strikes; i++) { c.fillStyle = TONE.gold; c.beginPath(); c.arc(hx + hs / 2 + (i - (o.strikes - 1) / 2) * 7, by + hs + 6, 2.2, 0, TAU); c.fill(); } if (!o.quick) out.push({ id: 'wear:hand', x: hx - 2, y: by, w: hs + 6, h: hs + 6 });
+  if (o.tired > 0.02) { c.globalAlpha = Math.min(1, o.tired * 6); c.beginPath(); c.arc(x + r * 1.82, y + r * 1.78, 12, 0, TAU); c.fillStyle = GROUND.solid; c.fill(); c.strokeStyle = o.tired > 0.5 ? TONE.bad : TONE.gold; c.lineWidth = 1.6; c.stroke(); u.icon('moon', x + r * 1.82, y + r * 1.78, 14, o.tired > 0.5 ? 'bad' : 'gold'); c.globalAlpha = 1; }
+  if (o.dawn > 0) { c.globalAlpha = Math.min(1, o.dawn * 1.6); u.pill(`Day ${o.day}`, x + r, y + r * 2 + 15, 'gold', 'center'); c.globalAlpha = 1; } return { out, low: y + 72 + (o.room > 6 ? 41 : 0) };
 }
 ICONS.pause ||= ['!M7 5L10 5L10 19L7 19Z', '!M14 5L17 5L17 19L14 19Z'];
 
@@ -57,12 +51,6 @@ export function fan(u, x, y, list, at) {
   const c = u.ctx(), n = list.length, R = 154, s = 60, spread = 134 * Math.PI / 180; const g = c.createRadialGradient(x, y, 40, x, y, R + 110); g.addColorStop(0, 'rgba(8,12,18,.80)'); g.addColorStop(0.68, 'rgba(8,12,18,.55)'); g.addColorStop(1, 'rgba(8,12,18,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, R + 110, 0, TAU); c.fill();
   list.forEach((q, i) => { const a = Math.PI + (Math.PI - spread) / 2 + spread * i / (n - 1), px = x + Math.cos(a) * R * 1.08, py = y + Math.sin(a) * R, on = i === at; if (on) { c.strokeStyle = '#f2c46d80'; c.lineWidth = 3; c.setLineDash([3, 7]); c.beginPath(); c.moveTo(x + Math.cos(a) * 44, y + Math.sin(a) * 44); c.lineTo(px - Math.cos(a) * 38, py - Math.sin(a) * 38); c.stroke(); c.setLineDash([]); } const k = on ? s + 8 : s; c.beginPath(); c.roundRect(px - k / 2, py - k / 2, k, k, 10); c.fillStyle = on ? TONE.gold : 'rgba(44,54,68,.97)'; c.fill(); c.strokeStyle = on ? '#fff3d8' : GROUND.edge; c.lineWidth = 1.6; c.stroke(); c.globalAlpha = q.off ? 0.42 : 1; u.icon(q.icon, px, py - 9, 29, on ? TONE.dark : TONE.ink); u.text(q.text, px, py + k / 2 - 13, { size: 12.5, weight: 700, align: 'center', tone: on ? 'dark' : 'ink' }); c.globalAlpha = 1; if (q.why) u.text(q.why, px, py + k / 2 + 11, { size: 11.5, weight: 600, align: 'center', tone: 'dim' }); });
 }
-/** The same actions in a drawer: each with a word on how it stands. */
-export function drawer(u, bottom, list, at) {
-  const { W, safe } = u, c = u.ctx(), w = Math.min(W - safe.left - safe.right, 440), x = (W - w) / 2, cols = 2, h = 50, gap = 6, rows = Math.ceil(list.length / cols), H = rows * (h + gap) + gap + 6, y = bottom - H, cw = (w - gap * 3) / 2; u.panel(x, y, w, H);
-  list.forEach((q, i) => { const px = x + gap + (i % 2) * (cw + gap), py = y + gap + 3 + Math.floor(i / 2) * (h + gap), on = i === at; c.beginPath(); c.roundRect(px, py, cw, h, ROUND.button); c.fillStyle = on ? '#4a4537' : GROUND.field; c.fill(); if (on) { c.strokeStyle = TONE.gold; c.lineWidth = 2; c.stroke(); } c.globalAlpha = q.off ? 0.45 : 1; u.icon(q.icon, px + 26, py + h / 2, 27, on ? 'gold' : 'ink'); u.text(q.text, px + 50, py + 18, { size: 15.5, weight: 600 }); u.text(q.why || q.how, px + 50, py + 35, { size: 12.5, tone: 'dim' }); c.globalAlpha = 1; }); return y;
-}
-
 ICONS.bin = ['M5 7L19 7', 'M9 7L9.6 4.5L14.4 4.5L15 7', 'M7 7L8 20L16 20L17 7', 'M10.5 10.5L10.8 16.8', 'M13.5 10.5L13.2 16.8'];
 
 /** The wheel on the map. The rim is a compass: turn it, and the course at the top turns with it. Where the rim is light the wind drives you, where it is dark it is against you.

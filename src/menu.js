@@ -27,9 +27,9 @@ export function drawMenu(u, c, s) {
     u.button({ ...put({ id: 'unask', x, y: bottom, w, h: big }), text: 'Keep this voyage', kind: 'main', down: s.down === 'unask' }); return out;
   }
 }
-/** The row at the top while you play. s: { phase, above, why }. */
+/** Under the top bar while you play: the way to the map and back under sail, and Dev mode's button. s: { phase, above, why }. */
 export function drawTop(u, c, s) {
-  const y = u.safe.top, b = { id: 'menu', x: u.W - u.safe.right - 48, y, w: 48, h: 44 }, out = [b]; u.button({ ...b, icon: 'pause' });
+  const y = u.top, out = [];
   if (s.phase === 'sail') { const a = { id: 'over', x: u.safe.left, y, w: 48, h: 44 }; out.push(a); u.button({ ...a, icon: s.above ? 'deck' : 'map' }); }
   if (s.dev) { const x = u.safe.left + (s.phase === 'sail' ? 56 : 0); if (s.phase === 'deck') { const q = { id: 'devs', x, y, w: 88, h: 44 }; out.push(q); u.button({ ...q, text: 'Dev', icon: 'dev', down: s.down === 'devs' }); } else u.pill('Dev', s.phase === 'dive' ? u.safe.left : x, s.phase === 'dive' ? u.H - u.safe.bottom - 6 : y + 22, 'gold'); }
   if (s.why) u.text('Plain version', u.safe.left, u.H - 9, { size: 11, tone: 'gold' }); return out;

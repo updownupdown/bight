@@ -10,7 +10,7 @@ import { GRASP, RUN, WORKS } from './walk.js';
 const GIVES = { clay: ['clay', 1], sand: ['sand', 1], rock: ['rock', 1], spring: ['water', 1] }, R = 0.2, ARM = 1.2, RIGHT = [Math.SQRT1_2, -Math.SQRT1_2];   // how wide you are, how far you reach, and what is right on the screen
 export function makeRoam(land, { bag = 6, carried = [], bar = false, bronze = false, jar = 1 } = {}) {
   const w = { isle: land, x: land.raft.x, y: land.raft.y - 0.6, z: 0, vx: 0, vy: 0, face: -2.36, speed: 0, doing: null, climb: null, hop: null, held: [...carried], room: bag, near: null, work: null, chop: null, done: null, t: 0, stride: 0, rest: 0, events: [], bar, jar, far: 0, hush: 0 }; w.z = land.ground(w.x, w.y) ?? 0;
-  const say = (type, more) => w.events.push({ type, ...more }), load = () => w.held.reduce((n, h) => n + THINGS[h.kind].dry, 0), pace = () => PACE / (1 + 0.045 * load()); let way = null, push = 0;
+  const say = (type, more) => w.events.push({ type, ...more }), load = () => w.held.reduce((n, h) => n + THINGS[h.kind].dry, 0), pace = () => PACE * (1 - 0.28 * (w.tired || 0)) / (1 + 0.045 * load()); let way = null, push = 0;
   Object.defineProperty(w, 'inland', { get: () => Math.hypot(w.x - land.raft.x, w.y - land.raft.y) });
   /** Seconds back to the raft from here. */
   w.back = () => { const s = land.home.far.get(land.at(w.x, w.y)); return (s ?? 0) * (1 + 0.045 * load()); };

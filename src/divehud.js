@@ -1,8 +1,8 @@
 // What is on the glass while you dive or sail: air, bag and action buttons. It draws and says what can be pressed; the game decides.
 import { clamp } from './util.js';
-import { THINGS, stacks, hasRoom } from './things.js';
-import { depth, gearslot } from './plain.js';
-import { drawPockets } from './bar.js';
+import { THINGS, hasRoom } from './things.js';
+import { depth } from './plain.js';
+import { topWide } from './hud.js';
 
 /** What the big button would do just now: { id, text, icon | kind, off, fill }. */
 export function mainAct(g) {
@@ -12,19 +12,15 @@ export function mainAct(g) {
   if (d.stone) return { id: 'rock', text: 'Drop', kind: 'rock' }; return { id: 'act', icon: 'take', idle: true };
 }
 
-/** The dive: gauge and bag at the top left, buttons at the bottom right. o: { buttons, thumb, down, t } */
+/** The dive: the gauge right under the top bar, buttons at the bottom right. o: { buttons, thumb, down, t } */
 export function drawDive(u, g, o) {
-  const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = safe.top, w = tall ? W - safe.left - safe.right - 58 : Math.min(330, W * 0.36);
+  const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = u.top, w = topWide(u);
   const left = Math.max(0, d.air), need = d.way; u.air(x, y, w, { left, full: d.breath, way: need, bell: d.inBell, hit: d.hits.at(-1) });
-  // The bag. Holding on to a thing lets go of that very thing.
-  const bag = stacks(d.held), n = d.room, gap = 5, s = Math.min(40, (w + 58 - 14 - gap * n) / (n + 1)), hx = x + w + 58 - s, by = tall ? y + 58 : y + 56, pull = d.pull() - (d.stone ? THINGS.stone.wet : 0);
-  out.push(...drawPockets(u, bag, n, { x, y: by, w: n * (s + gap) - gap, down: o.down, quick: true, bag: o.bag }));
-  // What is in your hand, with the strikes it has left.
-  if (d.hand) { gearslot(u, { x: hx, y: by, s, icon: d.hand, glass: true, n: d.hand === 'bar' ? 0 : d.strikes }); if (d.hand !== 'bar') for (let i = 0; i < d.strikes; i++) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(hx + s / 2 + (i - (d.strikes - 1) / 2) * 7, by + s + 6, 2.2, 0, 6.3); c.fill(); } }
+  const pull = d.pull() - (d.stone ? THINGS.stone.wet : 0), by = y + 46;
   // How deep: a line down the edge, from the surface to the deepest there is.
-  d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + s + 26, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 8; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
+  d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + 22, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 8; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
   // Which way the load takes you, and how hard.
-  const way = Math.abs(pull) > 2 ? [pull > 0 ? 'sinks' : 'rises', pull > 4.5 ? 'bad' : 'gold'] : null; if (way) { const over = x + n * (s + gap) + 22 > hx; const ix = over ? hx + s / 2 : x + n * (s + gap) + 13, iy = over ? by + s + 24 : by + s / 2; c.beginPath(); c.roundRect(ix - 13, iy - 14, 26, 28, 5); c.fillStyle = 'rgba(26,32,42,.95)'; c.fill(); u.icon(way[0], ix, iy, 20, way[1]); }
+  const way = Math.abs(pull) > 2 ? [pull > 0 ? 'sinks' : 'rises', pull > 4.5 ? 'bad' : 'gold'] : null; if (way) { const ix = x + w - 13, iy = by + 24; c.beginPath(); c.roundRect(ix - 13, iy - 14, 26, 28, 5); c.fillStyle = 'rgba(26,32,42,.95)'; c.fill(); u.icon(way[0], ix, iy, 20, way[1]); }
   if (!o.buttons) return out;
   if (!o.thumb) u.stick(safe.left + (tall ? 74 : 124), H - safe.bottom - 84, 46);
   const a = mainAct(g), R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!a.idle) out.push({ id: a.id, x: mx - R - 6, y: my - R - 6, w: R * 2 + 12, h: R * 2 + 12, quick: true }); u.round({ x: mx, y: my, r: R, ...a, down: o.down === a.id });

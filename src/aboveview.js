@@ -1,5 +1,6 @@
 // The view from above. Open over the still raft it is your chart; under sail it runs, and you steer by it.
 // v.paint does the drawing, in plain shapes. To give it another look, set v.paint to something else that takes the same.
+import { topWide } from './hud.js';
 import { FONT } from './type.js';
 import { clamp, seeded } from './util.js';
 import { above } from './above.js';
@@ -31,7 +32,7 @@ export function makeAboveView() {
   v.up = (id, x, y, lost) => {
     const t = touch.get(id); touch.delete(id); if (steer === id) steer = null; if (set?.id === id) set = null; if (!t || lost || t.far > 9 || t.low) return null; const [rx, ry] = v.at(g.x * M, g.y * M);
     if (v.live) { const [ax, ay] = v.anchorAt(); if (!v.hands && Math.hypot(x - ax, y - ay) < 46) return 'anchor'; return Math.hypot(x - rx, y - ry) < 52 ? 'raft' : 'tap'; }
-    if (y < v.safe.top + 46 || y > v.H - v.foot) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
+    if (y < v.safe.top + 120 || y > v.H - v.foot) return null; if (Math.hypot(x - rx, y - ry) > 14) { const [mx, my] = v.back(x, y); g.look = bearing(mx - g.x * M, my - g.y * M); } return 'tap';
   };
   /** What the thumbs ask of the raft: where to point, and how to set the sail. */
   v.ask = ask => { const t = steer != null && touch.get(steer); if (t) { const [rx, ry] = v.at(g.x * M, g.y * M), [ax, ay] = v.anchorAt(); if (Math.hypot(t.x - rx, t.y - ry) > 34 && Math.hypot(t.x - ax, t.y - ay) > 46) ask.want = bearing(t.x - rx, ry - t.y); } if (set) { const q = touch.get(set.id); if (q) g.trim = ask.trim = clamp(set.from + (q.x - set.x) / 90, -1, 1); } return ask; };
@@ -47,7 +48,7 @@ export function makeAboveView() {
 
 /** What stands over the map: the way back, the wind in the middle at the top, and north. */
 export function drawMapHud(u, v, { down } = {}) {
-  const { W, safe } = u, out = [], y = safe.top, A = v.data; if (!A) return out; windrose(u, W / 2, y, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, y + (v.live ? (u.tall ? 142 : 84) : 34), 17);
+  const { W, safe } = u, out = [], y = u.top, A = v.data; if (!A) return out; windrose(u, u.tall ? W / 2 : (safe.left + topWide(u) + W - safe.right) / 2, u.tall ? y : safe.top, 112, { to: A.wind.to, force: A.wind.force }); north(u, W - safe.right - 24, u.tall ? y + 30 : safe.top + 34, 17);
   if (!v.live) { const b = { id: 'back', x: safe.left, y, w: 92, h: 42 }; out.push(b); u.button({ ...b, text: 'Raft', icon: 'back', down: down === 'back' }); } return out;
 }
 const say = (c, t, x, y, size, color, weight = 500, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); }, dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.3); c.fill(); }, line = (c, x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };

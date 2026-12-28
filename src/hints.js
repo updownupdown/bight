@@ -6,7 +6,7 @@
 // times: how often it may come back, for things that are easy to get stuck on. Once, if left out.
 import { THINGS } from './things.js';
 
-const pull = d => d.held.reduce((n, h) => n + THINGS[h.kind].wet, 0), deck = s => s.g.phase === 'deck' && !s.panel && !s.sheet, night = s => s.g.hour > 17.7;
+const pull = d => d.held.reduce((n, h) => n + THINGS[h.kind].wet, 0), deck = s => s.g.phase === 'deck' && !s.panel && !s.sheet, night = s => s.g.hour > 17.7, low = (g, k) => g[k] < 0.35;
 export const HINTS = [
   // ---- under water
   { id: 'swim', when: s => s.d && s.d.t < 8, text: () => 'Slide a thumb to swim.' },
@@ -26,9 +26,7 @@ export const HINTS = [
   { id: 'run', when: s => s.walk && s.walk.far > 6 && !s.walk.chop, text: () => 'Push your thumb further out to run.' },
   { id: 'vine', when: s => s.walk?.on === 'ground' && s.walk.isle.climbs.some(c => Math.abs(c.x - s.walk.x) < 1.2 && Math.abs(c.foot - s.walk.y) < 0.8), text: () => 'Push up to climb.' },
   { id: 'vineon', when: s => s.walk?.isle.land && !s.walk.climb && s.walk.isle.climbs.some(c => Math.hypot(c.x - s.walk.x, c.y - s.walk.y) < 1.6 && Math.abs(c.z - s.walk.z) < 0.6), text: () => 'Push at the wall to climb.' },
-  { id: 'daylight', when: s => s.walk && !s.walk.chop && s.walk.back() > 9 && !s.g.night, text: () => 'At the white mark, you have just enough daylight to walk back.' },
   { id: 'looked', text: () => 'The lines on your map point to what you saw from up here.' },
-  { id: 'darkout', when: s => s.walk && s.g.hour > 19.4, text: () => 'Sleep out here, and you wake hungry, thirsty and short of breath.' },
   // ---- under sail
   { id: 'wind', times: 3, when: s => s.sail?.pull && s.sail.t > 0.6 && s.sail.pull.power < 0.12, text: s => (s.g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can\'t sail into the wind. Turn the way the streamer blows.') },
   { id: 'trim', times: 3, when: s => s.sail?.pull && s.sail.t > 1 && s.sail.pull.set < 0.6, text: s => (s.above || s.iso ? 'Slide along the bottom until the sail fills.' : 'Drag the sail until it fills.') },
@@ -58,8 +56,9 @@ export const HINTS = [
   { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },
   { id: 'hand', when: s => s.panel === 'chest' && s.g.fits('hand').length > 1, text: () => 'One hand, one tool: a spear for hunters, a bar for locked chests.' },
   { id: 'rock', when: s => s.panel === 'chest' && s.g.dives && s.g.raft.count('rock') && !s.g.gear.belt, text: () => 'A rock at your belt sinks you fast. Each dive leaves it below.' },
-  { id: 'drift', when: s => deck(s) && night(s) && !s.g.holds(), text: () => 'No anchor holds here. You will drift tonight, and dive on less breath tomorrow.' },
-  { id: 'eat', when: s => deck(s) && night(s) && ((s.g.fed < 2 && s.g.raft.food()) || (!s.g.drunk && s.g.raft.count('water'))), text: () => 'Eat and drink before you sleep: it is tomorrow\'s breath.' },
+  { id: 'drift', when: s => deck(s) && night(s) && !s.g.holds(), text: () => 'No anchor holds here. Asleep, you drift, and wake with less breath.' },
+  { id: 'eat', when: s => deck(s) && ((low(s.g, 'food') && s.g.raft.food()) || (low(s.g, 'water') && s.g.raft.count('water'))), text: () => 'Tap food or water in the inventory to eat or drink.' },
+  { id: 'weary', when: s => s.g.tired > 0.1, text: () => 'You have been up too long. Sleep, and you are quick again.' },
   { id: 'learn', when: s => deck(s) && s.g.dives && s.ready.tree, text: () => 'You have enough to learn something new.' },
   { id: 'glows', when: s => deck(s) && s.g.hour > 19.6, text: () => 'At night, look for a glow on the water.' },
   { id: 'build', when: s => deck(s) && !night(s) && s.g.dives > 1 && s.ready.build, text: () => 'You have enough to build something.' },

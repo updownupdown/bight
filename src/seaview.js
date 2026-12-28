@@ -49,7 +49,7 @@ export function makeSeaView(v) {
     c.fillStyle = color; c.beginPath(); c.moveTo(x - 1.5 * s, y + 1); c.quadraticCurveTo(x - 1.1 * s, y - 0.2 * s, x - 0.7 * s, y - 0.28 * s); c.quadraticCurveTo(x - 0.4 * s, y - 0.75 * s, x - 0.05 * s, y - 0.68 * s); c.quadraticCurveTo(x + 0.25 * s, y - 0.4 * s, x + 0.6 * s, y - 0.42 * s); c.quadraticCurveTo(x + 1.1 * s, y - 0.2 * s, x + 1.5 * s, y + 1); c.fill(); }
 
   function horizon(g, t, y, ui) {
-    const W = v.W, h = g.hour, [hi, lo] = skyAt(h), night = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1), rain = g.sky.rain && h < 20, ppd = q.perDegree(), rng = v.H * (v.tall ? 0.26 : 0.32);
+    const W = v.W, h = g.hour, [hi, lo] = skyAt(h), night = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1), rain = g.rain > 0.4, ppd = q.perDegree(), rng = v.H * (v.tall ? 0.26 : 0.32);
     let gr = c.createLinearGradient(0, 0, 0, y); gr.addColorStop(0, rain ? blend('#59666c', '#141c28', night) : hi); gr.addColorStop(1, rain ? blend('#93a09f', '#2a3640', night) : lo); c.fillStyle = gr; c.fillRect(0, 0, W, y);
     if (night > 0.05 && !rain) {
       c.fillStyle = '#e9f0ee'; for (const [b, a, m] of stars) { const x = q.at(b, g); if (x < -5 || x > W + 5) continue; c.globalAlpha = night * (0.35 + 0.3 * m) * (0.8 + 0.2 * Math.sin(t * 2 + b)); circle(x, y - 14 - a * (y - 10), m); }

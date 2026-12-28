@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeIsle } from '../src/isle.js';
 import { makeWalk } from '../src/walk.js';
-import { makeRun, DUSK, DROWSY } from '../src/run.js';
+import { makeRun, DUSK } from '../src/run.js';
 import { THINGS } from '../src/things.js';
 import { reach, toward, trip } from '../tools/walker.mjs';
 import { phone } from '../tools/phone.mjs';
@@ -21,9 +21,9 @@ test('the bag is the same bag: what you carry ashore comes with you, and what yo
   const g = landed(); assert.equal(g.walk.room, g.room()); const wood = g.isle.things.find(t => t.kind === 'timber'); assert.ok(reach(g.walk, wood, a => g.step(1 / 60, a))); for (let i = 0; i < 60 * 40 && g.phase === 'ashore'; i++) { if (g.walk.near?.kind === 'raft') g.walk.act(); g.step(1 / 60, toward(g.walk, 0.8, 0)); } assert.equal(g.phase, 'deck'); assert.deepEqual(g.bag.map(b => b.kind), ['timber']); assert.ok(g.events.some(e => e.type === 'aboard' && e.n === 1));
   assert.ok(g.land()); for (const k of ['iron', 'copper', 'cloth', 'float', 'barrel', 'skin']) g.walk.held.push({ kind: k, id: Math.random() }); g.isle.things.unshift({ kind: 'bone', id: 9, x: 1.6, y: g.isle.ground(1.6) - 0.2 }); const n = g.isle.things.length; g.walk.near = g.isle.things[0]; assert.equal(g.walk.can(), 'full'); g.walk.act(); assert.equal(g.isle.things.length, n);
 });
-test('a day ashore: the light runs out, and whoever stays falls asleep there, hungry and thirsty', () => {
-  const g = landed(); g.hour = DUSK - 0.05; const day = g.day; g.raft.stow({ kind: 'fish', n: 1 }); for (let i = 0; i < 60 * 4; i++) g.step(1 / 60, {}); assert.equal(g.daylight(), 0); assert.ok(g.events.some(e => e.type === 'dusk')); assert.equal(g.day, day); g.hour = DROWSY - 0.001; const x = g.walk.x; for (let i = 0; i < 10; i++) g.step(1 / 60, {});
-  assert.equal(g.day, day + 1); assert.equal(g.phase, 'ashore', 'you wake where you lay'); assert.equal(g.walk.x, x); assert.ok(g.rough && g.thirst && g.hunger === 2); assert.ok(g.raft.count('fish') >= 1, 'the food was on the raft');
+test('a day ashore runs into the night and on into the next day, without a stop', () => {
+  const g = landed(); g.hour = DUSK - 0.05; g.awake = 12.5; const day = g.day; g.raft.stow({ kind: 'fish', n: 1 }); for (let i = 0; i < 60 * 4; i++) g.step(1 / 60, {}); assert.ok(g.events.some(e => e.type === 'dusk')); assert.equal(g.day, day); const x = g.walk.x; for (let i = 0; i < 60 * 345; i++) g.step(1 / 60, {});
+  assert.equal(g.day, day + 1); assert.equal(g.phase, 'ashore', 'and you are where you were'); assert.equal(g.walk.x, x); assert.ok(g.hour < 7); assert.ok(g.events.some(e => e.type === 'newday')); assert.ok(g.tired > 0.1, 'only weary');
 });
 test('the top shows the way to other places, and the tools teach one thing you can use', () => {
   const g = landed(), spot = k => g.isle.spots.find(s => s.kind === k), step = a => g.step(1 / 60, a), notes = g.notes.length; assert.ok(reach(g.walk, spot('look'), step)); assert.ok(g.notes.length > notes); for (const n of g.notes.slice(notes)) assert.ok(n.bearing >= 0 && n.bearing <= 360); assert.equal(spot('look').left, 0);

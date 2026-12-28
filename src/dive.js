@@ -15,7 +15,7 @@ export function sink(site, dt) {
 export const SWIM = 2.3, REACH = 1.7, GRASP = 0.4, BAG = 6, BREATH = 48, HEART = 12;
 const PULL = 0.29, BODY = 0.3, LINE = 1.1;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0 } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, bell = 0, night = 0 } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
     held: [], room: bag, hand: harpoon ? 'harpoon' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, strikes: spear || harpoon ? (barbs ? 5 : 3) : 0, harpoon, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, aim: null, lineX: 0,
@@ -24,7 +24,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   if (stone) d.stone = thing('rock', d.x, 1.4, { pin: 0, loose: true }); for (const h of carried) d.held.push(h);
   const say = (type, more) => d.events.push({ type, ...more });
 
-  const HEAVY = THINGS.stone.wet;
+  const HEAVY = THINGS.stone.wet; d.night = night;
   d.pull = () => d.held.reduce((s, h) => s + THINGS[h.kind].wet, d.stone ? HEAVY : 0);
   d.bulk = () => d.held.reduce((s, h) => s + Math.abs(THINGS[h.kind].wet), d.stone ? HEAVY : 0);
   const swim = (bulk = d.bulk()) => SWIM * (fins ? 1.16 : 1) / (1 + (fins ? 0.026 : 0.035) * bulk);
@@ -139,7 +139,7 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   }
   /** The hunter circles in the dark. A bright jar brings it. Go slow and dim, and it loses you. */
   function hunt(h, dt) {
-    const dx = d.x - h.x, dy = d.y - h.y, q = Math.hypot(dx, dy) || 1, lit = d.stir > 0.45 && q < 11 && d.y > 6; h.full = Math.max(0, h.full - dt); h.turn += dt;
+    const dx = d.x - h.x, dy = d.y - h.y, q = Math.hypot(dx, dy) || 1, lit = d.stir > 0.45 && q < 11 + 2 * night && d.y > 6 - 3 * night;   // by night your jar shows from further off, and nearer the surface h.full = Math.max(0, h.full - dt); h.turn += dt;
     const was = h.mood; h.mood = clamp(h.mood + (lit && !h.full ? 0.32 : -0.3) * dt, 0, 1.2); if (was < 0.7 && h.mood >= 0.7) say('hunted');
     let gx, gy, sp; if (h.full) { gx = h.homeX; gy = h.homeY; sp = 2.6; } else if (h.mood >= 0.7) { gx = d.x; gy = d.y; sp = 1.95; } else { gx = h.homeX + Math.cos(h.turn * 0.25) * 5; gy = h.homeY + Math.sin(h.turn * 0.4) * 2; sp = 0.8; }
     const ax = gx - h.x, ay = gy - h.y, a = Math.hypot(ax, ay) || 1, k = 1 - Math.exp(-dt * 2.2); h.vx += (ax / a * sp - h.vx) * k; h.vy += (ay / a * sp - h.vy) * k; h.x += h.vx * dt; h.y = Math.max(3, h.y + h.vy * dt); push(h, 0.5, site);

@@ -30,7 +30,7 @@ function plainly(v, c, g, ui, dt, place) {
   const [x0, y0] = v.toWorld(0, 0), [x1, y1] = v.toWorld(W, H), lit = 1 - g.night, seen = (x, m = 2) => x > x0 - m && x < x1 + m, [high, low] = skyAt(g.hour), sea = Y(0), far = Y(0) * 0.35 + H * 0.36;
   // Sky, sun, and the hills behind.
   const wash = c.createLinearGradient(0, 0, 0, Math.max(H * 0.5, far)); wash.addColorStop(0, high); wash.addColorStop(1, low); c.fillStyle = wash; c.fillRect(0, 0, W, H);
-  if (g.hour < 19.3 && !g.sky.rain) { const u = clamp((g.hour - 5.6) / 13.4, 0, 1); c.fillStyle = g.hour > 16.5 ? '#f3c08a' : '#f7eccb'; circle(W * lerp(0.1, 0.9, u), far - Math.sin(u * Math.PI) * Math.min(H * 0.42, far * 0.8), s * 0.62); }
+  if (g.hour < 19.3 && !(g.rain > 0.4)) { const u = clamp((g.hour - 5.6) / 13.4, 0, 1); c.fillStyle = g.hour > 16.5 ? '#f3c08a' : '#f7eccb'; circle(W * lerp(0.1, 0.9, u), far - Math.sin(u * Math.PI) * Math.min(H * 0.42, far * 0.8), s * 0.62); }
   if (g.night > 0) { c.fillStyle = '#e8eef0'; for (let i = 0; i < 60; i++) { c.globalAlpha = g.night * (0.3 + 0.5 * ((i * 37) % 10) / 10); c.fillRect((i * 173.3) % W, (i * 97.7) % Math.max(60, far), 1.6, 1.6); } c.globalAlpha = 1; }
   for (const [n, slow, tall, dy] of [[0, 0.12, 1.5, 0], [1, 0.26, 1.1, 34]]) { c.fillStyle = mix(HILL[n], '#101822', g.night * 0.8 + 0.1); c.beginPath(); c.moveTo(0, H); for (let px = 0; px <= W + 12; px += 12) { const q = px + v.cam.x * s * slow; c.lineTo(px, far + dy - tall * (28 * Math.sin(q * 0.0062 + n * 2) + 14 * Math.sin(q * 0.017 + n) + 5 * Math.sin(q * 0.047))); } c.lineTo(W, H); c.fill(); }
   // The sea on both sides, and the raft waiting in it.

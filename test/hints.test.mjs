@@ -24,7 +24,7 @@ for (const [w, h] of [[412, 915], [412, 740], [915, 412]]) test(`dev mode at ${w
   press(p, 'play'); p.s.g.give('timber', 1); const real = JSON.stringify(p.s.g.save()); press(p, 'menu'); press(p, 'dev'); assert.equal(p.s.dev.on, true); press(p, 'play'); assert.equal(p.s.g.raft.count('timber'), 1, 'it starts as a copy');
   press(p, 'devs'); assert.equal(p.s.devs.open, true); hit(s => s.rolls); assert.equal(p.s.g.raft.count('timber'), 6); p.s.devs.to = 'bag'; hit(s => s.rolls); assert.equal(p.s.g.bag.length, 5); hit(s => s.rolls); for (let i = 0; i < 9; i++) hit(s => s.rolls); assert.equal(p.s.g.bag.length, 36, 'six places of six');
   for (const tab of ['items', 'tech', 'world']) { p.s.devs.tab = tab; p.run(0.1); for (const s of p.s.devs.touch.spots.filter(s => !s.rolls)) assert.ok(s.x >= 0 && s.x + s.w <= w && s.y >= 0 && s.y + s.h <= h, tab); }
-  p.s.devs.tab = 'tech'; hit(s => s.rolls); assert.ok(p.s.g.own('lashings')); hit(s => s.rolls); assert.ok(!p.s.g.own('lashings')); press(p, 'menu'); press(p, 'dev'); assert.equal(p.s.dev.on, false); assert.equal(JSON.stringify(p.s.g.save()), real, 'the real voyage is as it was');
+  p.s.devs.tab = 'tech'; hit(s => s.rolls); assert.ok(p.s.g.own('lashings')); hit(s => s.rolls); assert.ok(!p.s.g.own('lashings')); press(p, 'menu'); press(p, 'dev'); assert.equal(p.s.dev.on, false); const bare = s => JSON.stringify({ ...s, hour: 0, food: 0, water: 0, awake: 0 }); assert.equal(bare(p.s.g.save()), bare(JSON.parse(real)), 'the real voyage is as it was');
   press(p, 'dev'); assert.equal(p.s.g.raft.count('timber'), 6, 'and the test voyage is kept'); void out;
 });
 test('dev mode gives, teaches and moves', () => {
