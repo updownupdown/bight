@@ -11,7 +11,7 @@ export const CLEAR = 145;   // metres you can make out plainly on a clear day
 
 export function above(g) {
   const x = g.x * M, y = g.y * M, s = g.sail, rain = g.rain > 0.4, night = g.night, sight = CLEAR * g.sight() * (rain ? 0.55 : 1) * (1 - 0.35 * night), wind = g.wind(), far = sight * 1.7, light = g.hour > 5.4 && g.hour < 18.8;
-  const near = g.sea.near(g.x, g.y, 13 * g.sight()), head = (s ? s.heading : g.look) * Math.PI / 180, ux = Math.sin(head), uy = Math.cos(head);
+  const near = g.sea.near(g.x, g.y, 14 * g.sight()), head = (s ? s.heading : g.look) * Math.PI / 180, ux = Math.sin(head), uy = Math.cos(head);
   return {
     raft: { x, y, heading: s ? s.heading : g.look, want: s ? s.want : g.look, length: g.raft.width, beam: beamOf(g.raft.width), trim: s ? s.trim : g.trim || 0, sailing: !!s?.up, speed: s ? s.speed : 0, set: s?.up && s.pull ? s.pull.set * Math.min(1, s.pull.power * 1.6) : 0, sails: g.own('sail2') ? 2 : 1, outrigger: g.own('outrigger'), anchored: !!g.place, cargo: g.raft.deck.map(d => ({ kind: d.kind, x: d.x, w: d.w, n: d.n || 1 })), body: g.raft.body, reach: hookReach(g.raft) },
     wind, drives: g.own('leeboard') ? 118 : 72, windAt: (mx, my) => g.windOver(mx / M, my / M),

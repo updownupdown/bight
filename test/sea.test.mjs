@@ -13,7 +13,7 @@ test('true cloud stays over its island, empty cloud slides away', () => { const 
 test('different signs show by day and by night', () => { const sea = makeSea(5), kinds = h => new Set(signsAt(sea, 0, 0, h, sea.day(1)).map(s => s.kind)); assert.ok(kinds(8).has('pale') && !kinds(8).has('glow')); assert.ok(kinds(22).has('glow') && !kinds(22).has('cloud')); });
 test('two sightings of one island cross where it lies', () => { const p = { x: 6, y: 5 }, see = (x, y) => ({ x, y, bearing: bearing(p.x - x, p.y - y) }), q = cross(see(0, 0), see(4, -2)); assert.ok(Math.hypot(q[0] - 6, q[1] - 5) < 0.01); });
 test('trim matters, the wind matters, and a leeboard opens the sides', () => {
-  const w = { to: 90, force: 1 }; const run = (heading, o = {}, t) => { const s = { x: 0, y: 0, heading, want: heading, trim: t ?? pull(heading, w, 0, o.leeboard).best, speed: 0 }; for (let i = 0; i < 1200; i++) sail(s, w, 1 / 60, o); return s; };
+  const w = { to: 90, force: 1 }; const run = (heading, o = {}, t) => { const s = { x: 0, y: 0, heading, want: heading, trim: t ?? pull(heading, w, 0, o.leeboard).best, speed: 0 }; for (let i = 0; i < 2000; i++) sail(s, w, 1 / 60, o); return s; };
   assert.ok(run(90).x > 5); assert.ok(run(90).x > run(90, {}, 0.8).x * 1.8, 'badly trimmed'); assert.ok(run(0).y < 0.7, 'no going across without a leeboard'); assert.ok(run(0, { leeboard: true }).y > 3); assert.ok(run(270, { leeboard: true }).x > -0.2, 'never straight into the wind');
 });
 test('every place can be dived, and everything in it reached', () => { for (const kind of ['shoal', 'wreck', 'town', 'island']) for (const n of [0, 3]) for (let s = 1; s < 4; s++) { const site = makeSite(s, n, kind), up = routes(site, 0, 0.6); for (const t of site.things) assert.ok(up.steps(t.x, t.y) < 220, `${t.kind} in ${kind} ${s}/${n}`); } });
@@ -26,7 +26,7 @@ test('going without food or water costs breath, never your life, and a cooked me
 });
 test('the hearth turns raw food and timber into meals', () => { const g = makeRun(6); g.made.add('hearth'); g.raft.stow({ kind: 'hearth', n: 1, x: 0 }); assert.equal(g.cook('fish'), false, 'not without timber'); g.raft.stow({ kind: 'timber', n: 1, x: 0 }); assert.ok(g.cook('fish')); assert.equal(g.raft.count('meal'), 1); assert.equal(g.raft.count('timber'), 0); assert.equal(g.raft.count('fish'), 0); });
 test('a voyage can be put away and taken up again as it was', () => {
-  const g = makeRun(8); days(8, { until: 1 }); g.look = g.wind().to; g.startSail(); for (let i = 0; i < 600 && g.phase === 'sail'; i++) g.step(1 / 60, { trim: 0 }); g.anchor(); g.hour = 19; g.study('fins'); g.note(g.signs()[0] || { id: 'x', bearing: 3, kind: 'glow' }); g.sleep();
+  const g = makeRun(8); days(8, { until: 1 }); g.look = g.wind().to; g.startSail(); for (let i = 0; i < 600 && g.phase === 'sail'; i++) g.step(1 / 60, { trim: 0 }); g.leave(); g.furl(); g.hour = 19; g.study('fins'); g.note(g.signs()[0] || { id: 'x', bearing: 3, kind: 'glow' }); g.sleep();
   const d = JSON.parse(JSON.stringify(g.save())), b = makeRun(8, d); assert.deepEqual(JSON.parse(JSON.stringify(b.save())), d); assert.equal(b.day, 2); assert.ok(b.known.has('fins'));
 });
 test('a sign that is true points at a place, and an empty cloud at none', () => { let n = 0; for (let seed = 1; seed < 9; seed++) { const g = makeRun(seed); for (const q of g.signs().filter(q => q.true)) { n++; const x = g.x + Math.sin(q.bearing * Math.PI / 180) * q.far, y = g.y + Math.cos(q.bearing * Math.PI / 180) * q.far; assert.ok(g.sea.near(x, y, 0.2).length); } } assert.ok(n > 15, String(n)); });

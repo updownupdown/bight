@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRun } from '../src/run.js';
-import { REACH, SHORE, bearing, turn } from '../src/sea.js';
+import { REACH, SHORE, bearing, makeSea, turn } from '../src/sea.js';
 import { phone } from '../tools/phone.mjs';
 const O = { iso: true, land: true }, run = (seed = 5) => makeRun(seed, null, O).begin(), go = (g, s, ask = {}) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60, ask); }, off = g => Math.hypot(g.x, g.y);
 /** Somewhere with nothing in reach, under sail before the wind. */
@@ -40,4 +40,12 @@ for (const [w, h] of [[412, 915], [915, 412], [360, 640], [640, 360]]) test(`the
   press(p, 'sailset'); assert.ok(!g.under); press(p, 'sailset'); press(p, 'leave'); assert.equal(g.phase, 'deck'); assert.ok(!chart.open && g.under);
   // To bed with the sail up: it asks first, and time waits.
   g.hour = 21; p.run(0.1); p.act('sleep'); for (let i = 0; i < 80 && !p.s.buttons.some(b => b.id === 'restdown'); i++) p.run(0.1); const hour = g.hour; p.run(1); assert.equal(g.hour, hour); assert.ok(!g.asleep); press(p, 'restno'); assert.ok(!g.asleep && !p.s.buttons.some(b => b.id === 'restno')); p.act('sleep'); for (let i = 0; i < 80 && !p.s.buttons.some(b => b.id === 'restdown'); i++) p.run(0.1); press(p, 'restdown'); p.run(0.2); assert.ok(g.asleep && !g.under);
+});
+test('islands lie a crossing apart, and between two neighbours there is something to dive to', () => {
+  let pairs = 0, dry = 0; for (let s = 1; s < 25; s++) { const sea = makeSea(s), all = sea.near(0, 0, 60), isles = all.filter(p => p.kind === 'island'); for (const p of isles.filter(p => Math.hypot(p.x, p.y) < 40)) { const [q] = isles.filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)), L = Math.hypot(q.x - p.x, q.y - p.y); assert.ok(L > 9 && L < 27, `${L} miles from one island to the next`); pairs++; if (!all.some(c => c.kind !== 'island' && Math.hypot(c.x - (p.x + q.x) / 2, c.y - (p.y + q.y) / 2) < L * 0.4)) dry++; } }
+  assert.ok(dry / pairs < 0.05, `${dry} of ${pairs} crossings with nothing on the way`); const a = makeSea(3).near(5, 5, 50).map(p => p.key).sort(), c = makeSea(3); c.near(40, -30, 20); assert.deepEqual(c.near(5, 5, 50).map(p => p.key).sort(), a, 'the same from wherever you come');
+});
+test('a voyage from before the islands moved apart keeps all it had found, and nothing new comes up beside it', () => {
+  const g = run(), d = JSON.parse(JSON.stringify(g.save())); delete d.sea; Object.assign(d.seen, { '2,1': { kind: 'island', x: 14.2, y: 6.6, trait: 'clay', left: {} }, '3,1': { kind: 'island', x: 19.8, y: 7.4, trait: 'sandy', left: {} } }); Object.assign(d, { x: 14.2, y: 5.57, notes: [{ day: 1, hour: 9, x: 0, y: 0, bearing: 40, kind: 'cloud', id: 'cloud 4,4' }] });
+  const b = makeRun(5, d, O); assert.equal(b.place.key, '2,1'); assert.equal(b.notes.length, 0); assert.deepEqual(b.raft.stores(), g.raft.stores().map((q, i) => ({ ...q, ...b.raft.stores()[i] }))); for (const k of ['2,1', '3,1']) { const p = d.seen[k]; assert.deepEqual(b.sea.near(p.x, p.y, 3.4).map(q => q.key), [k]); } assert.ok(b.land()); const c = makeRun(5, JSON.parse(JSON.stringify(b.save())), O); assert.equal(c.place.key, '2,1');
 });
