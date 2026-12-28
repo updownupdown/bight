@@ -8,7 +8,7 @@ A 2D raft and diving game for phones, at an early stage. What is here is days th
 
 - **The raft.** You see it from above and walk about on it: slide a thumb to walk, further out to run, or tap what you want to use. Hold **Do** in the middle of the bar, slide to a slice and let go: sleep, fish, dive, sail, look out or go ashore. A tap opens it too, and a grey slice says why not now. Two fingers zoom, and pinching far out opens the map.
 - **Morning: read and choose.** Choose Look out and drag the sky to look round. Cloud that stays put, birds, and pale water may mean something. Tap a sign to mark it. Two marks that cross are worth a visit. Rare places (a steamer, a workshop, a chapel, a glow garden) each have a sign that nothing else has, by day or by night, on the horizon and on the map. So have three rare creatures that live at a few ordinary places. The first time you are told only what you see; once you have been there, you know what it means.
-- **Sail.** Choose Sail. A raft runs before the wind, and goes well only when the sail is set to it. Turn the wheel to steer, and slide the sail in the middle of it until it fills. The band round the wheel is a compass: light where the wind drives you, dark where it is against you. Round the rim stand the places in sight. You can sail day and night. On the map, long, bright streaks on the water are stronger wind.
+- **Sail.** The raft is held by its anchor, or it is loose, and then it moves as long as the game does: while you steer, walk about, fish or sleep. Choose Sail, or open the map, which is the same helm seen from above. There you can always steer, set or lower the sail and drop or lift the anchor. With the sail down you still get along, slowly, in any direction. The anchor holds only near land, shallows and wrecks; its button says so. Near enough to a place, Ashore, Dive or Anchor takes the raft in by itself. A raft runs before the wind, and goes well only when the sail is set to it. Turn the wheel to steer, and slide the sail in the middle of it until it fills. The band round the wheel is a compass: light where the wind drives you, dark where it is against you. Round the rim stand the places in sight. You can sail day and night. On the map, long, bright streaks on the water are stronger wind.
 - **On the way.** Tap what drifts by to hook it: plastic, cord, wood, never better.
 - **Inventory.** Every chest is listed, twelve stacks to a chest, with your bag below. Tap a thing to see what it is and what you can do with it. Hold it and drag to move it between bag, chests and belt; the place it would land lights up. The arrow empties the bag. The pencil names a chest, and a tap on a chest on the raft opens only that one.
 - **Build.** The raft from straight above, with the world at a standstill. Choose a piece and where it goes, or tap what is there to move, turn or remove it, squares of deck included; all of it comes back, and the last step can be undone. What you don't know yet is learned right there. Only finds are asked for, no time.
@@ -18,14 +18,14 @@ A 2D raft and diving game for phones, at an early stage. What is here is days th
 - **Trees.** Hold Chop, and the axe swings by itself. Let go as the ring turns gold and it bites deeper: a good rhythm fells a tree in about half the swings.
 - **Islands.** Water, timber, rock, sand and clay, for some of the day.
 - **Further out.** Every island, wreck and drowned house gives something else and risks something else. The further from where you set out, the harder it blows, the deeper it gets, and the rarer the finds. Locked chests wait until you can open them. Dark, low clouds are squalls.
-- **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter.
+- **A night adrift.** In open water the anchor finds no bottom: you drift, sleep badly and dive shorter. With the sail up you sail on, and wake miles further, with all you had; the game asks first.
 - **Health.** Stings, bites and blackouts take some; being fed and asleep gives it back. Hunger and thirst only wear you down. Weak, you hold your breath less long and can't run. With nothing left you pass out and wake on the raft eight hours later, with all you had.
 - **Time.** The small window at the top shows the sun or the moon on its way over the sea. One clock runs everything: food, water, fish, rain, fires and the wind. Night forbids nothing, but you see less, and hunters come nearer. Sleep when you like once it is late, or after a long time awake; without sleep you tire and slow down. Eat raw, or cook over a hearth for more. Take finds apart to learn a step of the tech tree.
 - **The raft carries it all.** A heavy load slows it, and that is all: it never sinks and never loses a thing. More deck carries more, and is a little slower.
 
 Going hungry or thirsty costs breath the next day. It never kills you.
 
-On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, F fishes, I the inventory, B the build menu, C the chart, T the tree, Z sleeps.
+On a computer: arrows steer and swim, space is the other thumb, Enter dives, N sails and anchors, V looks from above, + and - zoom, H hooks, F fishes, I the inventory, B the build menu, C the map, T the tree, Z sleeps.
 
 ## The tech tree
 
@@ -40,6 +40,7 @@ Plain JavaScript modules and a 2D canvas, with no framework and no images. The g
 | File | What it does |
 | --- | --- |
 | `src/run.js` | The day: hours, places, sailing, errands, food, learning, sleep, saving |
+| `src/passage.js`, `src/sailview.js` | The raft on its way: anchor, sail, helm, coming in to a place, what drifts by; and what stands on the glass at the helm |
 | `src/sea.js` | Where things lie, wind and weather, signs, how the raft sails |
 | `src/places.js` | What each kind of place gives and risks, as data |
 | `src/site.js`, `src/dive.js` | A place to dive, and one dive in it |

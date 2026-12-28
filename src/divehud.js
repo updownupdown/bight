@@ -35,9 +35,3 @@ export function drawDive(u, g, o) {
   return out;
 }
 
-/** Under sail: the anchor on the left and the hook on the right, clear of the wheel between them. lift: how much of the bottom the wheel takes from them. */
-export function drawSail(u, g, o) {
-  const { W, H, safe } = u, s = g.sail, out = [], R = 38, x = W - safe.right - R - 6, y = H - (o.lift || safe.bottom) - R - 26, put = (id, px, py, r, a) => { u.round({ x: px, y: py, r, ...a, down: o.down === id }); if (!a.off && !a.idle) out.push({ id, x: px - r - 5, y: py - r - 5, w: r * 2 + 10, h: r * 2 + 10, quick: true }); };
-  const it = g.reach(); if (o.buttons) put('hook', x, y, R, s.hook ? { kind: s.hook.it.kind, text: 'Hook', off: true } : it ? { kind: it.kind, text: 'Hook' } : { icon: 'hook', idle: true });
-  const r = 28; put('anchor', safe.left + r + 6, y + R - r, r, { icon: 'anchor', text: 'Anchor', hot: !!s.near }); return out;
-}
