@@ -6,7 +6,7 @@ import { FOUND } from './run.js';
 import { piece } from './build.js';
 
 const LOOK = { raft: 'raft', arms: 'spear', dive: 'goggles', light: 'jar', food: 'raw', water: 'drink', make: 'hearth', sight: 'spyglass' };
-export const iconOf = id => (id === 'deck' ? 'deckstep' : id);
+export const iconOf = id => ({ deck: 'deckstep', lashings: 'lashed' })[id] || id;
 // The map, in its own measure: a tile, the room between tiles, and between paths.
 const TW = 208, TH = 74, GX = 20, GY = 34, PAD = 70, HEAD = 64;
 /** Where every step lies: each path is a block, and the blocks stand in rows, so that the whole is about as long as the screen. */
