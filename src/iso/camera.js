@@ -3,8 +3,10 @@
 import { clamp } from '../util.js';
 export const AZ = Math.PI / 4, TILT = 0.615;
 export function makeCamera() {
-  const k = { x: 0, y: 0, z: 0, az: AZ, tilt: TILT, s: 44, cx: 206, cy: 420, co: 1, si: 0, st: 1, ct: 0 };
+  const k = { x: 0, y: 0, z: 0, az: AZ, tilt: TILT, s: 44, cx: 206, cy: 420, co: 1, si: 0, st: 1, ct: 0, over: 0 };
   k.aim = () => { k.co = Math.cos(k.az); k.si = Math.sin(k.az); k.st = Math.sin(k.tilt); k.ct = Math.cos(k.tilt); return k; };
+  /** Swings up over the raft until it looks straight down with the squares upright (to = 1), or back (to = 0). dt: seconds. */
+  k.swing = (to, dt) => { k.over = k.over < to ? Math.min(to, k.over + dt * 2.2) : Math.max(to, k.over - dt * 2.2); const e = k.over * k.over * (3 - 2 * k.over); k.az = AZ * (1 - e); k.tilt = TILT + (Math.PI / 2 - TILT) * e; return k.aim(); };
   /** Where a place lies on the glass, in px. */
   k.place = (x, y, z = 0) => { const dx = x - k.x, dy = y - k.y; return [k.cx + (dx * k.co - dy * k.si) * k.s, k.cy + ((dx * k.si + dy * k.co) * k.st - (z - k.z) * k.ct) * k.s]; };
   /** The place at height z under a point of the glass. */

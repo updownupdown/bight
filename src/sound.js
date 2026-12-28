@@ -18,7 +18,7 @@ const EVENTS = {
   load: [['strain', -15]], splash: [['plop', -6], ['splash', -14]], turn: [['splash', -9]], lift: [['splash', -6], ['whip', -14]], reeling: [['click', -9]], strain: [['strain', -9]], fled: [['plop', -14]],
   sailing: [['sailup', -4], ['strain', -10, { wait: 0.7 }]], near: [['land', -9]], anchored: [['anchor', -4]], squall: [['thunder', 2], ['gust', -4]], caught: [['water', -6]], overboard: [['over', 1]], arrive: [['land', -9]],
   dusk: [['dusk', -9]], dawn: [['dawn', -9]], fetched: [['soft', -6], ['wood', -8, { wait: 0.2 }]], cooked: [['sizzle', -7]], boiled: [['boil', -5]], nowood: [['no', -5]], ate: [['eat', -8]], drank: [['drink', -6]], noted: [['scratch', -12]], learned: [['learned', -6], ['scratch', -14]], made: [['hammer', -6], ['made', -7, { wait: 0.75 }]],
-  open: [['open', -5]], shut: [['shut', -5]], stow: [['stow', -7]], toss: [['toss', -4]], place: [['wood', -4]], undo: [['slideback', -9], ['wood', -11, { wait: 0.05 }]], select: [['press', -13]], no: [['no', -7]], panel: [['slide', -13]], unpanel: [['slideback', -14]], press: [['press', -13]],
+  open: [['open', -5]], shut: [['shut', -5]], stow: [['stow', -7]], toss: [['toss', -4]], place: [['wood', -4]], move: [['wood', -4]], back: [['slideback', -9]], undo: [['slideback', -9], ['wood', -11, { wait: 0.05 }]], select: [['press', -13]], no: [['no', -7]], panel: [['slide', -13]], unpanel: [['slideback', -14]], press: [['press', -13]],
 };
 const BUILD = { widen: [['wood', -3], ['lash', -5, { wait: 0.18 }]], under: [['over', -7], ['lash', -6, { wait: 0.5 }]], deck: [['wood', -4], ['hammer', -6, { wait: 0.15 }]], gear: [['hammer', -5], ['made', -9, { wait: 0.75 }]] };
 /** What a thing is made of, by ear. */

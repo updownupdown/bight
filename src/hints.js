@@ -47,7 +47,7 @@ export const HINTS = [
   { id: 'cross', when: s => s.sheet === 'chart' && s.g.lines().length > 1, text: () => 'Where two of your lines cross, there may be something.' },
   // ---- on the raft
   { id: 'place', when: s => s.panel === 'build' && (s.ghost || s.squares), text: () => 'Tap the raft to choose where it goes.' },
-  { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
+  { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Drag it to move it. Removed, it gives back all it was made of.' },
   { id: 'drop', when: s => s.walk && s.walk.held.length >= s.walk.room - 1 && !s.walk.chop, text: () => 'Hold a thing in your bag to put it down.' },
   { id: 'carry', when: s => s.panel === 'chest', text: () => 'Tap a thing to see it. Hold and drag to move it.' },
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
@@ -60,7 +60,7 @@ export const HINTS = [
   { id: 'rock', when: s => s.panel === 'chest' && s.g.dives && s.g.raft.count('rock') && !s.g.gear.belt, text: () => 'A rock at your belt sinks you fast. Each dive leaves it below.' },
   { id: 'drift', when: s => deck(s) && night(s) && !s.g.holds(), text: () => 'No anchor holds here. You will drift tonight, and dive on less breath tomorrow.' },
   { id: 'eat', when: s => deck(s) && night(s) && ((s.g.fed < 2 && s.g.raft.food()) || (!s.g.drunk && s.g.raft.count('water'))), text: () => 'Eat and drink before you sleep: it is tomorrow\'s breath.' },
-  { id: 'learn', when: s => deck(s) && night(s) && s.ready.tree, text: () => 'The evening is for learning and making things.' },
+  { id: 'learn', when: s => deck(s) && s.g.dives && s.ready.tree, text: () => 'You have enough to learn something new.' },
   { id: 'glows', when: s => deck(s) && s.g.hour > 19.6, text: () => 'At night, look for a glow on the water.' },
   { id: 'build', when: s => deck(s) && !night(s) && s.g.dives > 1 && s.ready.build, text: () => 'You have enough to build something.' },
   { id: 'look', when: s => deck(s) && (!s.iso || s.watch) && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Drag the sky to look round.' },
