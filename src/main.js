@@ -1,6 +1,6 @@
 // Ties it together: the clock, the canvas, the thumbs, the words and the two shapes of screen.
 import { clamp } from './util.js';
-import { THINGS } from './things.js';
+import { THINGS, stacks } from './things.js';
 import { HULL, FREE } from './raft.js';
 import { piece, PIECES } from './build.js';
 import { makeRun, PLACES, TRAITS, WORK } from './run.js';
@@ -37,6 +37,8 @@ let swum = 0, g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, 
 let drag = null, mark = null, look = null, trim = null, lean = null;   // one thumb each: a thing carried, a place touched, the sky, the sail, your weight
 const ui = { thumb: null, hold: 0, hover: null, drag: null, feed: null, panel: null };
 const ready = { t: 0, build: 0, tree: 0, chest: 0 };   // what waits in the bar, counted a few times a second
+/** A thumb came off before the ring had closed. */
+const short = () => (g.phase === 'dive' ? g.dive.near && g.dive.work : g.phase === 'ashore' && g.walk.work);
 /** You are away from the raft: under water, or on land. */
 const afoot = () => g.phase === 'dive' || g.phase === 'ashore';
 /** A test voyage is kept apart, and never touches the real one. */
@@ -61,7 +63,7 @@ addEventListener('resize', resize);
 const panel = () => (chest.open ? chest : build.open ? build : devs.open ? devs : null), sheet = () => (tree.open ? tree : chart.open && !chart.live ? chart : null), px = x => (x - view.cam.x) * view.px + W / 2, py = y => (y - view.cam.y) * view.px + H * view.anchor;
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); sound.start(); const [x, y] = point(e), id = e.pointerId; if (sheet()) return sheet().down(id, x, y);
-  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return;
+  const b = buttons.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (b?.quick) { pressed = [id, b.id, true, performance.now()]; press(b.id); sound.play({ type: 'press' }); return; } if (b) { pressed = [id, b.id]; return; } if (menu || shade > 0.5) return;
   if (panel()) return beside(id, x, y); if (chart.live && chart.open) return chart.down(id, x, y); if (afoot()) return input.down(id, x, y); above(id, x, y);
 });
 cv.addEventListener('pointermove', e => {
@@ -72,7 +74,7 @@ cv.addEventListener('pointermove', e => {
 });
 const lift = e => {
   const [x, y] = point(e), id = e.pointerId, ok = e.type === 'pointerup'; if (sheet()) { const s = sheet(), did = s.up(id, x, y, !ok); after(did); return; }
-  if (pressed?.[0] === id && pressed[2]) { pressed = null; return; } if (pressed?.[0] === id) { const b = buttons.find(q => q.id === pressed[1]); pressed = null; if (ok && b && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { sound.play({ type: 'press' }, g); press(b.id); } return; }
+  if (pressed?.[0] === id && pressed[2]) { if (pressed[1] === 'act' && performance.now() - pressed[3] < 260 && short()) tell('Hold', 0.9); pressed = null; return; } if (pressed?.[0] === id) { const b = buttons.find(q => q.id === pressed[1]); pressed = null; if (ok && b && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { sound.play({ type: 'press' }, g); press(b.id); } return; }
   if (panel()?.touch.held?.id === id) return after(panel().up(id, x, y, !ok)); if (aim === id) { aim = null; return; } if (away === id) { away = null; if (ok) closePanel(); return; }
   if (chart.open) return over(chart.up(id, x, y, !ok), x, y); if (mark?.id === id) { const { m } = mark, near = Math.hypot(x - mark.x, y - mark.y) < 40; mark = null; if (ok && near) press(m.id, m); return; } if (drag?.id === id) return drop(!ok);
   if (look?.id === id) { const tap = ok && look.far <= 7; look = null; if (tap) sighted(x, y); return; } if (trim?.id === id) trim = null; if (lean?.id === id) lean = null; input.up(id, !ok);
@@ -159,8 +161,8 @@ function stow(all) { for (const it of all) g.raft.stow(it); sound.play({ type: '
 function press(id, m = {}) {
   if (id === 'play') { menu = false; if (!begun) { begun = true; const el = document.documentElement; if (!matchMedia('(display-mode: fullscreen)').matches && navigator.maxTouchPoints) el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); } }
   if (id === 'menu') menu = !menu; if (id === 'tree') openTree(); if (id === 'chart') openChart(); if (id === 'chest') openPanel(chest); if (id === 'build') openPanel(build); if (id === 'devs') openPanel(devs); if (id === 'hands') { keep.touch = !keep.touch; store(); } if (id === 'hints') hints.on = !hints.on; if (id === 'rehint') { hints.again(); menu = false; } if (id === 'dev') switchDev();
-  if (g.phase === 'dive') { const d = g.dive; if (id === 'act') d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', d.held[+id.slice(3)]); }
-  if (g.phase === 'ashore') { const w = g.walk; if (id === 'act') w.act(); if (id === 'letgo') w.letGo(); if (id.startsWith('bag')) w.letGo(w.held[+id.slice(3)]); }
+  if (g.phase === 'dive') { const d = g.dive; if (id === 'act' && (d.aim || !d.near || d.near.kind === 'chest')) d.act(); if (id === 'rock') d.dropStone(); if (id === 'letgo') d.letGo(); if (id.startsWith('bag')) d.letGo('drop', stacks(d.held)[+id.slice(3)]?.items.at(-1)); }
+  if (g.phase === 'ashore') { const w = g.walk; if (id === 'act' && ['board', 'locked', 'full'].includes(w.can())) w.act(); if (id === 'letgo') w.letGo(); if (id.startsWith('bag')) w.letGo(stacks(w.held)[+id.slice(3)]?.items.at(-1)); }
   if (id === 'land') { closePanel(); note = null; if (g.land()) { input.clear(); view.cam.ready = false; view.flash = 0.8; } }
   if (id === 'hook') { const it = g.reach(); if (it && g.hookAt(it)) hints.learn('hook'); }
   if (id === 'shape') { const to = view.tall ? 'side' : 'up'; keep.shape = (to === 'side') === (innerWidth > innerHeight) ? null : to; store(); resize(); }
@@ -177,10 +179,10 @@ const gain = (kind, n = 1, icon = null) => { const q = gains.find(q => q.kind ==
 function hear() {
   for (const e of g.events.splice(0)) {
     if (e.type === 'anchored') chart.stop(); sound.play(e, g); const kind = e.it?.kind, T = e.type;
-    if (T === 'take') hints.learn('take'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save(); if (e.id) tell(e.id === 'rock' ? 'Diving rock' : techStep(e.id).name, 1.4); hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'climb') hints.learn('vine'); if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (T === 'hunted') hints.poke('hunted');
+    if (T === 'take') hints.learn('hold'); if (T === 'rock') hints.learn('rockdrop'); if (T === 'glow') { hints.poke('glow'); gain('glow'); } if (T === 'gear') { save(); if (e.id) tell(e.id === 'rock' ? 'Diving rock' : techStep(e.id).name, 1.4); hints.learn(e.slot === 'belt' ? 'rock' : e.slot === 'hand' ? 'hand' : ''); } if (T === 'climb') hints.learn('vine'); if (T === 'locked') { if (g.own('bar')) tell('Your iron bar is on the raft.', 2.4); else hints.poke('locked'); } if (T === 'hunted') hints.poke('hunted');
     if (T === 'aboard') { view.cam.ready = false; view.flash = 0.8; } if (T === 'looked') { if (e.n) gain(null, e.n, 'map'); hints.poke('looked'); } if (T === 'tools' && e.id) { tell(techStep(e.id).name, 2.6, true); gain(null, 1, iconOf(e.id)); } if (T === 'dawn' && e.out) { shade = 1.6; view.cam.ready = false; } if (['take', 'felled', 'looked', 'tools', 'opened', 'drop'].includes(T) && g.phase === 'ashore') save();
-    if ((T === 'home' || T === 'aboard') && e.n) { openPanel(chest); unpack = 0.35; } if (T === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. Your finds lie on the sea bed.' : !e.lay ? 'You blacked out. Your finds are lost.' : 'You blacked out. Some of your finds lie on the sea bed.', 5, true); view.flash = 1; }
-    if (T === 'hooked' || T === 'landed') gain(kind); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', 2); if (T === 'toss' && kind && !chest.open) gain(kind, -1); if (T === 'overboard') { gain(kind, -(e.it.n || 1)); hints.poke('overboard'); }
+    if ((T === 'home' || T === 'aboard') && e.n) { openPanel(chest); unpack = 0.35; } if (T === 'blackout') { tell(e.lay ? 'You blacked out. Your finds are waiting down there.' : 'You blacked out.', 5, true); view.flash = 1; }
+    if (T === 'hooked' || T === 'landed') gain(kind); if (T === 'fetched') gain(e.kind, e.kind === 'water' && g.own('pots') ? 3 : 2); if (T === 'cooked') gain('meal'); if (T === 'boiled') gain('water'); if (T === 'caught') gain('water', 2); if (T === 'toss' && kind && !chest.open) gain(kind, -1);
     if (T === 'nowood') tell('No timber to burn.', 1.8); if (T === 'no' && e.why === 'last') tell('You need one chest.', 1.8); if (T === 'squall') tell('Squall!', 2, true); if (T === 'near') tell(TRAITS[e.place.trait].says, 4, true);
     if (T === 'anchored' && e.why !== 'dusk') tell(e.place ? TRAITS[e.place.trait].name : 'Too deep to dive here.', 2, true); if (T === 'dusk') tell('Dusk', 2.4, true);
     if (T === 'dawn') { const d = g.breath() - BREATH - Math.min(3, g.raft.pots()) * 6, why = [e.hunger ? 'hungry' : '', e.thirst ? 'thirsty' : '', e.rough ? 'no rest' : '', g.well ? 'well fed' : ''].filter(Boolean).join(', '); if (e.fish) gain('fish'); if (e.rain || e.still) gain('water', (e.rain || 0) + (e.still ? 1 : 0)); const bits = [g.sky.rain ? 'Rain.' : '', d ? `${why[0].toUpperCase()}${why.slice(1)}: ${d > 0 ? '+' : '−'}${Math.abs(d)} s of air.` : ''].filter(Boolean); if (bits.length) tell(bits.join(' '), 4.5, true); }
@@ -220,7 +222,7 @@ export function frame(now) {
   if (sheet()) { sound.tick(dt, g, 0, true); hear(); toPicture(); if (sheet() === tree) { kit.use(cx, { W, H, tall: view.tall }); tree.draw(kit, dt); } else sheet().draw(cx, dt); kit.use(cx, { W, H, tall: view.tall }); if (sheet()) words(dt, true); return count(t0); }
   if (!menu) {
     bank += dt; while (bank >= STEP) {
-      bank -= STEP; if (shade > 0) shade -= STEP; input.read(STEP, ask); if (drag) drag.t += STEP; ask.want = ask.trim = undefined;
+      bank -= STEP; if (shade > 0) shade -= STEP; input.read(STEP, ask); ask.hold = !!pressed?.[2] && pressed[1] === 'act'; if (drag) drag.t += STEP; ask.want = ask.trim = undefined;
       if (g.phase === 'sail') { if (Math.abs(((g.sail.want - g.sail.heading + 540) % 360) - 180) > 25) hints.learn('steer'); ask.lean = lean ? clamp((lean.x - lean.x0) / 46, -1, 1) : 0; if (ask.x) g.sail.want = (g.sail.want + ask.x * 0.7 + 360) % 360; if (ask.y) g.trim = g.sail.trim = clamp(g.sail.trim + ask.y * 0.02, -1, 1); } else if (g.phase === 'deck' && ask.x) g.look = (g.look + ask.x + 360) % 360;
       if (g.phase === 'sail' && chart.open) { chart.ask(ask); ask.lean = -clamp(g.raft.tilt * 7, -1, 1); }
       ask.hover = g.phase === 'deck' ? hover() : null; if (ask.hover?.how === 'widen' || ask.hover?.into) ask.hover = null;
@@ -228,7 +230,7 @@ export function frame(now) {
     }
     sound.tick(dt, g, g.phase === 'dive' ? view.fear : 0); hear();
   } else sound.tick(dt, g, 0, true);
-  const h = input.hand; ui.thumb = afoot() ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.hold = g.dive && g.phase === 'dive' && h && g.dive.held.length ? clamp(g.dive.wait / 0.32, 0, 1) : 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
+  const h = input.hand; ui.thumb = afoot() ? input.stick : lean ? [lean.x0, H * 0.82, clamp(lean.x, lean.x0 - 52, lean.x0 + 52), H * 0.82] : null; ui.hold = 0; if (h) { ui.hx = h.x; ui.hy = h.y; }
   ui.menu = menu; ui.drag = drag?.it || null; if (drag) [ui.dragX, ui.dragY] = dragAt(); ui.hover = hover(); ui.feed = feeding()?.at || null;
   view.sea.hands = !keep.touch; toPicture(); if (chart.open && g.phase === 'sail') { chart.bite = g.line.bite > 0; chart.hands = !keep.touch; chart.menu = menu; chart.draw(cx, menu ? 0 : dt); } else if (g.phase === 'ashore') drawIsle(view, cx, g, ui, menu ? 0 : dt); else view.draw(cx, g, ui, menu ? 0 : dt); hud(dt); count(t0);
 }

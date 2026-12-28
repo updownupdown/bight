@@ -76,9 +76,9 @@ export function pull(heading, wind, trim, leeboard = false) {
   return { off, best, set, power, slide: Math.sin(rad(a)) * (leeboard ? 0.12 : 0.42), go: power * set };
 }
 /** Moves the raft for dt seconds. s holds x, y, heading, want and trim. */
-export function sail(s, wind, dt, { leeboard = false, load = 0.2, slow = 1, stiff = 1 } = {}) {
+export function sail(s, wind, dt, { leeboard = false, load = 0.3, slow = 1, stiff = 1 } = {}) {
   s.heading = (s.heading + clamp(turn(s.want - s.heading), -26 * stiff * dt, 26 * stiff * dt) + 360) % 360;
-  const p = pull(s.heading, wind, s.trim, leeboard), v = 3 * wind.force * p.go * (1 - 0.45 * clamp(load / 0.62, 0, 1)) * slow, l = 0.75 * wind.force * p.slide * slow;
+  const p = pull(s.heading, wind, s.trim, leeboard), v = 3 * wind.force * p.go * (1 - 0.5 * clamp(load, 0, 1.6) / 1.6) * slow, l = 0.75 * wind.force * p.slide * slow;
   s.speed += (v - s.speed) * (1 - Math.exp(-dt * 1.6)); s.pull = p; const k = dt * HOURS;
   const dx = (Math.sin(rad(s.heading)) * s.speed + Math.sin(rad(wind.to)) * l) * k, dy = (Math.cos(rad(s.heading)) * s.speed + Math.cos(rad(wind.to)) * l) * k; s.x += dx; s.y += dy; s.gone = (s.gone || 0) + Math.hypot(dx, dy); return s;
 }

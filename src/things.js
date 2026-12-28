@@ -38,3 +38,10 @@ export const THINGS = {
   kiln:    { name: 'Kiln', wet: 7, dry: 4.4, w: 1.2, h: 1, stays: true },
   still:   { name: 'Steam still', wet: 2, dry: 1.4, w: 0.7, h: 0.8, stays: true },
 };
+
+/** How many of a kind one place holds, in the bag and in a chest alike. */
+export const bulk = kind => THINGS[kind]?.bulk || 1;
+/** A bag as places: things of a kind lie together. Each place is { kind, items }. */
+export function stacks(list) { const out = []; for (const it of list) { const q = out.find(q => q.kind === it.kind && q.items.length < bulk(it.kind)); if (q) q.items.push(it); else out.push({ kind: it.kind, items: [it] }); } return out; }
+/** Whether one more of a kind goes into a bag with so many places. */
+export const hasRoom = (list, kind, room) => { const s = stacks(list); return s.length < room || s.some(q => q.kind === kind && q.items.length < bulk(kind)); };

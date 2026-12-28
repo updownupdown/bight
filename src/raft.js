@@ -1,14 +1,14 @@
-// The raft: a floating plank that tilts and settles by where the weight is.
+// The raft: a floating plank. Weight sets it a little lower and makes it slower, but it never sinks, and nothing goes over the side.
 // x is metres from the middle of the hull, y is metres above the deck (below it for what is lashed under).
 import { clamp } from './util.js';
 import { THINGS } from './things.js';
 
-export const HULL = 0.8, FREE = 0.62, BODY = 1.5, SLIP = 0.2, ONE_HULL = 9.8, WIDEST = 16, PLACES = 12, GRIP = 0.16;      // height of an empty deck, weight of the sailor, tilt at which things slide
+export const HULL = 0.8, FREE = 0.62, BODY = 1.5, ONE_HULL = 9.8, WIDEST = 16, PLACES = 12, LOWEST = 0.42, LEAN = 0.07;      // height of an empty deck, weight of the sailor, how low it can lie, how far weight alone can lean it
 const STIFF = 4.5, SWING = 2.4;
 const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.08;
 
 export function makeRaft(width = 5) {
-  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, lost: [], load0: 0, t: 0, slip: SLIP, most: ONE_HULL, arm: 0, places: PLACES, wash: -8, roomy: false };   // roomy: dev mode, where goods take no room and weigh nothing
+  const r = { width, deck: [], under: [], body: 0, tilt: 0, spin: 0, low: 0.15, sinkV: 0, load0: 0, t: 0, most: ONE_HULL, arm: 0, places: PLACES, roomy: false };   // roomy: dev mode, where goods take no room and weigh nothing
     // most: how wide it may be built. arm: what an outrigger steadies
   const size = it => { const k = THINGS[it.kind]; it.n ||= 1; it.w = k.w; it.h = k.h * (1 + 0.32 * (it.n - 1)); return it; }, dry = a => THINGS[a.kind].dry * (a.n || 1), weight = a => dry(a) + (a.goods && !r.roomy ? a.goods.reduce((m, q) => m + dry(q), 0) : 0);
   r.put = (it, how, x) => {
@@ -63,24 +63,15 @@ export function makeRaft(width = 5) {
   };
   r.food = () => r.stores().reduce((n, a) => n + (THINGS[a.kind].food ? a.n : 0), 0);
   r.pots = () => r.count('copper');
+  /** How heavily laden it is: 0 empty, 1 a full load, and more. Floats lashed under it take some off. */
+  r.heavy = hover => Math.max(0, r.load(hover).low / FREE);
   /** Height of the deck above the water at one end: below 0, the sea comes over it. */
   r.free = side => FREE - r.low - side * r.tilt * r.width / 2;
   r.step = (dt, { swell = 0, heave = 0, hover = null } = {}) => {
     r.t += dt; const L = r.load(hover);
-    r.spin += (SWING * SWING * (clamp(L.rest, -0.6, 0.6) + swell - r.tilt) - 0.9 * SWING * r.spin) * dt; r.tilt = clamp(r.tilt + r.spin * dt, -0.6, 0.6);
-    r.sinkV += (14 * (Math.max(-0.1, L.low) + heave - r.low) - 5 * r.sinkV) * dt; r.low += r.sinkV * dt;
-    // Sliding, and going over the side.
-    let moved = false; const down = Math.sign(r.tilt), awash = r.free(down) < 0;
-    for (const a of [...r.deck]) {
-      if (a.kind === 'box') { a.x = clamp(a.x, a.w / 2 - r.width / 2, r.width / 2 - a.w / 2); continue; }   // chests are lashed down: never lost
-      const grip = r.slip + (THINGS[a.kind].stays ? GRIP : 0), hold = awash && a.x * down > 0 ? grip * 0.7 : grip, over = Math.abs(r.tilt) - hold;
-      if (over > 0) a.v += down * (over * 9 + 0.25) * dt; else a.v *= Math.exp(-dt * 6);
-      if (Math.abs(a.v) > 0.01) { a.x += a.v * dt; moved = true; }
-      if (Math.abs(a.x) > r.width / 2 + 0.1) { r.deck.splice(r.deck.indexOf(a), 1); r.lost.push(a); moved = true; }
-    }
-    if (moved) stack();
-    // Loaded until the deck is under water, the raft loses what is in the chests, a thing at a time, until it floats.
-    const box = !hover && L.low > FREE && r.boxes().filter(b => b.goods.length).at(-1); r.wash = box ? r.wash + dt : -8; if (r.wash > 4) { r.wash = 0; const q = box.goods.at(-1); q.n--; if (!q.n) box.goods.pop(); r.lost.push({ kind: q.kind, n: 1, x: box.x }); }
+    r.spin += (SWING * SWING * (clamp(L.rest * 0.4, -LEAN, LEAN) + swell - r.tilt) - 0.9 * SWING * r.spin) * dt; r.tilt = clamp(r.tilt + r.spin * dt, -0.2, 0.2);
+    r.sinkV += (14 * (clamp(L.low * 0.75, -0.1, LOWEST) + heave - r.low) - 5 * r.sinkV) * dt; r.low += r.sinkV * dt;
+    for (const a of r.deck) a.x = clamp(a.x, a.w / 2 - r.width / 2, r.width / 2 - a.w / 2);   // everything is lashed down
   };
   return r;
 }

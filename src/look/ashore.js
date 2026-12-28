@@ -84,7 +84,7 @@ export function makeAshore(v, T, land) {
   // ---------------------------------------------------------------- you
   const HIP = 0.64, THIGH = 0.31, SHIN = 0.35, ARM = 0.27, FORE = 0.24;
   function walker(dt) {
-    const f = w.face, go = w.climb || w.hop || w.on === 'air' ? 0 : clamp(Math.abs(w.vx) / 2.4, 0, 1), a = w.stride * 2.7, job = w.work?.it.kind, wt = w.work?.t || 0, load = w.held.length;
+    const f = w.face, go = w.climb || w.hop || w.on === 'air' ? 0 : clamp(Math.abs(w.vx) / 2.4, 0, 1), a = w.stride * 2.7, job = w.work?.it.kind, wt = w.work?.t || 0, load = Math.min(8, w.held.length);
     let lean = go * 0.10 + 0.01 * load * go, legs, arms, tool = null;
     const leg = e => { const p = Math.sin(a + e) * 0.62 * go, bent = Math.max(0, Math.cos(a + e)) * 0.95 * go; return [p + 0.05 * go, p - bent]; }; legs = [leg(Math.PI), leg(0)]; const sw = go * 0.55, br = Math.sin(t * 1.7) * 0.03; arms = [[Math.sin(a) * sw - 0.05 + br, Math.sin(a) * sw + 0.25 + 0.35 * go], [-Math.sin(a) * sw - 0.05 + br, -Math.sin(a) * sw + 0.25 + 0.35 * go]];
     if (!go && !w.work) legs = [[-0.13, -0.16], [0.10, 0.02]];

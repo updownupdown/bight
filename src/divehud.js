@@ -1,13 +1,13 @@
 // What is on the glass while you dive or sail: air, bag and action buttons. It draws and says what can be pressed; the game decides.
 import { clamp } from './util.js';
-import { THINGS } from './things.js';
+import { THINGS, stacks, hasRoom } from './things.js';
 import { depth, gearslot } from './plain.js';
 
 /** What the big button would do just now: { id, text, icon | kind, off, fill }. */
 export function mainAct(g) {
   const d = g.dive;
   if (d.aim) return { id: 'act', text: d.site.hunters.includes(d.aim) && d.harpoon ? 'Throw' : 'Strike', icon: d.harpoon ? 'harpoon' : 'spear', hot: true };
-  if (d.near) { const it = d.near; if (it.kind === 'chest') return d.bar ? { id: 'act', text: 'Open', icon: 'bar', fill: d.work === it ? 1 - it.pin / THINGS.chest.pin : 0 } : { id: 'act', text: 'Locked', icon: 'lock', off: true }; if (d.held.length >= d.room) return { id: 'act', text: 'Full', icon: 'bag', off: true }; const pin = THINGS[it.kind].pin; return { id: 'act', text: d.site.fish.includes(it) ? 'Catch' : 'Take', kind: it.kind, fill: d.work === it && pin ? 1 - it.pin / pin : 0 }; }
+  if (d.near) { const it = d.near; if (it.kind === 'chest') return d.bar ? { id: 'act', text: 'Open', icon: 'bar', fill: d.work === it ? d.done01() : 0 } : { id: 'act', text: 'Locked', icon: 'lock', off: true }; if (!hasRoom(d.held, it.kind, d.room)) return { id: 'act', text: 'Full', icon: 'bag', off: true }; return { id: 'act', text: d.site.fish.includes(it) ? 'Catch' : 'Take', kind: it.kind, fill: d.work === it ? d.done01() : 0 }; }
   if (d.stone) return { id: 'rock', text: 'Drop', kind: 'rock' }; return { id: 'act', icon: 'take', idle: true };
 }
 
@@ -16,8 +16,8 @@ export function drawDive(u, g, o) {
   const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = safe.top, w = tall ? W - safe.left - safe.right - 58 : Math.min(330, W * 0.36);
   const left = Math.max(0, d.air), need = d.way; u.air(x, y, w, { left, full: d.breath, way: need, bell: d.inBell, hit: d.hits.at(-1) });
   // The bag. A tap on a thing lets go of that very thing.
-  const n = d.room, gap = 5, s = Math.min(40, (w + 58 - 14 - gap * n) / (n + 1)), hx = x + w + 58 - s, by = tall ? y + 58 : y + 56, pull = d.pull() - (d.stone ? THINGS.stone.wet : 0);
-  for (let i = 0; i < n; i++) { const it = d.held[i], b = { id: `bag${i}`, x: x + i * (s + gap), y: by, w: s, h: s, quick: true }; u.pocket(b.x, b.y, s, it?.kind, o.down === b.id); if (it) out.push(b); }
+  const bag = stacks(d.held), n = d.room, gap = 5, s = Math.min(40, (w + 58 - 14 - gap * n) / (n + 1)), hx = x + w + 58 - s, by = tall ? y + 58 : y + 56, pull = d.pull() - (d.stone ? THINGS.stone.wet : 0);
+  for (let i = 0; i < n; i++) { const it = bag[i], b = { id: `bag${i}`, x: x + i * (s + gap), y: by, w: s, h: s, quick: true }; u.pocket(b.x, b.y, s, it?.kind, o.down === b.id, it?.items.length); if (it) out.push(b); }
   // What is in your hand, with the strikes it has left.
   if (d.hand) { gearslot(u, { x: hx, y: by, s, icon: d.hand, glass: true, n: d.hand === 'bar' ? 0 : d.strikes }); if (d.hand !== 'bar') for (let i = 0; i < d.strikes; i++) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(hx + s / 2 + (i - (d.strikes - 1) / 2) * 7, by + s + 6, 2.2, 0, 6.3); c.fill(); } }
   // How deep: a line down the edge, from the surface to the deepest there is.

@@ -90,7 +90,7 @@ export function makeUI() {
     c.globalAlpha = 0.95; c.beginPath(); c.moveTo(x + 8, at); c.lineTo(x + 15, at - 5); c.lineTo(x + 15, at + 5); c.closePath(); c.fillStyle = TONE.ink; c.strokeStyle = 'rgba(12,17,25,.6)'; c.lineWidth = 2; c.stroke(); c.fill(); rimmed(`${Math.round(deep)} m`, x + 21, at + 1, { size: 14, weight: 600, align: 'left' }); c.globalAlpha = 1;
   };
   /** A place in the bag, over the water. */
-  u.pocket = (x, y, s, kind, down) => { box(x, y, s, s, ROUND.slot); c.fillStyle = kind ? 'rgba(52,63,78,.95)' : 'rgba(26,32,42,.62)'; c.fill(); c.strokeStyle = down ? TONE.gold : kind ? GROUND.edge : GROUND.line; c.lineWidth = 1.3; c.stroke(); if (kind) u.find(kind, x + s / 2, y + s / 2, s * 0.76); };
+  u.pocket = (x, y, s, kind, down, n = 0) => { box(x, y, s, s, ROUND.slot); c.fillStyle = kind ? 'rgba(52,63,78,.95)' : 'rgba(26,32,42,.62)'; c.fill(); c.strokeStyle = down ? TONE.gold : kind ? GROUND.edge : GROUND.line; c.lineWidth = 1.3; c.stroke(); if (kind) u.find(kind, x + s / 2, y + s / 2, s * 0.76); if (n > 1) rimmed(String(n), x + s - 4, y + s - 8, { size: 13, align: 'right' }); };
   /** A button for a thumb, over the water. idle: nothing to do just now. hot: at once. fill: how far along, 0 to 1. */
   u.round = ({ x, y, r, icon, kind, text, off, idle, hot, on, down, fill = 0 }) => {
     const s = r * (down ? 0.92 : 0.97), k = Math.min(12, r * 0.32); c.globalAlpha = idle ? 0.55 : off ? 0.62 : 1; box(x - s, y - s, s * 2, s * 2, k); c.fillStyle = down ? '#465468' : idle ? 'rgba(26,32,42,.60)' : 'rgba(36,44,56,.88)'; c.fill(); if (fill > 0) { c.save(); c.clip(); c.fillStyle = '#f2c46d73'; c.fillRect(x - s, y + s - s * 2 * clamp(fill, 0, 1), s * 2, s * 2); c.restore(); box(x - s, y - s, s * 2, s * 2, k); }

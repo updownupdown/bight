@@ -1,6 +1,6 @@
 // A diver that plays by itself, to test the numbers: it swims to the best thing it
 // can reach and turns for home when its breath is down to a margin it is happy with.
-import { THINGS } from './things.js';
+import { THINGS, hasRoom } from './things.js';
 import { HALF } from './site.js';
 const WORTH = { barrel: 6, float: 3, copper: 5, iron: 4, timber: 2, mussels: 3, fish: 2, pewter: 7, bone: 4, skin: 8, chest: 9, cloth: 3, cord: 3, clay: 2, sand: 1.5, rock: 1.5, plastic: 1 };
 
@@ -19,19 +19,19 @@ export function routes(site, gx, gy, body = 0.5) {
 }
 
 /** nerve: spare breath it keeps, in seconds. greed: how much pull it accepts before leaving. */
-export function makeBot(d, { nerve = 5, greed = 3, most = 4, want = null, wish = null } = {}) {
+export function makeBot(d, { nerve = 5, greed = 3, most = 8, want = null, wish = null } = {}) {
   let goal = null, way = null, stuck = 0, home = false, wiggle = 0; const tried = new Set(), up = routes(d.site, 0, 0.6), known = new Map(), bell = d.bell && routes(d.site, d.bell.x, d.bell.y); let sip = false;
   const value = it => (WORTH[it.kind] || 1) * (want === 'food' && THINGS[it.kind].food ? 4 : 1) * (wish?.(it.kind) || 1);
   const to = it => { if (!known.has(it.id) || it.kind === 'fish' || it.loose) known.set(it.id, routes(d.site, it.x, it.y)); return known.get(it.id); };
   return ask => {
-    ask.act = false; const stone = !!d.stone; stuck = Math.hypot(d.vx, d.vy) < 0.25 ? stuck + 1 : 0;
+    ask.act = ask.hold = false; const stone = !!d.stone; stuck = Math.hypot(d.vx, d.vy) < 0.25 ? stuck + 1 : 0;
     if (goal && !home && (stuck > 100 || !(d.site.things.includes(goal) || d.site.fish.includes(goal)))) { if (stuck > 100) tried.add(goal.id); goal = null; stuck = 0; }
-    if (goal && !home && stuck > 12 && d.near && d.near !== goal && d.near.kind !== 'chest' && d.held.length < d.room) goal = d.near;   // two things in one corner: whichever is in the way
+    if (goal && !home && stuck > 12 && d.near && d.near !== goal && d.near.kind !== 'chest' && hasRoom(d.held, d.near.kind, d.room)) goal = d.near;   // two things in one corner: whichever is in the way
     if (d.aim && d.site.hunters.includes(d.aim)) { ask.x = ask.y = 0; ask.tap = true; return ask; }
     // The barrel under the raft is nearer than the sky: breathe there and go on, while it lasts and the cord has room.
     const airy = bell && d.bell.air > 12, over = airy ? bell.steps(d.x, d.y) / 1.9 : 0; if (airy && !home && !stone && d.y > 6 && d.air - over < nerve + 9) sip = true; if (sip && (!(d.bell.air > 0) || d.air > d.breath * 0.95)) sip = false;
-    if (sip) { const [bx, by] = bell.next(d.x, d.y, 4), dx = bx - d.x, dy = by - d.y, q = Math.hypot(dx, dy) || 1, k = d.inBell ? 0.15 : 1; ask.x = dx / q * k; ask.y = dy / q * k; ask.tap = false; ask.act = !d.inBell && d.air - over < 0.5 && d.held.length > 0; goal = null; return ask; }
-    const back = airy ? Math.min(up.steps(d.x, d.y) / 1.9 - d.y / 2, 0) : up.steps(d.x, d.y) / 1.9 - d.y / 2; if ((!airy && d.slack - Math.max(0, back) * 0.5 < nerve) || d.pull() - (stone ? THINGS.stone.wet : 0) > greed || d.held.length >= Math.min(most, d.room)) home = true;
+    if (sip) { const [bx, by] = bell.next(d.x, d.y, 4), dx = bx - d.x, dy = by - d.y, q = Math.hypot(dx, dy) || 1, k = d.inBell ? 0.15 : 1; ask.x = dx / q * k; ask.y = dy / q * k; ask.tap = false; if (!d.inBell && d.air - over < 0.5 && d.held.length > 0) d.letGo(); goal = null; return ask; }
+    const back = airy ? Math.min(up.steps(d.x, d.y) / 1.9 - d.y / 2, 0) : up.steps(d.x, d.y) / 1.9 - d.y / 2; if ((!airy && d.slack - Math.max(0, back) * 0.5 < nerve) || d.pull() - (stone ? THINGS.stone.wet : 0) > greed || d.held.length >= most || !hasRoom(d.held, 'none', d.room)) home = true;
     if (!home && !goal) {
       let best = 0; for (const it of [...d.site.things, ...d.site.fish]) {
         if (it.kind === 'chest' && !d.bar) continue; if (tried.has(it.id) || it.fresh > 0 || it.y < 1.5) continue; const crow = Math.hypot(it.x - d.x, it.y - d.y); if (crow > 30) continue; const v0 = value(it) / (4 + crow * 0.7); if (v0 < best) continue;
@@ -44,8 +44,8 @@ export function makeBot(d, { nerve = 5, greed = 3, most = 4, want = null, wish =
     if (stuck > 25 && !d.work) { const a = wiggle += 0.03; ask.x = Math.cos(a); ask.y = Math.sin(a * 1.7); }
     ask.tap = false;
     if (stone && !home && !close) ask.tap = goal.y - d.y < 3.5;
-    else if (close) { ask.x *= 0.3; ask.y *= 0.3; ask.tap = d.work !== goal; }
-    ask.act = home && d.slack < 0.5 && d.held.length > 0;   // better light than drowned
+    else if (close) { ask.x *= 0.3; ask.y *= 0.3; ask.hold = true; ask.tap = false; }
+    if (home && d.slack < 0.5 && d.held.length > 0 && !((d.t * 60 | 0) % 24)) d.letGo();   // better light than drowned
     return ask;
   };
 }

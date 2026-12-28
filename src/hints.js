@@ -5,7 +5,6 @@
 //        Without it, the hint waits for something to happen: see poke.
 // times: how often it may come back, for things that are easy to get stuck on. Once, if left out.
 import { THINGS } from './things.js';
-import { FREE } from './raft.js';
 
 const pull = d => d.held.reduce((n, h) => n + THINGS[h.kind].wet, 0), deck = s => s.g.phase === 'deck' && !s.panel && !s.sheet, night = s => s.g.hour > 17.7;
 export const HINTS = [
@@ -15,9 +14,9 @@ export const HINTS = [
   { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
   { id: 'locked', text: () => 'An iron bar would open this.' },
   { id: 'glow', text: () => 'Glowing things brighten your jar.' },
-  { id: 'take', when: s => s.d?.near && s.d.near.kind !== 'chest', text: s => (s.hands ? 'What is ringed is in reach.' : 'Tap with your other thumb to take what is ringed.') },
+  { id: 'hold', when: s => (s.d?.near && s.d.near.kind !== 'chest') || (s.walk?.near && s.walk.near.kind !== 'raft'), text: s => (s.hands ? 'Hold the button until the ring closes.' : 'Hold your other thumb down until the ring closes.') },
   { id: 'air', when: s => s.d && s.d.way > 4, text: () => 'At the white mark, you have just enough air to get back up.' },
-  { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Hold your other thumb to drop one.') },
+  { id: 'heavy', when: s => s.d && pull(s.d) > 3, text: s => (s.hands ? 'Heavy things drag you down. Tap one in your bag to drop it.' : 'Heavy things drag you down. Tap one in your bag to drop it.') },
   { id: 'light', when: s => s.d && pull(s.d) < -2.5, text: () => 'Barrels and floats lift you.' },
   { id: 'climb', when: s => s.d && s.d.y > 5 && !s.d.onLine && (s.d.way > s.d.air * 0.4 || s.d.held.length > 3), text: () => 'The anchor line is the quickest way up.' },
   { id: 'barrel', when: s => s.d?.bell && !s.d.inBell && s.d.air < s.d.breath * 0.6, text: () => 'There is air in the barrel under the raft.' },
@@ -35,16 +34,14 @@ export const HINTS = [
   { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above ? 'Hold a thumb where you want to go.' : 'Drag the sky to steer.') },
   { id: 'fish', when: s => s.sail && s.g.line.out, text: () => 'Pull the line in when it jerks.' },
   { id: 'gusts', when: s => s.sail && s.above && s.sail.t > 14, text: () => 'Bright streaks are stronger wind.' },
-  { id: 'lean', when: s => s.sail && !s.above && Math.abs(s.g.raft.tilt) > 0.17, text: () => 'Slide a thumb across the water to lean against the tilt.' },
   // ---- on the map
   { id: 'turn', when: s => s.sheet === 'chart', text: () => 'Tap the map to face that way.' },
   { id: 'cross', when: s => s.sheet === 'chart' && s.g.lines().length > 1, text: () => 'Where two of your lines cross, there may be something.' },
   // ---- on the raft
-  { id: 'overboard', text: () => 'Too much weight: the sea washes over the deck and takes things.' },
   { id: 'place', when: s => s.panel === 'build' && s.ghost, text: () => 'Tap the raft to choose where it goes.' },
   { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
-  { id: 'low', when: s => s.panel === 'chest' && s.g.raft.load().low > FREE * 0.85, text: () => 'The raft sits low. Build it longer, or lash floats under it.' },
+  { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: () => 'A heavy raft sails slower. Build it longer, or lash floats under it.' },
   { id: 'dive', when: s => deck(s) && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
   { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },
   { id: 'hand', when: s => s.panel === 'chest' && s.g.fits('hand').length > 1, text: () => 'One hand, one tool: a spear for hunters, a bar for locked chests.' },
@@ -82,7 +79,7 @@ export function makeHints(keep, save = () => {}) {
     /** A voyage from before there were hints: whatever it shows you have done is known already. */
     know: (g, old = {}) => {
       const has = (yes, ...ids) => yes && v.learn(...ids), far = g.day > 1 || g.count.hooked > 0 || g.track.length > 1;
-      has(old.steer2 || g.day > 1, 'swim', 'dive'); has(old.take || g.day > 1, 'take', 'air', 'climb', 'heavy', 'light'); has(old.rock, 'rockdrop'); has(old.rocks, 'rock'); has(old.air, 'air'); has(old.locked, 'locked'); has(g.jar > 1, 'glow');
+      has(old.steer2 || g.day > 1, 'swim', 'dive'); has(old.take || g.day > 1, 'air', 'climb', 'heavy', 'light'); has(old.rock, 'rockdrop'); has(old.rocks, 'rock'); has(old.air, 'air'); has(old.locked, 'locked'); has(g.jar > 1, 'glow');
       has(old.sailed || far, 'sail', 'look', 'near'); has(old.steer, 'steer'); has(old.trim, 'trim', 'wind'); has(old.hook || g.count.hooked, 'hook'); has(old.gusts, 'gusts'); has(old.note || g.notes.length, 'mark'); has(old.look, 'look'); has(g.count.fish > 0, 'fish'); has(old.chart, 'turn');
       has(old.build || g.raft.width > 5.9 || g.raft.under.length, 'build', 'place'); has(old.tree || g.count.studied, 'learn'); has(g.day > 1, 'eat', 'glows'); has(Object.values(g.seen).some(p => p.kind === 'island'), 'errand');
     },
