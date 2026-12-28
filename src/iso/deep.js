@@ -10,6 +10,7 @@ import { MODELS } from './models.js';
 import { makeBody, person } from './person.js';
 import { piece } from './pieces.js';
 import { LIFE } from './sealife.js';
+import { creatures } from './creatures.js';
 import { axes } from './sun.js';
 /** How far the camera looks down on it: only as far as it takes to see the tops of things. */
 export const TILT = 0.10;
@@ -115,7 +116,6 @@ export function makeDeep(iso, newCanvas) {
     if (d.stone) { const h = d.stone, dx = h.x - d.x, dz = -(h.y - 0.2) + d.y + 0.2, l = Math.hypot(dx, dz) || 0.01; out.push({ m: model('tie', m => m.limb([0, 0, 0], [0, 0, -1], 0.02, 0.02, C.rope, { n: 5 })), still: true, at: [d.x, 0.2, -d.y - 0.2, 1], turn: [-dz / l, dx / l], form: [1, l, 0, 0] }); } return out;
   }
   function glow(x, y, z, r, col, al) { flats.quad([x - r, y, z + r], [x + r, y, z + r], [x + r, y, z - r], [x - r, y, z - r], col, { n: [0, 1, 0], e: 4, glow: al }); }
-  const FISH = ['lantern', 'veil', 'lantern', 'needle'];
 
   /** Builds a place ahead of the dive, while there is time. */
   v.ready = site => { if (was !== site) build(site); };
@@ -130,10 +130,8 @@ export function makeDeep(iso, newCanvas) {
     const foot = site.ground(0); if (x0 < 0.5 && x1 > -0.5) { if (lineIs !== foot) { lineIs = foot; for (const k of ['line', 'line!']) { const m = models.get(k); if (m) E.free(m); models.delete(k); } } live.push({ m: model(d.onLine ? 'line!' : 'line', m => { m.rope(Array.from({ length: 20 }, (_, i) => [0.05 * Math.sin(i * 1.1), -0.15, -foot * i / 19]), d.onLine ? 0.042 : 0.030, d.onLine ? [255, 232, 188] : C.rope, { glow: 0 }); for (let k = 5; k < foot; k += 5) m.ball(0.05 * Math.sin(k / foot * 19 * 1.1), -0.15, -k, 0.08, k % 10 ? C.rope : C.flag, { n: 8 }); }), still: true }); }
     for (const q of site.things) if (seen(q.x, q.y)) put(model(q.kind, m => piece(m, q.kind, 1)), q.x, 0.05, q.y + 0.29 - (q.loose ? 0.05 * Math.sin(t * 1.3 + q.id) : 0), 0.95);
     for (const w of weeds) if (seen(w.x, w.y, 3)) live.push({ m: life('weed', w.k), still: true, at: w.at, form: w.form });
-    for (const q of site.fish) if (seen(q.x, q.y)) { const f = q.vx < 0 ? -1 : 1, sp = Math.min(2.5, Math.hypot(q.vx || 0, q.vy || 0)); q.beat = (q.beat ?? q.id) + dt * (3.5 + 5 * sp); put(life(FISH[q.id % 4]), q.x, 0.02, q.y, 1.10, [f, 1, 0.42 + 0.16 * sp, q.beat], clamp((q.vy || 0) * 0.3, -0.5, 0.5) * -f); }
+    creatures({ site, d, t, dt: dt * (d.pace ?? 1), put, life, model, glow, lamps, seen });
     for (const f of site.fry) for (let i = 0; i < f.all.length; i++) { const q = f.all[i], x = f.x + q[0] + q[2], y = f.y + q[1] + q[3]; if (seen(x, y, 0.3)) put(life('fry'), x, -0.9 + 1.0 * hash(i, 3), y + Math.sin(t * 2 + i) * 0.03, 0.95, [f.way, 1, 0.8, t * 12 + i * 2]); }
-    for (const q of site.hunters) if (seen(q.x, q.y, 3)) { const f = q.vx < 0 ? -1 : 1, a = Math.atan2(q.vy, Math.abs(q.vx) + 1e-3) * -f, hot = clamp(q.mood / 0.7, 0, 1), form = [f, 1, 0.26 + 0.14 * q.mood, t * (3 + 3.5 * q.mood)], at = (x, z) => [q.x + (x * f * Math.cos(a) - z * Math.sin(a)) * 1.05, q.y - (x * f * Math.sin(a) + z * Math.cos(a)) * 1.05]; put(life('hunter'), q.x, -0.05, q.y, 1.05, form, a); const [jx, jy] = at(0.90, -0.06), open = (0.16 + 0.42 * hot + 0.05 * Math.sin(t * 2)) * -f; put(life('jaw'), jx, -0.05, jy, 1.05, [f, 1, 0, 0], a + open); const [ex, ey] = at(0.93, 0.15); put(life(hot > 0.95 ? 'rage' : 'stare'), ex, -0.05, ey, 1.05, [f, 1, 0, 0], a); if (hot > 0.1) glow(ex, 0.4, -ey, 0.45, hot > 0.95 ? [255, 90, 60] : [255, 220, 130], 0.4 * hot); }
-    for (const q of site.jellies) if (seen(q.x, q.y)) { const p = Math.sin(q.beat * 1.6); put(life('bell'), q.x, -0.1, q.y, 1.02, [1 + p * 0.11, 1 - p * 0.15, 0, 0], 0.10 * Math.sin(t * 0.5 + q.beat)); glow(q.x, 0.3, -q.y + 0.08, 0.8, [240, 120, 150], 0.13 + 0.25 * (q.sting > 0)); lamps.push([q.x, 0.2, -q.y, 1.9, [0.84, 0.36, 0.50], 0.40 + 0.5 * (q.sting > 0)]); }
     for (const q of site.glows) if (!q.taken && seen(q.x, q.y)) { const p = 0.86 + 0.14 * Math.sin(t * 1.9 + q.beat), col = [150, 240, 206]; if (q.grows) put(life('growth'), q.x, 0, q.y + 0.28, 1.05); else put(life('colony'), q.x + 0.1 * Math.sin(t * 0.5 + q.beat), 0, q.y + 0.08 * Math.sin(t * 0.8 + q.beat), 1.05, [1 + 0.2 * Math.sin(t * 1.1 + q.beat), 1 + 0.2 * Math.cos(t * 1.3 + q.beat), 0, 0], t * 0.4 + q.beat); glow(q.x, 0.3, -q.y, 0.80, col, 0.34 * p); lamps.push([q.x, 0.35, -q.y + 0.1, 2.5, [0.42, 0.92, 0.74], 0.72 * p]); }
     if (d.bell && seen(d.bell.x, d.bell.y)) { const b = d.bell, full = b.air === Infinity ? 1 : clamp(b.air / b.full, 0, 1); live.push({ m: model('hang', m => m.limb([0, 0, 0], [0, 0, -1], 0.028, 0.028, C.rope, { n: 5 })), still: true, at: [b.x, -0.1, 0, 1], form: [1, b.y - 0.6, 0, 0] }); put(life('bellows'), b.x, -0.1, b.y, 1); if (full > 0.01) { glow(b.x, 0.6, -b.y - 0.2, 0.9 * full + 0.2, [168, 236, 240], 0.4); lamps.push([b.x, 0.5, -b.y - 0.5, 2.2, [0.5, 0.8, 0.84], 0.4 * full]); } }
     live.push(...swimmer(d, dt, lamps, S));

@@ -47,3 +47,4 @@ export const LIFE = {
   bellows(m) { m.turned(0, 0, [[0.52, -0.45], [0.50, -0.1], [0.42, 0.3], [0.2, 0.55], [0.05, 0.62]], C.cask, { n: 14, bands: [1], staves: 1 }); for (const z of [-0.40, 0.05]) m.turned(0, 0, [[0.535, z], [0.53, z + 0.06]], C.iron, { n: 14, open: 1 }); },
 };
 const u4 = (i, j) => i * 1.3 + j * 2.1;
+export { eye, fin, loft, thread };

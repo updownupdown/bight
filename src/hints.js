@@ -12,6 +12,8 @@ export const HINTS = [
   { id: 'swim', when: s => s.d && s.d.t < 8, text: () => 'Slide a thumb to swim.' },
   { id: 'rockdrop', when: s => s.d?.stone && s.d.y > 4, text: s => (s.hands ? 'Drop the rock when you are deep enough.' : 'Tap to drop the rock.') },
   { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
+  { id: 'flare', text: () => 'It warns you. Back away, and it leaves you alone.' },
+  { id: 'rear', times: 2, text: () => 'It is about to lunge. Swim across its way.' },
   { id: 'locked', text: () => 'An iron bar would open this.' },
   { id: 'glow', text: () => 'Glowing things brighten your jar.' },
   { id: 'chop', times: 2, when: s => s.walk?.chop && !s.walk.chop.down, text: () => 'Hold to chop. Let go when the rings meet, and it bites deeper.' },
