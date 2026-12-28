@@ -21,11 +21,11 @@ export function drawDive(u, g, o) {
   // What is in your hand, with the strikes it has left.
   if (d.hand) { gearslot(u, { x: hx, y: by, s, icon: d.hand, glass: true, n: d.hand === 'bar' ? 0 : d.strikes }); if (d.hand !== 'bar') for (let i = 0; i < d.strikes; i++) { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(hx + s / 2 + (i - (d.strikes - 1) / 2) * 7, by + s + 6, 2.2, 0, 6.3); c.fill(); } }
   // How deep: a line down the edge, from the surface to the deepest there is.
-  d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + s + 26, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 150; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
+  d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + s + 26, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 8; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
   // Which way the load takes you, and how hard.
-  const way = Math.abs(pull) > 2 ? [pull > 0 ? 'sinks' : 'rises', pull > 4.5 ? 'bad' : 'gold'] : null; if (way) { const over = x + n * (s + gap) + 22 > hx; u.icon(way[0], over ? hx + s / 2 : x + n * (s + gap) + 12, over ? by + s + 22 : by + s / 2, 22, way[1]); }
+  const way = Math.abs(pull) > 2 ? [pull > 0 ? 'sinks' : 'rises', pull > 4.5 ? 'bad' : 'gold'] : null; if (way) { const over = x + n * (s + gap) + 22 > hx; const ix = over ? hx + s / 2 : x + n * (s + gap) + 13, iy = over ? by + s + 24 : by + s / 2; c.beginPath(); c.roundRect(ix - 13, iy - 14, 26, 28, 5); c.fillStyle = 'rgba(26,32,42,.95)'; c.fill(); u.icon(way[0], ix, iy, 20, way[1]); }
   if (!o.buttons) return out;
-  if (!o.thumb) u.stick(safe.left + 74, H - safe.bottom - 84, 46);
+  if (!o.thumb) u.stick(safe.left + (tall ? 74 : 124), H - safe.bottom - 84, 46);
   const a = mainAct(g), R = 41, mx = W - safe.right - R - 8, my = H - safe.bottom - R - 22; if (!a.idle) out.push({ id: a.id, x: mx - R - 6, y: my - R - 6, w: R * 2 + 12, h: R * 2 + 12, quick: true }); u.round({ x: mx, y: my, r: R, ...a, down: o.down === a.id });
   if (d.held.length) { const r = 29, b = { x: mx - R - r - 16, y: my + R - r }; u.round({ ...b, r, icon: 'letgo', text: 'Let go', down: o.down === 'letgo' }); out.push({ id: 'letgo', x: b.x - r - 4, y: b.y - r - 4, w: r * 2 + 8, h: r * 2 + 8, quick: true }); }
   if (d.stone && a.id !== 'rock') { const r = 29, b = { x: mx + R - r, y: my - R - r - 26 }; u.round({ ...b, r, kind: 'rock', text: 'Drop', down: o.down === 'rock' }); out.push({ id: 'rock', x: b.x - r - 4, y: b.y - r - 4, w: r * 2 + 8, h: r * 2 + 8, quick: true }); }
