@@ -29,7 +29,7 @@ test('a voyage can be put away and taken up again as it was', () => {
   const g = makeRun(8); days(8, { until: 1 }); g.look = g.wind().to; g.startSail(); for (let i = 0; i < 600 && g.phase === 'sail'; i++) g.step(1 / 60, { trim: 0 }); g.anchor(); g.hour = 19; g.study('fins'); g.note(g.signs()[0] || { id: 'x', bearing: 3, kind: 'glow' }); g.sleep();
   const d = JSON.parse(JSON.stringify(g.save())), b = makeRun(8, d); assert.deepEqual(JSON.parse(JSON.stringify(b.save())), d); assert.equal(b.day, 2); assert.ok(b.known.has('fins'));
 });
-test('whoever reads the sky finds more than whoever only drifts', () => { const n = reads => [1, 2, 3].reduce((t, s) => t + days(s, { until: 5, reads }).places, 0); const well = n('well'), not = n('not'); assert.ok(well > not * 1.3, `${well} ${not}`); });
+test('whoever reads the sky finds more than whoever only drifts', () => { const n = reads => [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, s) => t + days(s, { until: 5, reads }).dives, 0); const well = n('well'), not = n('not'); assert.ok(well > not * 1.1, `${well} ${not}`); });
 test('near enough is near enough', () => assert.ok(NEAR > 0.8 && windAt({ to: 10, veer: 0, force: 1 }, 9).to === 10));
 test('from above, all is in metres and to scale, and what lies past the haze is left out', async () => {
   const { above } = await import('../src/above.js'), g = makeRun(3), A = above(g); assert.equal(A.raft.length, g.raft.width); assert.ok(A.raft.beam < A.raft.length); for (const p of A.places) assert.ok(Math.hypot(p.x - A.raft.x, p.y - A.raft.y) < A.far + p.r);

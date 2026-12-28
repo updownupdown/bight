@@ -22,7 +22,7 @@ test('weight slows the way up, and a barrel speeds it', () => {
 test('the breath warning is honest: turn for home when it starts, and you arrive', () => {
   for (const kinds of [[], ['iron'], ['copper', 'mussels'], ['barrel', 'iron']]) { const d = fit(kinds, 12); for (let i = 0; i < 60 * 60 && d.fear() < 0.05; i++) { d.x = 3; d.vy = 0; d.y = 12; d.step(1 / 60, still); } go(d, 60, { ...still, y: -1 }); assert.equal(d.done, 'home', kinds.join()); assert.ok(d.t < 60); }
 });
-test('letting go of weight wins breath back at once', () => { const d = fit(['iron', 'iron'], 12); const heavy = d.slack = d.air - d.need(); d.letGo(); assert.ok(d.air - d.need() > heavy + 5); });
+test('letting go of weight wins breath back at once', () => { const d = fit(Array(5).fill('iron'), 12); const heavy = d.slack = d.air - d.need(); d.letGo(); assert.ok(d.air - d.need() > heavy + 5); });
 test('a tap takes and a hold lets go, never the other way round', () => {
   const d = fit([], 8); d.site.things = [thing('copper', 3.8, 8)]; d.step(1 / 60, { ...still, tap: true }); assert.equal(d.held.length, 1);
   d.site.things.push(thing('iron', 3.6, d.y)); go(d, 0.6, { ...still, act: true }); assert.equal(d.held.length, 0);
@@ -49,3 +49,9 @@ test('hours pass in the water, and when the light goes there is no more diving o
 test('going slowly and dimly lets you near a fish, speed scares it', () => { const near = speed => { const d = fit([], 8); d.site.fish = [Object.assign(thing('fish', 8, 8), { home: 8, dir: 1, scare: 0 })]; go(d, 6, { ...still, x: speed, y: 0 }); return d.near?.kind; }; assert.equal(near(1), undefined); });
 test('a bold diver does better than a reckless one', () => { const run = o => { let n = 0; for (let s = 1; s <= 16; s++) { const d = makeDive(makeSite(s, 3)), b = makeBot(d, o), a = { ...still }; for (let i = 0; i < 5400 && !d.done; i++) d.step(1 / 60, b(a)); if (d.done === 'home') n += d.held.length; } return n; }; assert.ok(run({ nerve: 4, greed: 4 }) >= run({ nerve: -4, greed: 9, most: 6 })); });
 test('the names of things are known everywhere', () => { for (let s = 1; s < 6; s++) for (const t of makeSite(s, s).things) assert.ok(THINGS[t.kind]); });
+test('no single find turns an easy climb into a hopeless one, and air runs alike at every depth', () => {
+  const kinds = Object.keys(THINGS).filter(k => THINGS[k].wet > 0 && !['chest', 'stone'].includes(k)); for (const k of kinds) { const a = fit(['copper', 'iron'], 14), before = a.need(); a.held.push(thing(k, 3, 14)); assert.ok(a.need() - before < 11, `${k} adds ${(a.need() - before).toFixed(1)} s`); }
+  const spent = y => { const d = fit([], y); d.site.things = []; const was = d.air; for (let i = 0; i < 120; i++) { d.y = y; d.step(1 / 60, still); } return was - d.air; }; assert.ok(Math.abs(spent(4) - spent(13)) < 0.05); assert.ok(Math.abs(spent(13) - 2) < 0.05);
+});
+test('the dark never closes in while there is plenty of air', () => { const d = fit(Array(6).fill('iron'), 14); d.step(1 / 60, still); d.way = 40; d.air = 36; assert.equal(d.fear(), 0); d.air = 12; assert.ok(d.fear() > 0.6); });
+test('a new voyage begins over a wreck, with a rock to dive with', () => { for (let s = 1; s < 12; s++) { const g = makeRun(s).begin(); assert.equal(g.place?.kind, 'wreck'); assert.ok(g.canDive()); assert.equal(g.raft.count('rock'), 1); assert.equal(makeRun(s, JSON.parse(JSON.stringify(g.save()))).place?.key, g.place.key); } });

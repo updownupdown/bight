@@ -27,12 +27,12 @@ view.sea = makeSeaView(view);
 const kit = makeUI(); kit.item = (kind, x, y, size) => { if (kind === 'glow') { for (const r of [0.42, 0.2]) { cx.fillStyle = r > 0.3 ? '#a5f0c855' : '#d8ffe9'; cx.beginPath(); cx.arc(x, y, size * r, 0, 6.3); cx.fill(); } return; } const t = THINGS[kind] || THINGS.float; view.kit.use(cx); view.kit.item(kind === 'glass' ? 'float' : kind, x, y, size / Math.max(t.w, t.h)); cx.lineCap = cx.lineJoin = 'round'; };
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: play on */ } };
 const keep = read('bight-core') || {}, store = () => write('bight-core', keep), taught = keep.lessons || {}, tree = makeTree(), chest = makeChest(), build = makeBuild(), chart = makeAboveView(); if (view.above) chart.paint = view.above;
-let airT = 0, g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, menu = true, begun = false, buttons = [], pressed = null, frames = 0, spent = 0, stat = '', shade = 0;
+let airT = 0, lineT = 0, g, W = 412, H = 915, res = 2, turned = false, last = 0, bank = 0, note = null, menu = true, begun = false, buttons = [], pressed = null, frames = 0, spent = 0, stat = '', shade = 0;
 let drag = null, mark = null, look = null, trim = null, lean = null;   // one thumb each: a thing carried, a place touched, the sky, the sail, your weight
 const ui = { thumb: null, hold: 0, hover: null, drag: null, feed: null, panel: null };
 const ready = { t: 0, build: 0, tree: 0, chest: 0 };   // what waits in the bar, counted a few times a second
 const save = () => { if (g.phase === 'deck') write('bight-run', g.save()); };
-const fresh = old => { const seed = opts.has('sea') ? +opts.get('sea') : Math.floor(Math.random() * 1e6); let made = null; if (old) try { made = makeRun(old.seed, old); } catch { made = null; } g = made || makeRun(seed); view.cam.ready = false; note = null; drag = mark = look = trim = lean = null; closePanel(); tree.run(g); };
+const fresh = old => { const seed = opts.has('sea') ? +opts.get('sea') : Math.floor(Math.random() * 1e6); let made = null; if (old) try { made = makeRun(old.seed, old); } catch { made = null; } g = made || (opts.has('adrift') ? makeRun(seed) : makeRun(seed).begin()); view.cam.ready = false; note = null; drag = mark = look = trim = lean = null; closePanel(); tree.run(g); };
 
 // ---- the shape of the screen: as the phone is held, or fixed by the button
 let held = null, back = false;   // the shape a dive began in, and which way round a turned picture goes
@@ -89,6 +89,9 @@ function close() { if (!sheet()) return; shut(); if (globalThis.history?.state?.
 addEventListener('popstate', () => { shut(); closePanel(); });
 let aim = null, away = null;   // a thumb that says where a new piece goes, and one that landed beside the chest
 /** Opens the chest or the build menu beside the raft, or closes it if it is open. */
+// The chest opens by itself after a dive, and shuts by itself once the bag is empty, unless you stay to look at something.
+let unpack = 0;
+function closeBag() { if (!unpack) return; if (!chest.open || chest.chosen) { unpack = 0; return; } if (g.bag.length || chest.busy()) return; if ((unpack -= STEP) <= 0) { unpack = 0; closePanel(); } }
 function openPanel(q, id) { if (g.phase !== 'deck' || sheet()) return; if (q.open && !id) return closePanel(); chest.stop(); build.stop(); drag = mark = look = null; q.start(g, id); teach(q === chest ? 'chest' : 'build'); note = null; sound.play({ type: q === chest ? 'open' : 'panel' }); }
 function closePanel() { const was = panel(); if (!was) return; was.stop(); aim = away = null; sound.play({ type: was === chest ? 'shut' : 'unpanel' }); if (g?.phase === 'deck') save(); }
 /** What a tap on a sheet or a panel led to. */
@@ -150,7 +153,7 @@ function press(id, m = {}) {
   if (id === 'shape') { const to = view.tall ? 'side' : 'up'; keep.shape = (to === 'side') === (innerWidth > innerHeight) ? null : to; store(); resize(); }
   if (id === 'sound') { keep.quiet = !keep.quiet; sound.set(!keep.quiet); store(); }
   if (id === 'again') { localStorage.removeItem?.('bight-run'); fresh(); menu = false; }
-  if (id === 'dive') { airT = 0; closePanel(); note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
+  if (id === 'dive') { airT = lineT = 0; if (g.dives) teach('rocks'); closePanel(); note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
   if (id === 'sail') { if (g.startSail()) { input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); teach('over'); } if (id === 'anchor') g.anchor(); if (id === 'line') { g.toggleLine(); teach('line'); } if (id === 'fetch') g.fetch(m.kind);
   if (id === 'sleep') { shade = 1.6; g.sleep(); save(); }
 }
@@ -160,7 +163,7 @@ function hear() {
     if (e.type === 'anchored') chart.stop(); sound.play(e, g); const what = e.it && THINGS[e.it.kind].name.toLowerCase(), many = e.it?.n > 1 ? `${what} ×${e.it.n}` : what;
     if (e.type === 'take') { teach('take'); const w = THINGS[e.it.kind].wet; if (!taught['w' + e.it.kind]) { teach('w' + e.it.kind); tell(w < -0.5 ? `${THINGS[e.it.kind].name}: it lifts you.` : w > 1 ? `${THINGS[e.it.kind].name}: it drags you down.` : `${THINGS[e.it.kind].name}.`, 2.2); } }
     if (e.type === 'drop') teach('drop'); if (e.type === 'rock') teach('rock'); if (e.type === 'full') (teach('full'), tell('The bag is full. Let something go, or swim up.', 2.4)); if (e.type === 'no' && e.why === 'last') tell('You need one chest.', 2); if (e.type === 'build') tell(e.how === 'widen' ? 'The raft is longer, and steadier.' : e.how === 'under' ? 'Lashed under the raft.' : `${piece(e.id).name}: done.`, 2.2); if (e.type === 'toss' && e.it) tell(`One ${what} over the side.`, 1.6); if (e.type === 'glow') tell('Your jar is brighter.', 2);
-    if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. What was in your bag lies on the sea bed. You can go back for it.' : !e.lay ? 'You blacked out. What was in your bag sank into the deep.' : 'You blacked out. Some of what you had lies on the sea bed. The rest sank into the deep.', 6, true); view.flash = 1; } if (e.type === 'home') { if (!e.n) tell('Nothing this time.'); else openPanel(chest); }
+    if (e.type === 'blackout') { tell(!e.gone && !e.lay ? 'You blacked out.' : !e.gone ? 'You blacked out. What was in your bag lies on the sea bed. You can go back for it.' : !e.lay ? 'You blacked out. What was in your bag sank into the deep.' : 'You blacked out. Some of what you had lies on the sea bed. The rest sank into the deep.', 6, true); view.flash = 1; } if (e.type === 'home') { if (!e.n) tell('Nothing this time.'); else { openPanel(chest); unpack = 0.35; } }
     if (e.type === 'hunted') tell('Something has seen your light.', 2.2); if (e.type === 'bitten') tell('It took your breath.', 1.8); if (e.type === 'driven') tell('You drove it off.', 2); if (e.type === 'gone') tell(`The ${what} is gone, into the deep.`, 2.4); if (e.type === 'overboard') tell(`Overboard: ${many}.`, 2.4);
     if (e.type === 'hooked') tell(`Hooked: ${what}.`, 1.4); if (e.type === 'cast') tell('The line is out. Watch it for a bite.', 2.4); if (e.type === 'landed') tell('A fish.', 1.6); if (e.type === 'slipped') tell('It got away.', 1.6);
     if (e.type === 'near') tell(`${TRAITS[e.place.trait].says} Drop anchor?`, 4, true);
@@ -178,12 +181,13 @@ function advice() {
   if (g.phase === 'dive') {
     const d = g.dive; if (!taught.steer2) { if (d.t > 5 || Math.hypot(d.vx, d.vy) > 1.4) teach('steer2'); return 'Hold a thumb anywhere and slide to swim.'; } if (d.stone && !taught.rock) return d.y < 5 ? 'The rock takes you down.' : hands ? 'Drop the rock before you reach the bottom.' : 'Tap to drop the rock.';
     if (d.near && !taught.take) return hands ? 'In reach. Press the button at the bottom right.' : 'Tap with your other thumb to take it.'; if (d.way > 4 && !taught.air) { if (!airT) airT = d.t; if (d.t - airT > 6) teach('air'); return 'The mark on the air bar is what you need to get back up.'; }
-    if (d.air - d.way < 6 && d.held.length && !taught.drop) return hands ? 'Too heavy to make it? Tap a thing in the bag to let it go.' : 'Too heavy to make it? Hold your other thumb to let go.'; if (d.held.length >= d.room && !taught.full) { return 'The bag is full. Swim up to the raft to empty it.'; } return '';
+    if (d.onLine && d.y > 3 && d.vy < -0.5) teach('line'); if (d.y > 5 && !taught.line && (d.way > d.air * 0.4 || d.held.length > 3)) { if (!lineT) lineT = d.t; if (d.t - lineT > 6) teach('line'); return 'Climb along the anchor line. It is quicker with a load.'; } if (d.air - d.way < 6 && d.held.length && !taught.drop) return hands ? 'Too heavy to make it? Tap a thing in the bag to let it go.' : 'Too heavy to make it? Hold your other thumb to let go.'; if (d.held.length >= d.room && !taught.full) { return 'The bag is full. Swim up to the raft to empty it.'; } return '';
   }
   if (g.phase === 'sail') { const s = g.sail; if (s.pull && s.pull.power < 0.12) return g.own('leeboard') ? 'Too close to the wind. Turn away from it.' : 'A raft can only run with the wind. Turn the way the streamer blows.'; if (s.t > 1 && s.pull?.set < 0.6 && (!taught.trim || s.t > 7)) return chart.open ? 'Slide along the bottom to turn the sail square to the wind.' : 'Drag the sail towards the streamer until it fills.'; if (!taught.hook && s.drift.some(d => Math.abs(d.x) < g.raft.width / 2 + 4)) return hands ? 'Something drifts by. Hook it with the button.' : chart.open ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.'; if (!taught.steer && s.t > 5) { if (s.t > 9) teach('steer'); return chart.open ? 'Hold a thumb on the water where you want to go.' : 'Drag the sky to steer.'; } if (!taught.gusts && chart.open && s.t > 14) { teach('gusts'); tell('Long bright streaks are stronger wind.', 4); } if (Math.abs(g.raft.tilt) > 0.17 && !chart.open) return 'Slide a thumb across the water to lean against the tilt.'; return ''; }
   if (panel()) return ''; if (drag) { const k = THINGS[drag.it.kind], f = feeding(); if (f) return { eat: 'Let go to eat.', drink: 'Let go to drink.', cook: 'Let go to cook. It burns a timber.' }[f.how]; return k.stays || drag.from === 'under' ? 'Let go where you want it.' : ''; }
+  if (!g.dives && g.canDive()) return 'A wreck lies below. Press Dive.';
   if (g.bag.length) return 'Your bag is not empty. Open the chest to put things away.';
-  if (!taught.rocks && g.canDive() && g.raft.count('rock')) return 'A rock takes you down fast. Switch it on to dive with it.';
+  if (!taught.rocks && g.canDive() && g.raft.count('rock')) return 'A rock takes you down fast. Tap to dive with one.';
   if (g.hour > 17.7) { if (!taught.tree && SHOW_TREE && tree.count()) return 'You can learn something. Open the tech tree.'; if (g.fed < 2 && g.raft.food()) return 'Open the chest to eat, or just sleep.'; if (g.hour > 18 && !taught.glow) { teach('glow'); tell('At night, look for a glow on the water.', 4); } return ''; }
   if (!taught.build && ready.build && g.day + g.dives > 1) return 'You have enough to build something. Open Build.';
   if (!taught.look) return 'Drag the sky to look round. What might mean land?'; if (!taught.note) return 'Tap a sign on the horizon to mark it.'; if (!g.place && !taught.sailed && g.canSail()) { return 'Face the way you want to go, then tap the sail.'; } return '';
@@ -215,7 +219,7 @@ export function frame(now) {
       if (g.phase === 'sail') { teach('sailed'); ask.lean = lean ? clamp((lean.x - lean.x0) / 46, -1, 1) : 0; if (ask.x) g.sail.want = (g.sail.want + ask.x * 0.7 + 360) % 360; if (ask.y) g.trim = g.sail.trim = clamp(g.sail.trim + ask.y * 0.02, -1, 1); } else if (g.phase === 'deck' && ask.x) g.look = (g.look + ask.x + 360) % 360;
       if (g.phase === 'sail' && chart.open) { chart.ask(ask); ask.lean = -clamp(g.raft.tilt * 7, -1, 1); }
       ask.hover = g.phase === 'deck' ? hover() : null; if (ask.hover?.how === 'widen' || ask.hover?.into) ask.hover = null;
-      g.step(STEP, ask); if (note && (note.t -= STEP) <= 0) note = null; if (view.flash > 0) view.flash -= STEP * 0.7;
+      g.step(STEP, ask); closeBag(); if (note && (note.t -= STEP) <= 0) note = null; if (view.flash > 0) view.flash -= STEP * 0.7;
     }
     sound.tick(dt, g, g.phase === 'dive' ? view.fear : 0); hear();
   } else sound.tick(dt, g, 0, true);

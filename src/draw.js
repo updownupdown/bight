@@ -108,6 +108,8 @@ export function makeView(newCanvas) {
     c.imageSmoothingEnabled = true; c.drawImage(shade, 0, 0, W * DIM, H * DIM);
   }
 
+  /** How far down the picture the diver swims: high when sinking, so you see what comes, and lower near the bed, so the picture is water and not rock. */
+  const lead = d => { const near = clamp(1 - (d.site.ground(d.x) - d.y) / 7, 0, 1); return v.tall ? clamp(0.42 + near * 0.13 - d.vy * 0.045, 0.3, 0.56) : clamp(0.48 + near * 0.12 - d.vy * 0.08, 0.3, 0.68); };
   function camera(tx, ty, anchor, dt, quick) {
     if (!v.cam.ready) { v.cam.x = tx; v.cam.y = ty; v.anchor = anchor; v.cam.ready = true; return; }
     const k = 1 - Math.exp(-dt * quick); v.cam.x += (tx - v.cam.x) * k; v.cam.y += (ty - v.cam.y) * k; v.anchor += (anchor - v.anchor) * (1 - Math.exp(-dt * 1.6));
@@ -118,7 +120,7 @@ export function makeView(newCanvas) {
     c = ctx; v.clock += dt; if (g.phase === 'dive') return dive(g, ui, dt, v.clock, 1 - g.sun * 0.9, g.sun); v.fear = 0; v.sea.draw(ctx, g, ui, dt, v.clock);
   };
   // What the sea view may use.
-  v.kit = { X, Y, item, person, wave, surface, camera, circle, line, words, darkness, counts: (...a) => counts(...a), raft: (...a) => raft(...a), sea: (...a) => sea(...a), use: ctx => { c = ctx; } };
+  v.kit = { X, Y, item, person, wave, surface, camera, lead, circle, line, words, darkness, counts: (...a) => counts(...a), raft: (...a) => raft(...a), sea: (...a) => sea(...a), use: ctx => { c = ctx; } };
 
   /** Long, dark, and only its eye shows until your light finds it. */
   function hunter(h, t, s) {
@@ -129,7 +131,7 @@ export function makeView(newCanvas) {
   function dive(g, ui, dt, t, day, noon) {
     v.zoom = 1; v.px = v.base; const d = g.dive, s = v.px, site = g.site, speed = Math.hypot(d.vx, d.vy);
     // Look ahead the way you are going, so the bottom shows on the way down and the surface on the way up.
-    const lead = v.tall ? clamp(0.42 - d.vy * 0.045, 0.3, 0.52) : clamp(0.48 - d.vy * 0.08, 0.3, 0.68); camera(d.x + d.vx * 0.5, d.y, lead, dt, 7);
+    camera(d.x + d.vx * 0.5, d.y, lead(d), dt, 7);
     sky(g, noon, t); sea(g, day);
     const [x0, y0] = v.toWorld(0, 0), [x1, y1] = v.toWorld(v.W, v.H);
     // Specks in the water show which way it moves.
@@ -153,7 +155,7 @@ export function makeView(newCanvas) {
     v.puff -= dt * (0.6 + speed * 0.4); if (v.puff < 0 && d.y > 1) { v.puff = lerp(1.5, 0.35, d.air / d.breath); v.bubbles.push([d.x, d.y - 0.5, 0.05 + 0.09 * d.air / d.breath]); } v.bubbles = v.bubbles.filter(b => (b[1] -= dt * 2.6) > 0.1 && b[1] > y0 - 1); c.fillStyle = '#d9f3f0aa'; for (const b of v.bubbles) circle(X(b[0] + Math.sin(b[1] * 3) * 0.12), Y(b[1]), b[2] * s);
     for (const h of site.hunters) if (seen(h.x, h.y)) hunter(h, t, s);
     if (d.y < 5) { raft(g, t, 0); surface(t, 0.1); }
-    v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5);
+    v.fear += (d.fear() - v.fear) * Math.min(1, dt * 2.2);
     const beat = v.fear > 0.05 ? 1 + 0.05 * v.fear * Math.sin(t * lerp(6, 14, v.fear)) : 1;
     const lights = [[d.x, d.y, d.light() * 1.25 * beat, 0.97]]; for (const g2 of site.glows) if (!g2.taken) lights.push([g2.x, g2.y, 1.5, 0.75]); for (const j of site.jellies) lights.push([j.x, j.y, 1.3, 0.6]); if (d.bell?.air > 0) lights.push([d.bell.x, d.bell.y, 1.8, 0.8]);
     darkness(g, lights, day, v.fear * beat);

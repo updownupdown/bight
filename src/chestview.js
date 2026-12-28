@@ -14,7 +14,7 @@ export function uses(g, kind) {
 }
 export function makeChest() {
   const t = makeTouch(), v = { open: false, side: 'bottom', size: 0, area: null, chosen: null, touch: t, full: false }, fly = []; let g = null;
-  v.start = run => { g = run; g.raft.tidy(); v.open = true; v.chosen = null; fly.length = 0; t.reset(); }; v.stop = () => { v.open = false; t.held = null; };
+  v.start = run => { g = run; g.raft.tidy(); v.open = true; v.chosen = null; fly.length = 0; t.reset(); }; v.busy = () => fly.length > 0 || t.held != null; v.stop = () => { v.open = false; t.held = null; };
   v.down = t.down; v.move = t.move; v.up = t.up;
   const list = () => [...g.raft.boxes().flatMap(b => b.goods.map(q => ({ kind: q.kind, n: q.n }))).sort((a, b) => rank(a.kind) - rank(b.kind) || b.n - a.n), ...g.raft.deck.filter(a => !a.goods && !THINGS[a.kind].stays).map(a => ({ kind: a.kind, n: a.n || 1, loose: true }))];
   const did = f => () => { const ok = f(); if (ok) g.raft.tidy(); return ok ? 'did' : 'no'; };

@@ -30,10 +30,11 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   const swim = (bulk = d.bulk()) => SWIM * (fins ? 1.16 : 1) / (1 + (fins ? 0.026 : 0.035) * bulk);
   // Full lungs float you near the surface. Deep down they are squeezed, and you sink a little.
   const lungs = y => -0.28 + 0.42 * ramp(y, 0, 26);
-  const drift = (pull = d.pull()) => pull * PULL * (d.onLine && pull > 0 ? 0.55 : 1) + lungs(d.y);
+  // What is in the bag drags you down or lifts you, each thing a little less than the one before, so no single find turns an easy climb into a hopeless one.
+  const tug = p => (p > 0 ? p * PULL / (1 + 0.2 * p) * (d.onLine ? 0.55 : 1) : p * PULL), drift = (pull = d.pull(), rock = !!d.stone) => tug(pull - (rock ? HEAVY : 0)) + (rock ? HEAVY * PULL : 0) + lungs(d.y);
   /** Seconds needed to get up from here, going straight up with what is in the bag. The rock doesn't count: it can always go.
    *  Air goes at the same speed at every depth: this is what grows as you go down. */
-  d.need = () => { const s = d.stone ? HEAVY : 0, up = swim(d.bulk() - s) * (d.onLine ? 1.25 : 1) - drift(d.pull() - s); return d.y <= 0.7 ? 0 : d.y / Math.max(0.12, up); };
+  d.need = () => { const s = d.stone ? HEAVY : 0, up = swim(d.bulk() - s) * (d.onLine ? 1.25 : 1) - drift(d.pull() - s, false); return d.y <= 0.7 ? 0 : d.y / Math.max(0.12, up); };
   /** The same, without jumps, for the gauge and the dark. */
   d.way = 0;
 
@@ -145,6 +146,6 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   /** How far the jar lights, in metres. */
   d.light = () => (1.7 + 2.5 * d.stir) * (0.75 + 0.25 * d.jar) * (glass ? 1.35 : 1);
   /** 0 when there is breath to spare for the way up, 1 when there is none. */
-  d.fear = () => (d.y < 1 ? 0 : clamp(Math.max(1 - (d.air - d.way + 1) / (HEART + 1), 1 - d.air / 6), 0, 1));
+  d.fear = () => (d.y < 1 ? 0 : clamp(Math.max(Math.min(1 - (d.air - d.way + 1) / (HEART + 1), 1.3 - d.air / 24), 1 - d.air / 6), 0, 1));
   return d;
 }

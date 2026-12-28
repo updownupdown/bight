@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync } from 'node:fs';
 let lib = null; try { lib = createRequire(import.meta.url)('@napi-rs/canvas'); } catch { /* pictures are left out */ }
 function blank() { const own = { measureText: s => ({ width: String(s).length * 8 }) }, fade = { addColorStop() {} }, c = new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^create/.test(k) ? () => fade : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); return { width: 1, height: 1, getContext: () => c }; }
-export async function phone(w = 412, h = 915, query = 'still&sea=1') {
+export async function phone(w = 412, h = 915, query = 'still&sea=1&adrift') {
   const hear = {}, on = (t, f) => { (hear[t] ||= []).push(f); }, fire = (t, e) => (hear[t] || []).forEach(f => f({ type: t, preventDefault() {}, ...e })), mk = () => (lib ? lib.createCanvas(8, 8) : blank());
   const cv = mk(); Object.defineProperty(cv, 'addEventListener', { value: on }); const store = {};
   Object.assign(globalThis, { innerWidth: w, innerHeight: h, devicePixelRatio: 2, location: { search: '?' + query, protocol: 'http:' }, addEventListener: on, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });

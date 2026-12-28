@@ -193,7 +193,7 @@ export function makeView(newCanvas) {
     v.clock += dt; t = v.clock; v.dt = dt; const dive = g.phase === 'dive', sail = g.phase === 'sail', d = g.dive, r = g.raft, h = g.hour, was = v.cam.ready;
     // How near we stand: the whole raft fits, however wide it gets, and a dive steps back from you.
     const near = dive ? (v.tall ? 0.90 : 0.86) : v.sea.room(g, ui); zoom += (near - zoom) * (was ? 1 - Math.exp(-dt * (ui.drag ? 9 : 4)) : 1); if (Math.abs(zoom - near) < 0.002) zoom = near; v.sea.zoom = v.zoom = zoom; v.px = v.base * zoom;
-    if (dive) v.kit.camera(d.x + d.vx * 0.5, d.y, v.tall ? clamp(0.42 - d.vy * 0.045, 0.3, 0.52) : clamp(0.48 - d.vy * 0.08, 0.3, 0.68), dt, 7); else { v.kit.camera(v.sea.edge(g, ui), 0, v.sea.stand(ui), dt, 5); for (const k of ['x', 'y']) if (Math.abs(v.cam[k]) < 0.02) v.cam[k] = 0; }
+    if (dive) v.kit.camera(d.x + d.vx * 0.5, d.y, v.kit.lead(d), dt, 7); else { v.kit.camera(v.sea.edge(g, ui), 0, v.sea.stand(ui), dt, 5); for (const k of ['x', 'y']) if (Math.abs(v.cam[k]) < 0.02) v.cam[k] = 0; }
     [v.x0, v.y0] = v.toWorld(0, 0); [v.x1, v.y1] = v.toWorld(v.W, v.H); if (dive && !v.under) v.fresh = true; v.under = dive;
     // The hour, the sun and the moon.
     H = hour(tone(h)); night = clamp(ramp(h, 18.6, 19.8) - ramp(h, 28.4, 29.6), 0, 1); const rain = g.sky.rain && h < 20 ? 1 : 0, q = v.sea, y = q.level(), rng = v.H * (v.tall ? 0.26 : 0.32), up = Math.sin(clamp((h - 5.6) / 13, 0, 1) * Math.PI), sun = h > 5.4 && h < 18.9 && !rain ? { x: q.at(90 + (h - 6) * 14.6, g), y: y + 8 - up * rng * 0.86 } : null, moon = h > 18.8 && h < 29.8 && !rain ? { x: q.at(80 + (h - 18.6) * 15, g), y: y - Math.sin(clamp((h - 18.4) / 11.8, 0, 1) * Math.PI) * rng * 0.8 } : null;
@@ -211,7 +211,7 @@ export function makeView(newCanvas) {
     let at = null; if (!dive || d.y < 7) { at = raft(g, r.low, r.tilt); if (!dive) line(g, at, sail); }
     if (sail) afloat(g);
     flecks(g, dt, dive); layLamps();
-    if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 5); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
+    if (dive) { v.fear += (d.fear() - v.fear) * Math.min(1, dt * 2.2); E.state.u.uFear = [d.x, d.y, lerp(Math.hypot(v.W, v.H) * 0.75 / v.px, 3.2, Math.pow(v.fear, 0.7)), v.fear]; } else v.fear = 0;
     E.end(pw, ph); cx.drawImage(glass, 0, 0, v.W, v.H); pace(dt);
     v.kit.use(cx); if (dive) v.hints(cx, g, ui, t); else { v.kit.counts(g, ui.hover); if (ui.drag) v.kit.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); v.sea.hints(cx, g, ui, t, night); }
   };
