@@ -33,6 +33,7 @@ export const HINTS = [
   { id: 'near', when: s => s.sail?.near, text: () => 'You can anchor here.' },
   { id: 'hook', when: s => s.sail && s.g.reach(), text: s => (s.hands ? 'Hook what drifts by.' : s.above ? 'Tap the raft to hook what drifts by.' : 'Tap what drifts by to hook it.') },
   { id: 'steer', when: s => s.sail && s.sail.t > 4, text: s => (s.above || (s.iso && !s.watch) ? 'Turn the wheel to steer.' : 'Drag the sky to steer.') },
+  { id: 'weak', times: 3, text: () => 'You are weak. Eat, drink and sleep.' },
   // ---- fishing
   { id: 'cast', when: s => ['ready', 'load'].includes(s.fish?.stage), text: () => 'Your thumb tips the rod. Bring it back, then swing it forward to cast.' },
   { id: 'strike', times: 3, when: s => s.fish && ['look', 'come'].includes(s.fish.fish.find(q => q.mood === 'come')?.mood), text: () => 'Small tugs are nibbles. Raise the rod quickly when it bends hard.' },
@@ -51,6 +52,7 @@ export const HINTS = [
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
   { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: s => (s.iso ? 'A heavy raft sails slower. More deck carries more.' : 'A heavy raft sails slower. Build it longer, or lash floats under it.') },
   { id: 'stroll', when: s => deck(s) && s.iso && !s.watch, text: () => 'Slide a thumb to walk, or tap what you want to use.' },
+  { id: 'do', times: 2, when: s => deck(s) && s.iso && !s.watch, text: () => 'Hold Do, slide to what you want, and let go.' },
   { id: 'lookout', when: s => deck(s) && s.iso && !s.watch && !night(s) && (s.g.dives > 1 || !s.g.place), text: () => 'Look out from the mast to read the sky.' },
   { id: 'dive', when: s => deck(s) && !s.watch && !s.g.dives && s.g.canDive(), text: () => 'Dive, and see what lies below.' },
   { id: 'errand', when: s => deck(s) && s.g.ashore().length, text: () => 'Each trip ashore takes part of the day.' },

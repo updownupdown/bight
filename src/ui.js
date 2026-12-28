@@ -71,15 +71,6 @@ export function makeUI() {
   u.meter = (x, y, w, v, tone = 'good') => { c.fillStyle = '#ffffff1f'; box(x, y - 3.5, w, 7, 2); c.fill(); c.fillStyle = TONE[tone]; box(x, y - 3.5, Math.max(5, w * clamp(v, 0, 1)), 7, 2); c.fill(); };
   /** A small dark label. */
   u.pill = (t, x, y, tone = 'ink', align = 'left') => { const w = u.wide(t, 13, 700) + 18, q = align === 'center' ? x - w / 2 : x; pane(q, y - 12, w, 24, ROUND.mark); u.text(t, q + 9, y + 1, { size: 13, weight: 700, tone }); };
-  /** Air, lying down. left and full in seconds, way: how many of them the way up takes, in gold at the low end with an arrow under it. */
-  u.air = (x, y, w, { left, full, way = 0, bell, hit }) => {
-    const spare = left - way, tone = bell ? 'good' : spare < 1 ? 'bad' : spare < 9 ? 'gold' : 'ink', h = 46, bx = x + 58, bw = w - 70, by = y + 10, bh = 13, k = v => bx + bw * clamp(v / full, 0, 1); pane(x, y, w, h, ROUND.button, tone === 'bad' ? TONE.bad : GROUND.line);
-    u.text(String(Math.ceil(left)), x + 29, y + 18, { size: 25, weight: 700, align: 'center', tone }); u.text('Air', x + 29, y + 36, { size: 11.5, weight: 600, align: 'center', tone: 'dim' });
-    box(bx, by, bw, bh, 3); c.fillStyle = '#0d1219'; c.fill(); c.save(); c.clip();
-    if (left > 0) { c.fillStyle = bell ? TONE.good : TONE.air; c.fillRect(bx, by, k(left) - bx, bh); if (way > 0.5) { c.fillStyle = spare < 1 ? TONE.bad : TONE.gold; c.fillRect(bx, by, Math.min(k(left), k(way)) - bx, bh); } }
-    if (hit) { c.globalAlpha = clamp(3 - hit.t, 0, 1); c.fillStyle = TONE.bad; c.fillRect(k(left), by, k(left + hit.n) - k(left), bh); c.globalAlpha = 1; } c.restore();
-    const low = tone === 'ink' ? 'dim' : tone; if (hit) u.text(`−${hit.n} s  ${hit.by}`, bx, y + 36, { size: 12, weight: 700, tone: 'bad' }); else if (bell) u.icon('bell', bx + 7, y + 36, 14, 'good'); else if (way > 0.5) { const q = k(way), t = `${Math.ceil(way)} s`, at = clamp(q - 7, bx, bx + bw - 40); c.fillStyle = TONE.ink; c.fillRect(q - 1.2, by - 2, 2.4, bh + 4); u.icon('up', at + 6, y + 35.5, 12, low); u.text(t, at + 15, y + 36, { size: 12, weight: 600, tone: low }); }
-  };
   /** Daylight, laid out like the air: it runs out from the right, and the raft marks what the way back takes. At night, the hours until you fall asleep. */
   u.day = (x, y, w, { left, full, way = 0, night }) => {
     const late = !night && left < way, soon = !night && way > 2 && left < way * 1.6 + 6, h = 40, bx = x + 42, bw = w - 54, by = y + 8, bh = 12, k = v => bx + bw * clamp(v / full, 0, 1); pane(x, y, w, h, ROUND.button, late ? TONE.bad : GROUND.line); u.icon(night ? 'star' : 'sun', x + 21, y + h / 2, 24, late ? 'bad' : night ? 'dim' : 'gold');

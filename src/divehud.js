@@ -2,7 +2,7 @@
 import { clamp } from './util.js';
 import { THINGS, hasRoom } from './things.js';
 import { depth } from './plain.js';
-import { topWide } from './hud.js';
+import { airLine, topWide } from './hud.js';
 
 /** What the big button would do just now: { id, text, icon | kind, off, fill }. */
 export function mainAct(g) {
@@ -15,8 +15,8 @@ export function mainAct(g) {
 /** The dive: the gauge right under the top bar, buttons at the bottom right. o: { buttons, thumb, down, t } */
 export function drawDive(u, g, o) {
   const { W, H, tall, safe } = u, d = g.dive, c = u.ctx(), out = [], x = safe.left, y = u.top, w = topWide(u);
-  const left = Math.max(0, d.air), need = d.way; u.air(x, y, w, { left, full: d.breath, way: need, bell: d.inBell, hit: d.hits.at(-1) });
-  const pull = d.pull() - (d.stone ? THINGS.stone.wet : 0), by = y + 46;
+  const left = Math.max(0, d.air), need = d.way; airLine(u, x, y + 9, w, { left, full: d.breath, way: need, bell: d.inBell, hit: d.hits.at(-1) });
+  const pull = d.pull() - (d.stone ? THINGS.stone.wet : 0), by = y + 20;
   // How deep: a line down the edge, from the surface to the deepest there is.
   d.low ||= Math.max(...Array.from({ length: 25 }, (_, i) => d.site.ground((i - 12) * 2))); { const top = by + 22, end = tall ? H - safe.bottom - 250 : H - safe.bottom - 8; if (end - top > 60) depth(u, { x: x + 6, y: top, h: end - top, deep: d.y, bed: d.site.ground(d.x), low: d.low }); }
   // Which way the load takes you, and how hard.

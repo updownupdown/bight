@@ -18,7 +18,7 @@ import { DAWN, DUSK, RESTING, hang } from './clock.js';
 import { makeSea, squallAt, signsAt, windOver, sail as sailOn, adrift, HOURS, NEAR, SHORE, RING, PLACES } from './sea.js';
 
 export { DAWN, DUSK }; export const DIVING = 0.04, FISHING = 1 / 20;      // hours that pass in a second
-export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5;
+export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5, HURTS = { sting: 0.1, bitten: 0.25 };
 export const FOUND = k => (k === 'glass' ? 'float' : k);  // what a step calls it, and what it is on deck
 export const hookReach = raft => raft.width / 2 + 4.4;   // metres from the middle of the raft
 const DRIFT = [8, 14];   // how long between things adrift: at a fair speed, about as many seconds
@@ -51,7 +51,7 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   Object.defineProperty(g, 'sun', { get: g.sinking });
   /** The time of day, 0 to 1 from midnight, and how dark it is. Both hold in every phase. */
   Object.defineProperty(g, 'time', { get: () => (g.hour % 24) / 24 }); Object.defineProperty(g, 'night', { get: () => clamp(ramp(g.hour, 18.4, 19.8) - ramp(g.hour, 28.4, 29.6), 0, 1) });
-  g.breath = () => BREATH + (g.well ? 4 : 0) - [0, 4, 9][g.hunger] - [0, 3, 6][g.thirst] - (g.rough ? ROUGH : 0) - Math.round(5 * g.tired) + Math.min(3, g.raft.pots()) * 6;
+  g.breath = () => BREATH + (g.well ? 4 : 0) - Math.round(10 * g.weak) - (g.rough ? ROUGH : 0) - Math.round(5 * g.tired) + Math.min(3, g.raft.pots()) * 6;
 
   // ---- places
   const siteOf = p => { if (!g.sites.has(p.key)) g.sites.set(p.key, makeSite(p.seed, p.n, p.kind, p.trait)); return g.sites.get(p.key); };
@@ -176,8 +176,8 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   }
 
   g.step = (dt, ask = {}) => {
-    g.clock += dt; if (g.asleep) { g.dream(dt * g.asleep.rate); if (g.raft.iso) { g.raft.halt(); g.raft.step(dt); if (g.asleep) g.raft.person.doing = 'sleep'; } return; } g.raft.tired = g.tired;
-    if (g.phase === 'dive') { g.pass(dt * DIVING); g.dive.step(dt, ask); g.events.push(...g.dive.events.splice(0)); if (g.dive.done) climbOut(); }
+    if (g.frail) ask.run = false; g.clock += dt; if (g.asleep) { g.dream(dt * g.asleep.rate); if (g.raft.iso) { g.raft.halt(); g.raft.step(dt); if (g.asleep) g.raft.person.doing = 'sleep'; } return; } g.raft.tired = g.tired;
+    if (g.phase === 'dive') { g.pass(dt * DIVING); g.dive.step(dt, ask); for (const e of g.dive.events.splice(0)) { g.events.push(e); const n = HURTS[e.type]; if (n && g.harm(n)) g.dive.done ||= 'faint'; } if (g.dive.done) { const out = g.dive.done === 'blackout' && g.harm(1 / 3); climbOut(); if (out || g.last.why === 'faint') g.swoon(); } }
     else if (g.phase === 'ashore') afoot(dt, ask);
     else if (g.phase === 'sail') underSail(dt, ask);
     else if (g.raft.iso) { if (g.phase === 'fish') fishing(dt, ask); else { if (!ask.still) g.pass(owed > 0 ? Math.min(owed, dt * 1.2) : dt * RESTING); owed = Math.max(0, owed - dt * 1.2); g.raft.step(dt, ask); } }

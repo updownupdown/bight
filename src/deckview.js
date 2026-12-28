@@ -3,7 +3,7 @@
 import { clamp, lerp } from './util.js';
 import { makeCamera } from './iso/camera.js';
 import { FOOT, foot } from './deck.js';
-import { FETCH } from './seaview.js';
+import { TRAITS } from './places.js';
 import { landFrame, landMarks, landScene, plainLand } from './landview.js';
 const UP = 0.24, TAU = 6.2832;
 /** What the drawing calls each thing. */
@@ -63,18 +63,26 @@ export function deckAct(g) {
   }
 }
 
-/** The names over the raft, the shore if there is one, and the round button for what you stand next to. Hands back what can be pressed. */
+/** All you can do from the raft, always the same six in the same order: { id, text, icon, note, off, m }. off: not now, and the note says why. */
+export function deckActs(g) {
+  const marks = deckMarks(g), p = g.raft.person, of = id => marks.filter(m => m.id === id).sort((a, b) => Math.hypot(a.goal.x - p.x, a.goal.y - p.y) - Math.hypot(b.goal.x - p.x, b.goal.y - p.y))[0], w = g.wind(), P = g.place, name = P && TRAITS[P.trait].name, way = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(w.to / 45) % 8], has = kind => g.raft.deck.some(q => q.kind === kind);
+  const act = (id, text, icon, note, why, m = of(id)) => ({ id, text, icon, m, off: !!why, note: why || note });
+  return [
+    act('sleep', 'Sleep', 'moon', g.hour < 17.2 ? 'Eight hours' : 'Until morning', !has('bedroll') ? 'You need a bed' : !g.canSleep() ? 'You are not tired yet' : ''),
+    act('fish', 'Fish', 'handline', g.own('reel') ? 'Reel pole' : 'Wooden pole', !g.own('handline') || !has('pole') ? 'You need a pole' : ''),
+    act('dive', 'Dive', 'down', g.site && `${name}, ${Math.round(Math.max(...[-16, -8, 0, 8, 16].map(x => g.site.ground(x))))} m`, !g.canDive() ? 'Too deep to dive here' : !of('dive') ? 'The edges are blocked' : ''),
+    act('sail', 'Sail', 'sail', `${w.force < 0.65 ? 'Light' : w.force < 1.15 ? 'Fair' : 'Strong'} wind to the ${way}`, ''),
+    act('watch', 'Look out', 'spyglass', 'Read the sky, mark what you see', '', { id: 'watch' }),
+    act('land', 'Ashore', 'ashore', name, g.canLand() ? '' : 'No island here', { id: 'land' }),
+  ];
+}
+/** On the raft: what the hook can reach under sail, and the round button for what you stand next to. Hands back what can be pressed. */
 export function drawDeckHud(v, u, g, o) {
   const { W, H, tall, safe } = u, out = [], c = u.ctx(), p = 0.5 + 0.5 * Math.sin(v.clock * 2.4), top = tall ? u.top + 30 : safe.top + 26;
-  const press = (id, x, y, text, m, small) => { const size = small ? 13 : 15, w = u.wide(text, size, 600) + size * 1.7, h = size * 2.2, bx = clamp(x - w / 2, safe.left, W - safe.right - w), by = clamp(y - h / 2, top, H - 40); u.button({ x: bx, y: by, w, h, text, down: o.press === id }); out.push({ id, m, x: bx - 5, y: by - 6, w: w + 10, h: h + 12 }); return [bx + w / 2, by + h / 2]; };
   if (g.phase === 'sail') { const reach = g.reach(); if (reach && !g.sail.hook) { const [x, y] = v.at(...spotOf(g, reach), 0); c.strokeStyle = '#ffffffc0'; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(x, y, 24 + 2 * p, 0, TAU); c.stroke(); c.setLineDash([]); } return out; }
   if (g.phase !== 'deck' || o.quiet || g.raft.person.doing === 'jump') return out;
-  const going = g.raft.going()?.act, marks = deckMarks(g);
-  for (const m of marks) { let [x, y] = v.at(m.x, m.y, m.z); if (m.id === 'sail') x += 50; if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.4 + 0.4 * p; for (const i of [0, 1]) { const q = y - 30 + i * 8 + p * 4; c.beginPath(); c.moveTo(x - 8, q); c.lineTo(x, q + 7); c.lineTo(x + 8, q); c.stroke(); } c.globalAlpha = 1; } c.globalAlpha = going && going !== m.id ? 0.55 : 1; press(m.id, x, y, m.text, m); c.globalAlpha = 1; }
-  // By an island: what the shore gives, along the top.
-  const shore = g.canLand() ? ['land'] : g.ashore(); if (shore.length) { const gap = Math.min(tall ? 74 : 66, (W - 24) / shore.length), x0 = tall ? W / 2 : W - safe.right - 40 - gap * (shore.length - 1) / 2 - (shore[0] === 'land' ? 24 : 0), y = tall ? top + 34 + (o.words ? 64 : 0) : H * 0.4; if (shore[0] === 'land') press('land', x0, y, 'Go ashore', { id: 'land' }); else shore.forEach((kind, i) => { const x = x0 + (i - (shore.length - 1) / 2) * gap; u.card(x - 29, y - 24, 58, 66, false); u.item(kind, x, y - 1, { timber: 30 }[kind] || 32); u.text(FETCH[kind][0], x, y + 29, { size: 12.5, weight: 600, align: 'center' }); out.push({ id: 'fetch', m: { id: 'fetch', kind }, x: x - 30, y: y - 28, w: 60, h: 74 }); }); }
-  const a = deckAct(g), R = 34, bx = W - safe.right - R - 6, by = H - o.foot - R - 26; if (a) { u.round({ x: bx, y: by, r: R, ...a, down: o.press === 'here' }); out.push({ id: 'here', x: bx - R - 6, y: by - R - 6, w: R * 2 + 12, h: R * 2 + 26 }); }
-const e = 25, ey = H - o.foot - e - 30, ex = safe.left + e + 8; u.round({ x: ex, y: ey, r: e, icon: 'spyglass', text: 'Look out', down: o.press === 'watch' }); out.push({ id: 'watch', x: ex - e - 8, y: ey - e - 6, w: e * 2 + 16, h: e * 2 + 32 }); return out;
+  const a = deckAct(g), R = 34, bx = W - safe.right - R - 6, by = H - o.foot - R - 26; if (a && !o.choosing) { u.round({ x: bx, y: by, r: R, ...a, down: o.press === 'here' }); out.push({ id: 'here', x: bx - R - 6, y: by - R - 6, w: R * 2 + 12, h: R * 2 + 26 }); }
+  return out;
 }
 
 // ---- the plain drawing
