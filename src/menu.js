@@ -3,7 +3,7 @@ import { SHOW_TREE } from './tech.js';
 
 /** The menu over the paused game. s: { old, day, deck, quiet, shape, why }. */
 export function drawMenu(u, c, s) {
-  const { W, H, tall } = u, out = [], mid = W / 2; u.shade(0.72);
+  const { W, H, tall } = u, out = [], mid = W / 2; u.shade(0.8);
   const y0 = Math.max(u.safe.top + 40, H * (tall ? 0.17 : 0.13)); u.text('Bight', mid, y0, { size: 42, weight: 600, align: 'center' }); u.text('An early test', mid, y0 + 36, { tone: 'dim', align: 'center' });
   const lines = s.old ? [`Day ${s.day}`] : ['Read the sky, sail, dive, build.', 'Work through the evening.']; lines.forEach((l, i) => u.text(l, mid, y0 + 70 + i * 23, { size: 16, align: 'center' }));
   const list = [['play', s.old ? 'Go on' : 'Play'], ['shape', tall ? 'Turn it sideways' : 'Turn it upright'], ['sound', s.quiet ? 'Sound is off' : 'Sound is on']]; if (SHOW_TREE && s.deck) list.push(['tree', 'Tech tree']); if (s.old) list.push(['again', 'Start a new sea']);

@@ -103,6 +103,8 @@ export function makeSeaView(v) {
     if (night > 0.3) { c.fillStyle = `rgba(4,8,18,${0.32 * night})`; c.fillRect(0, Y(-4.2), W, v.H); const h = g.raft.deck.find(a => a.kind === 'hearth'); if (h) { const x = X(h.x), yy = Y(g.raft.low - 1), g2 = c.createRadialGradient(x, yy, 0, x, yy, 4.4 * v.px); g2.addColorStop(0, 'rgba(255,170,90,0.42)'); g2.addColorStop(1, 'rgba(255,150,80,0)'); c.fillStyle = g2; c.fillRect(x - 5 * v.px, yy - 5 * v.px, 10 * v.px, 10 * v.px); } }
     if (ui.drag) k.item(ui.drag.kind, ui.dragX, ui.dragY, v.px * 1.15); q.hints(ctx, g, ui, t, night);
   };
+  /** A word you can press, in the same dress as the buttons. */
+  const pill = (text, x, y, a = 1) => { c.font = '600 15px system-ui, sans-serif'; const w = c.measureText(text).width + 26, was = c.globalAlpha; c.globalAlpha = a; c.fillStyle = '#242c3ef2'; c.beginPath(); c.roundRect(x - w / 2, y - 16, w, 32, 14); c.fill(); c.strokeStyle = '#f3ead866'; c.lineWidth = 1.5; c.stroke(); words(text, x, y + 0.5, 15, '#f3ead8', 'center', 600); c.globalAlpha = was; };
   /** Everything on the glass above water: marks, names and what a thumb could do here. */
   q.hints = (ctx, g, ui, t, night) => {
     c = ctx; k.use(ctx); const sail = g.phase === 'sail', W = v.W, y = q.level(), e = g.raft.width / 2, marks = q.marks(g);
@@ -115,11 +117,11 @@ export function makeSeaView(v) {
     if (ui.feed) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(X(ui.feed[0]), Y(ui.feed[1]), 32, 0, 6.3); c.stroke(); c.setLineDash([]); }
     if (!ui.drag) for (const m of marks) {
       if (!m.text) continue; const x = X(m.x), yy = Y(m.y), p = 0.5 + 0.5 * Math.sin(t * 2.4);
-      if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.35 + 0.4 * p; for (const i of [0, 1]) { const y2 = yy + i * 9 + p * 4; c.beginPath(); c.moveTo(x - 9, y2); c.lineTo(x, y2 + 8); c.lineTo(x + 9, y2); c.stroke(); } c.globalAlpha = 1; words(m.text, x, yy + 38, 15, '#eef6f0', 'center', 600); }
-      else if (m.id === 'anchor') { c.globalAlpha = m.call ? 0.75 + 0.25 * p : 0.5; c.strokeStyle = '#eef6f0'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, yy - 16, 4, 0, 6.3); c.moveTo(x, yy - 12); c.lineTo(x, yy + 8); c.moveTo(x - 11, yy); c.quadraticCurveTo(x - 8, yy + 9, x, yy + 9); c.quadraticCurveTo(x + 8, yy + 9, x + 11, yy); c.stroke(); if (m.call) { c.beginPath(); c.arc(x, yy - 3, 26 + 5 * p, 0, 6.3); c.stroke(); } words(m.text, x, yy + 34, 14, '#eef6f0', 'center', 600); c.globalAlpha = 1; }
+      if (m.id === 'dive') { c.strokeStyle = '#eef6f0'; c.lineWidth = 2; c.globalAlpha = 0.35 + 0.4 * p; for (const i of [0, 1]) { const y2 = yy + i * 9 + p * 4; c.beginPath(); c.moveTo(x - 9, y2); c.lineTo(x, y2 + 8); c.lineTo(x + 9, y2); c.stroke(); } c.globalAlpha = 1; pill(m.text, x, yy + 44); }
+      else if (m.id === 'anchor') { c.globalAlpha = m.call ? 0.75 + 0.25 * p : 0.85; c.strokeStyle = '#eef6f0'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, yy - 16, 4, 0, 6.3); c.moveTo(x, yy - 12); c.lineTo(x, yy + 8); c.moveTo(x - 11, yy); c.quadraticCurveTo(x - 8, yy + 9, x, yy + 9); c.quadraticCurveTo(x + 8, yy + 9, x + 11, yy); c.stroke(); if (m.call) { c.beginPath(); c.arc(x, yy - 3, 26 + 5 * p, 0, 6.3); c.stroke(); } c.globalAlpha = 1; pill(m.text, x, yy + 38); }
       else if (m.id === 'fetch') {  const col = FETCH[m.kind][1]; c.fillStyle = '#07151ad0'; c.beginPath(); c.arc(x, yy, 21, 0, 6.3); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); k.item(m.kind, x, yy, 26); c.shadowColor = '#07151a'; c.shadowBlur = 6; words(m.text, x, yy + 33, 13, '#f2f1e4', 'center', 700); c.shadowBlur = 0; }
-      else if (m.id === 'sleep') { c.fillStyle = '#07151ab0'; c.beginPath(); c.roundRect(x - 27, yy - 13, 54, 25, 12); c.fill(); words('Sleep', x, yy, 14.5, '#f4efe0', 'center', 700); }
-      else words(m.text, x, yy + v.px * 0.12, 15, '#14262b', 'center', 700);
+      else if (m.id === 'sleep') pill('Sleep', x, yy);
+      else pill(m.text, x, yy + v.px * 0.1);
     }
   };
   return q;
