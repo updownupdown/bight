@@ -109,6 +109,11 @@ export function makeRun(seed = 1, saved = null, { iso = false } = {}) {
   const weigh = () => { g.raft.load0 = g.bag.reduce((m, it) => m + THINGS[it.kind].dry, 0); };
   /** Moves things from the bag to a chest: these, or all of them. into: which chest, or whichever has room. Says how many moved: what has no room stays in the bag. */
   g.unload = (it, into = null) => { let n = 0; for (const q of it ? [it].flat() : [...g.bag]) if (g.raft.pack(q.kind, into)) { g.bag.splice(g.bag.indexOf(q), 1); n++; } weigh(); if (n) say('stow', { it: [it].flat()[0] || { kind: 'timber' }, n }); return n; };
+  /** Carries up to n of a kind from one place to another: 'bag', a chest, or null for what lies loose on deck. Says how many went. */
+  g.carry = (kind, n, from, to) => {
+    if (from === to) return 0; let k = 0; const out = () => { if (from === 'bag') { const i = g.bag.findLastIndex(q => q.kind === kind); if (i < 0) return false; g.bag.splice(i, 1); return true; } if (from) return g.raft.unpack(kind, from); const a = g.raft.deck.find(q => q.kind === kind && !q.goods && !THINGS[kind].stays); if (!a) return false; if ((a.n || 1) > 1) { a.n--; g.raft.size(a); } else g.raft.deck.splice(g.raft.deck.indexOf(a), 1); return true; }, fits = () => (to === 'bag' ? hasRoom(g.bag, kind, g.room()) : g.raft.fits4(kind, to));
+    while (k < n && fits() && out()) { if (to === 'bag') g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); else g.raft.pack(kind, to); k++; } g.raft.settle(); weigh(); if (k) say(to === 'bag' ? 'fill' : 'stow', { it: { kind }, n: k }); return k;
+  };
   g.canBag = kind => hasRoom(g.bag, kind, g.room());
   /** The other way: up to n of a kind out of a chest and into the bag. */
   g.fill = (kind, from, n = 1) => { let k = 0; while (k < n && hasRoom(g.bag, kind, g.room()) && g.raft.unpack(kind, from)) { g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); k++; } weigh(); if (k) say('fill', { it: { kind }, n: k }); return k; };

@@ -12,6 +12,8 @@ export function makeStore(r) {
     const most = THINGS[kind].bulk || 1, all = into ? [into] : r.boxes(); for (const b of all) { const q = b.goods.find(q => q.kind === kind && q.n < most); if (q) { q.n++; return true; } }
     const b = all.find(b => b.goods.length < r.places || r.roomy); if (!b) return false; b.goods.push({ kind, n: 1 }); return true;
   };
+  /** Whether one more of a kind goes into a certain chest. */
+  r.fits4 = (kind, b) => r.roomy || b.goods.length < r.places || b.goods.some(q => q.kind === kind && q.n < (THINGS[kind].bulk || 1));
   /** Takes one of a kind out of a certain chest. */
   r.unpack = (kind, from) => { const q = from.goods.findLast(q => q.kind === kind); if (!q) return false; if (!--q.n) from.goods.splice(from.goods.indexOf(q), 1); return true; };
   /** Every chest has a name of its own: yours, or a number. */

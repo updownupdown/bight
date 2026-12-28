@@ -48,6 +48,7 @@ export const HINTS = [
   // ---- on the raft
   { id: 'place', when: s => s.panel === 'build' && (s.ghost || s.squares), text: () => 'Tap the raft to choose where it goes.' },
   { id: 'apart', when: s => s.panel === 'build' && s.picked, text: () => 'Taken apart, it gives back all it was made of.' },
+  { id: 'carry', when: s => s.panel === 'chest', text: () => 'Tap a thing to see it. Hold and drag to move it.' },
   { id: 'loose', when: s => s.panel === 'chest' && s.g.raft.stores().some(q => q.loose), text: () => 'What does not fit lies loose on deck. Build another chest.' },
   { id: 'low', when: s => s.panel === 'chest' && s.g.raft.heavy() > 0.9, text: s => (s.iso ? 'A heavy raft sails slower. More deck carries more.' : 'A heavy raft sails slower. Build it longer, or lash floats under it.') },
   { id: 'stroll', when: s => deck(s) && s.iso && !s.watch, text: () => 'Slide a thumb to walk, or tap what you want to use.' },

@@ -33,7 +33,7 @@ import { BREATH } from './dive.js';
 import { safeArea } from './safe.js';
 import { FONT, loadFont } from './type.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 const STEP = 1 / 60, ask = { x: 0, y: 0, act: false, tap: false, lean: 0, hover: null }, opts = new URLSearchParams(location.search);
 const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), input = makeInput(), sound = makeSound(), view = makeView(blank);
@@ -87,6 +87,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   const [x, y] = point(e), id = e.pointerId; if (pressed?.[0] === id && !pressed[2] && onDeck() && !menu && !sheet() && !panel() && pressed[5] < H - gearHeight(kit) && Math.hypot(x - pressed[4], y - pressed[5]) > 14) { const [, , , , a, b] = pressed; pressed = null; deckDown(id, a, b); return deckMove(id, x, y); }   // a push that began on a name is still a push
+  if (pressed?.[0] === id && chest.open && pressed[1].startsWith('wear:') && Math.hypot(x - pressed[4], y - pressed[5]) > 9) { const slot = pressed[1].slice(5); if (g.gear[slot]) { pressed = null; return chest.unwear(id, x, y, slot); } }
   if (reel?.id === id) { reel.x = x; reel.y = y; return; } if (thumb?.id === id) { thumb.x = x; thumb.y = y; return; } if (sheet() || chart.open) { (sheet() || chart).move(id, x, y); if (g.raft.iso && chart.open && chart.pinching() && chart.s > (chart.live ? 6.9 : 2.4)) { if (chart.live) press('over'); else close(); deckv.pinch = 0.6; } return; } if (panel()?.touch.held?.id === id) return panel().move(id, x, y); if (fingers.has(id)) return onLand() ? landMove(id, x, y) : deckMove(id, x, y); if (aim === id) return build.aim(local(x, y)[0]); if (afoot()) return input.move(id, x, y);
   if (drag?.id === id) { drag.x = x; drag.y = y; } if (mark?.id === id && Math.hypot(x - mark.x, y - mark.y) > 12) { if (mark.m.id === 'sail') { trim = { id, x: mark.x, from: g.trim || 0 }; mark = null; } }
   if (look?.id === id) { const dx = x - look.x; look.far = Math.max(look.far, Math.abs(x - look.x0) + Math.abs(y - look.y0)); if (look.far > 7) { const turnBy = -dx / view.sea.perDegree(); if (g.phase === 'sail') g.sail.want = (g.sail.want + turnBy * 1.15 + 360) % 360; else g.look = (g.look + turnBy + 360) % 360; if (look.far > 40) hints.learn('look'); } look.x = x; look.y = y; }
@@ -130,7 +131,7 @@ let aim = null, away = null;   // a thumb that says where a new piece goes, and 
 /** Opens the chest or the build menu beside the raft, or closes it if it is open. */
 // The chest opens by itself after a dive, and shuts by itself once the bag is empty, unless you stay to look at something.
 let unpack = 0;
-function closeBag() { if (!unpack) return; if (!chest.open || chest.chosen) { unpack = 0; return; } if (g.bag.length || chest.busy()) return; if ((unpack -= STEP) <= 0) { unpack = 0; closePanel(); } }
+function closeBag() { if (!unpack) return; if (!chest.open || (chest.chosen && !chest.chosen.bag)) { unpack = 0; return; } if (g.bag.length || chest.busy()) return; if ((unpack -= STEP) <= 0) { unpack = 0; closePanel(); } }
 function openPanel(q, id) { if (g.phase !== 'deck') return; watch = false; fingers.clear(); lifted = pinch = helm = null; if (g.raft.iso) input.clear(); close(); if (q.open && !id) return closePanel(); chest.stop(); build.stop(); devs.stop(); drag = mark = look = null; q.start(g, id); if (q === build) hints.learn('build'); note = null; sound.play({ type: q === chest ? 'open' : 'panel' }); }
 function closePanel() { const was = panel(); if (!was) return; was.stop(); aim = away = null; sound.play({ type: was === chest ? 'shut' : 'unpanel' }); if (g?.phase === 'deck') save(); }
 /** What a tap on a sheet or a panel led to. */
@@ -230,6 +231,7 @@ function press(id, m = {}) {
   if (id === 'land') { closePanel(); note = null; if (g.land()) { input.clear(); fingers.clear(); pinch = null; deckv.reset(); deckv.pinch = 1; view.cam.ready = false; view.flash = 0.8; } }
   if (id === 'hook') { const it = g.reach(); if (it && g.hookAt(it)) hints.learn('hook'); }
   if (id.startsWith('shape:')) { const to = id.slice(6); keep.shape = to === 'auto' ? null : to; store(); resize(); }
+  if (id.startsWith('fps:')) { keep.fps = +id.slice(4); store(); }
   if (id === 'sound') { keep.quiet = !keep.quiet; sound.set(!keep.quiet); store(); }
   if (id === 'dive') { hints.learn('dive'); closePanel(); note = null; held = view.tall ? 'up' : 'side'; g.startDive(m.side || 1); input.clear(); }
   if (id === 'sail') { if (g.startSail()) { if (g.raft.iso) { const [a, , c, d] = g.raft.box(); g.raft.walkTo({ x: (a + c) / 2 - 0.6, y: d - 0.6 }); } hints.learn('sail'); input.clear(); if (keep.over) chart.start(g, true); } } if (id === 'over' && g.phase === 'sail') { input.clear(); lean = trim = look = null; if (chart.live && chart.open) chart.stop(); else chart.start(g, true); keep.over = chart.open; store(); } if (id === 'anchor') g.anchor(); if (id === 'fish' && g.canFish()) { closePanel(); note = null; input.clear(); thumb = reel = null; if (g.startFish()) view.flash = 0.8; } if (id === 'fetch') g.fetch(m.kind);
@@ -237,6 +239,7 @@ function press(id, m = {}) {
 }
 /** A short shake of the phone, where it can. */
 const buzz = p => { if (!menu) globalThis.navigator?.vibrate?.(p); };
+chest.touch.picked = () => { sound.play({ type: 'select' }); buzz(12); hints.learn('carry'); };
 const tell = (text, long = 3.4, hold = false) => { if (!note?.hold || hold) note = { text, t: long, hold }; };
 /** What you gained or lost, as a picture. The same thing twice adds up. */
 const gain = (kind, n = 1, icon = null) => { const q = gains.find(q => q.kind === kind && q.t > 0.4 && Math.sign(q.n) === Math.sign(n)); if (q) { q.n += n; q.t = 1.8; } else gains.push({ kind, icon, n, t: 1.8 }); };
@@ -275,7 +278,7 @@ function hud(dt) {
   buttons = []; kit.use(cx, { W, H, tall: view.tall });
   if (view.flash > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, view.flash)})`; cx.fillRect(0, 0, W, H); }
   if (shade > 0) { cx.fillStyle = `rgba(3,5,8,${Math.min(1, shade)})`; cx.fillRect(0, 0, W, H); if (shade > 0.3) view.words(`Day ${g.day}`, W / 2, H * 0.4, 34, '#e6efe9', 'center', 600); }
-  if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, sound: !keep.quiet, hands: !keep.touch, shape: keep.shape || 'auto', hints: hints.on, seen: hints.used, dev: dev.on, version: VERSION, why: view.why, ask: asking, hold: holdNew, last: lastDay ??= read(before())?.day || 0, down: pressed?.[1] }); return; }
+  if (menu) { buttons = drawMenu(kit, cx, { old: g.day > 1 || g.hour > 6.2, day: g.day, sound: !keep.quiet, hands: !keep.touch, shape: keep.shape || 'auto', fps: keep.fps === 45 ? 45 : 60, hints: hints.on, seen: hints.used, dev: dev.on, version: VERSION, why: view.why, ask: asking, hold: holdNew, last: lastDay ??= read(before())?.day || 0, down: pressed?.[1] }); return; }
   for (const b of g.raft.boxes()) b.open = chest.open && (!chest.only || chest.only === b);
   const beside = panel(); if (beside?.side === 'right' && !view.tall) kit.W = W - beside.size;   // the rest moves over for a panel at the side
   const deck = g.phase === 'deck' && !watch && (!drag || !!beside) && shade < 0.4, foot = deck ? barHeight(kit) : 0; if (g.phase === 'fish') buttons.push(...drawFishing(view, kit, cx, g, { t: view.clock, dt, drawn: fished, thumb: thumb && [thumb.x, thumb.y], press: pressed?.[1] })); buttons.push(...drawTop(kit, cx, { phase: g.phase, above: chart.open, why: view.why, dev: dev.on, down: pressed?.[1] }));
@@ -285,7 +288,7 @@ function hud(dt) {
   if (g.phase === 'dive') buttons.push(...drawDive(kit, g, o)); if (g.phase === 'ashore') buttons.push(...drawWalk(kit, g, o)); if (g.phase === 'sail') buttons.push(...drawSail(kit, g, { ...o, lift: chart.open || onDeck() ? chart.strip() + (view.tall ? 0 : 4) : 0 }));
   kit.W = W; if (g.phase === 'sail' || g.phase === 'fish') { const w = view.tall ? 190 : 220; hours(kit, W / 2 - w / 2 + (g.phase === 'fish' && view.tall ? 22 : 0), kit.safe.top + (chart.open ? 48 : 16), w, 12, { hour: g.hour, paused: false }); } if (chart.open) buttons.push(...drawMapHud(kit, chart, { down: pressed?.[1] }));
   if (beside) { beside.draw(kit, dt, view.tall ? foot : 0, gearHeight(kit) - barHeight(kit)); ui.panel = { side: beside.side, size: beside.size, raft: beside === build }; } else ui.panel = null;
-  if (deck && !(view.tall && (build.open || devs.open))) buttons.push(...drawGear(kit, g, { down: pressed?.[1] }));
+  if (deck && !(view.tall && (build.open || devs.open))) { const all = drawGear(kit, g, { down: pressed?.[1] }); buttons.push(...all); chest.gear = all; } else chest.gear = []; if (beside === chest) chest.over(kit);
   words(dt);
 }
 
@@ -317,7 +320,8 @@ function count(t0) {
   if (!opts.has('stats') && !(dev.on && dev.stats)) return; const now = performance.now(); spent += now - t0; times.push(now - (count.was || now)); count.was = now; if (times.length >= 60) { const all = times.reduce((a, b) => a + b, 0) / times.length; stat = `${Math.round(1000 / all)} fps   longest ${Math.max(...times).toFixed(0)} ms   work ${(spent / times.length).toFixed(1)} ms`; times = []; spent = 0; }
   kit.use(cx); kit.text(view.speed ? `${stat}   ${view.speed()}` : stat, W / 2, H - 8, { size: 11, weight: 600, align: 'center', tone: 'gold' }); if (opts.has('stats')) { view.words(sound.says(), W / 2, H - 24, 12, '#fff'); if (view.why) for (let i = 0; i * 60 < view.why.length; i++) view.words(view.why.slice(i * 60, i * 60 + 60), 10, H - 120 + i * 16, 12, '#fff', 'left'); }
 }
-const loop = now => { frame(now); requestAnimationFrame(loop); };
+/** How often a picture comes: 60 times a second at most, or 45. The rules run at their own pace either way. */
+let due = 0; const loop = now => { requestAnimationFrame(loop); const gap = 1000 / (keep.fps === 45 ? 45 : 60); if (now < due - 2) return; due = Math.max(due + gap, now - gap * 0.5); frame(now); };
 fresh(opts.has('sea') ? null : read(log())); if (first) { hints.know(g, keep.lessons); delete keep.lessons; store(); } sound.set(!keep.quiet); resize(); loadFont(() => { if (!opts.has('still')) requestAnimationFrame(loop); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // A newer release takes over at once, unless a game is under way.
