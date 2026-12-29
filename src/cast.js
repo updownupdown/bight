@@ -1,4 +1,4 @@
-// The hook you throw yourself: the rules only. It stands beside the plain hook of passage.js, and g.casting says which of the two is in use.
+// The hook you throw: the rules only. g.casting says that it is in use: on the raft you walk on, always. The old raft, seen from the side, keeps the plain one of passage.js.
 //
 // You choose a spot on the water. The hook flies there, and things go on drifting meanwhile, so aim where they will be. Then the line comes in,
 // slowly by itself and faster while you pull, and you can swing it to either side. Whatever the hook meets on its way comes along, up to four things.
@@ -19,6 +19,7 @@ const flight = far => WAIT + far / FLY;
 
 export function hangCast(g, { say, dice }) {
   const box = () => { const [a, b, c, d] = g.raft.box(); return { x: (a + c) / 2, y: (b + d) / 2, w: (c - a) / 2, h: (d - b) / 2 }; }, hand = () => [g.raft.person.x, g.raft.person.y];
+  Object.defineProperty(g, 'casting', { get: () => !!g.raft.iso });
   /** Where something adrift lies on the raft's floor. */
   const at = (it, b = box()) => [b.x + it.off, b.y - it.x]; g.castSpot = at;
   /** How fast the sea runs past, metres a second. */

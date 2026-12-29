@@ -74,16 +74,16 @@ export function hangPassage(g, { own, say, dice, here }) {
       const wet = g.place ? 0 : g.squall(), w = g.wind(), a = ((0.022 + 0.034 * w.force + 0.025 * (s.pull?.slide || 0)) * (own('sail2') ? 1.2 : 1) * (1 + 0.05 * g.out()) + 0.05 * wet) * ramp(s.t, 0, 2) * (g.place ? 0.3 : 1); s.lean = clamp(ask.lean ?? 0, -1, 1); const to = s.lean * (r.width / 2 - 0.3), run = 3.4 * dt; r.body += clamp(to - r.body, -run, run);
       if (r.iso) r.step(dt, { way: ask.way }); else r.step(dt, { swell: a * (Math.sin(s.t * 1.25) + 0.5 * Math.sin(s.t * 2.05 + g.day)), heave: a * 0.7 * Math.sin(s.t * 1.7) });
     }
-    if (g.place) return; if (g.casting && r.iso) return g.drifting(dt, ask);
+    if (g.place) return; if (g.casting) return g.drifting(dt, ask);
     // Things adrift come up on the bow and fall behind. There is more of it down the wind from something broken.
     const past = ((s.up ? 0.55 : 0.12) + s.speed * 0.95) * dt; g.ran = ((g.ran || 0) + past) % 256; for (const it of s.drift) it.x -= past; s.drift = s.drift.filter(it => it.x > -12 - r.width / 2); s.next -= dt * ((s.up ? 0.45 : 0.1) + s.speed * 0.35);
     if (s.next < 0) { const luck = dice(), rich = g.sea.near(s.x, s.y, 7).some(q => q.kind === 'wreck' || q.kind === 'town'); s.next = luck.range(...DRIFT) * (rich ? 0.6 : 1); s.drift.push(thing(adrift(luck.next()), 10 + r.width / 2, 0, { bob: luck.range(0, 6), off: luck.range(-3, 3) })); }
     if (s.hook) { s.hook.t += dt; const it = s.hook.it; if (s.hook.t > 0.75) { s.hook = null; if (s.drift.includes(it)) { s.drift.splice(s.drift.indexOf(it), 1); r.stow({ ...it, x: 0, y: 0 }); g.count.hooked++; say('hooked', { it }); } } }
   };
   /** The nearest thing adrift that the hook would reach. */
-  g.reach = () => g.casting && g.raft.iso ? g.castAim()?.[0] || null : (g.sail?.drift || []).filter(it => Math.abs(it.x) <= hookReach(g.raft)).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0] || null;
+  g.reach = () => g.casting ? g.castAim()?.[0] || null : (g.sail?.drift || []).filter(it => Math.abs(it.x) <= hookReach(g.raft)).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0] || null;
   /** Throws the hook at something adrift. */
-  g.hookAt = it => { const s = g.sail; if (g.casting && g.raft.iso) return !!it && g.throwAt(it); if (!s || s.hook || !it || Math.abs(it.x) > hookReach(g.raft)) return false; s.hook = { it, t: 0 }; say('hook'); return true; };
+  g.hookAt = it => { const s = g.sail; if (g.casting) return !!it && g.throwAt(it); if (!s || s.hook || !it || Math.abs(it.x) > hookReach(g.raft)) return false; s.hook = { it, t: 0 }; say('hook'); return true; };
 
   /** About where a night like this would take you: { miles, to }. */
   g.adrift = () => { const s = g.sail; if (!g.loose || !s) return { miles: 0, to: 0 }; const h = g.hour < 17.2 ? 8 : 30 - g.hour, v = s.up ? s.speed * DOZE : 0.28 * g.wind().force; return { miles: v * h, to: s.up ? s.heading : g.wind().to }; };
