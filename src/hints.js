@@ -13,6 +13,8 @@ export const HINTS = [
   { id: 'rockdrop', when: s => s.d?.stone && s.d.y > 4, text: s => (s.hands ? 'Drop the rock when you are deep enough.' : 'Tap to drop the rock.') },
   { id: 'aim', times: 2, when: s => s.d?.sp?.stage === 'ready' && !s.d.stone && s.d.site.fish.some(q => !(q.hidden > 0.5) && Math.hypot(q.x - s.d.x, q.y - s.d.y) < 6), text: () => 'Slide on Spear to aim, and let go to throw.' },
   { id: 'haul', times: 3, when: s => s.d?.sp?.stage === 'fight', text: () => 'Hold to pull it in. Ease off while it runs.' },
+  { id: 'float', times: 2, when: s => !!s.d?.sp?.canFloat(), text: () => 'Tap Float to let it tire by itself.' },
+  { id: 'fetchfloat', when: s => !!s.d?.sp?.buoy?.q.spent, text: () => 'It has given up. Swim to the float to take it.' },
   { id: 'hunted', text: () => 'Something saw your light. The less you move, the less you shine.' },
   { id: 'flare', text: () => 'It warns you. Back away, and it leaves you alone.' },
   { id: 'rear', times: 2, text: () => 'It is about to lunge. Swim across its way.' },

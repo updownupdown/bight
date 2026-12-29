@@ -34,6 +34,7 @@ export const THINGS = {
   spear:   { name: 'Stone spear', wet: 0, dry: 0.3, w: 1.6, h: 0.3, gear: 'hand' },
   harpoon: { name: 'Harpoon', wet: 0, dry: 0.4, w: 1.7, h: 0.3, gear: 'hand' },
   fork:    { name: 'Fork', wet: 0, dry: 0.4, w: 1.6, h: 0.4, gear: 'hand' },
+  airgun:  { name: 'Air gun', wet: 0, dry: 0.6, w: 1.5, h: 0.4, gear: 'hand' },
   bar:     { name: 'Iron bar', wet: 0, dry: 0.6, w: 1.2, h: 0.3, gear: 'hand' },
   goggles: { name: 'Goggles', wet: 0, dry: 0.1, w: 0.6, h: 0.4, gear: 'face' },
   fins:    { name: 'Fins', wet: 0, dry: 0.2, w: 0.8, h: 0.6, gear: 'feet' },

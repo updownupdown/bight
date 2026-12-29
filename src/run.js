@@ -25,7 +25,7 @@ export const WORK = { cook: 0.5, boil: 1, ashore: 0.75, water: 0.5 }, ROUGH = 5,
 export const FOUND = k => (k === 'glass' ? 'float' : k);  // what a step calls it, and what it is on deck
 export { hookReach };
 /** Which slot each piece of gear goes in. */
-export const GEAR = { spear: 'hand', harpoon: 'hand', fork: 'hand', bar: 'hand', goggles: 'face', fins: 'feet', rock: 'belt' };
+export const GEAR = { spear: 'hand', harpoon: 'hand', fork: 'hand', airgun: 'hand', bar: 'hand', goggles: 'face', fins: 'feet', rock: 'belt' };
 /** Steps that put something on the deck: on the raft seen from above, these catch sun and rain in plain sight. */
 const CATCH = { solar: 'solar', rain: 'rain' };
 const STANDS = { hearth: 'hearth', boil: 'still', kiln: 'kiln' };
@@ -96,13 +96,13 @@ export function makeRun(seed = 1, saved = null, { iso = false, land = false } = 
   g.canDive = () => g.phase === 'deck' && !!g.site;
   g.startDive = (side = 1) => {
     if (!g.canDive()) return; const stone = g.gear.belt === 'rock', G = g.gear, bar = G.hand === 'bar'; G.belt = null; g.belted = stone; g.dives++; g.phase = 'dive';
-    g.dive = makeDive(g.site, { stone, bag: g.room(), carried: g.bag.splice(0), breath: g.breath(), jar: g.jar, half: g.raft.width / 2, side, fins: G.feet === 'fins', spear: G.hand === 'spear', fork: G.hand === 'fork', glass: G.face === 'goggles', bar, barbs: own('barbs'), bronze: own('bronze'), harpoon: G.hand === 'harpoon', night: g.night, bell: own('hose') ? Infinity : own('bell') ? BREATH * 1.5 : 0 });
+    g.dive = makeDive(g.site, { stone, bag: g.room(), carried: g.bag.splice(0), breath: g.breath(), jar: g.jar, half: g.raft.width / 2, side, fins: G.feet === 'fins', spear: G.hand === 'spear', fork: G.hand === 'fork', airgun: G.hand === 'airgun', float: own('lineharp'), glass: G.face === 'goggles', bar, barbs: own('barbs'), bronze: own('bronze'), harpoon: G.hand === 'harpoon', night: g.night, bell: own('hose') ? Infinity : own('bell') ? BREATH * 1.5 : 0 });
   };
   /** How much the bag holds. */
   g.room = () => (own('bag') ? 9 : BAG);
   // ---- gear: one thing in the hand, on the face, on the feet and at the belt. What you wear takes no room in the bag; the rest lies in the bag or a chest like anything else.
   /** What could go in a slot now. A harpoon does all that a spear does. */
-  g.fits = slot => ({ hand: ['harpoon', 'spear', 'fork', 'bar'], face: ['goggles'], feet: ['fins'], belt: ['rock'] })[slot].filter(id => g.gear[slot] === id || inBag(id) || g.raft.count(id) > 0);
+  g.fits = slot => ({ hand: ['harpoon', 'airgun', 'spear', 'fork', 'bar'], face: ['goggles'], feet: ['fins'], belt: ['rock'] })[slot].filter(id => g.gear[slot] === id || inBag(id) || g.raft.count(id) > 0);
   const inBag = kind => g.bag.findLast(q => q.kind === kind);
   /** Puts one of a kind away: into the bag, or else a chest. to: only there. Says whether it found a place. */
   const away = (kind, to = null) => { if (to !== null && to !== 'bag') return g.raft.pack(kind, to); if (hasRoom(g.bag, kind, g.room())) { g.bag.push(thing(kind, 0, 0, { pin: 0, n: 1 })); return true; } return to === null && g.raft.pack(kind); };

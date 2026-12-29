@@ -18,10 +18,10 @@ export const SWIM = 2.3, REACH = 1.7, GRASP = 0.4, BAG = 6, BREATH = 48, HEART =
 
 const PULL = 0.29, BODY = 0.3, LINE = 1.1;
 
-export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, fork = false, bell = 0, night = 0, slow = false } = {}) {
+export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = false, side = 1, bag = BAG, carried = [], fins = false, spear = false, glass = false, bar = false, barbs = false, bronze = false, harpoon = false, fork = false, airgun = false, float = false, bell = 0, night = 0, slow = false } = {}) {
   const d = {
     site, x: side * (half + 0.5), y: 0.6, vx: 0, vy: 0, t: 0, deepest: 0, air: breath, breath, jar, half, face: 1,
-    held: [], room: bag, hand: harpoon ? 'harpoon' : fork ? 'fork' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, lineX: 0, sp: null,
+    held: [], room: bag, hand: harpoon ? 'harpoon' : fork ? 'fork' : airgun ? 'airgun' : spear ? 'spear' : bar ? 'bar' : null, stone: null, hits: [], stir: 0.4, near: null, work: null, slack: breath, onLine: false, wet: false, done: null, events: [], dropped: [], last: null, long: 1, rest: 0, bar, bell: bell ? { x: 0, y: Math.max(4, site.ground(0) - 2.6), air: bell, full: bell } : null, lineX: 0, sp: null,
   };
   // held: what is in the bag. stone: a rock tied to you, which takes you down fast. It is spent, but it lies where it falls.
   if (stone) d.stone = thing('rock', d.x, 1.4, { pin: 0, loose: true }); for (const h of carried) d.held.push(h);
@@ -62,7 +62,9 @@ export function makeDive(site, { breath = BREATH, jar = 1, half = 2.5, stone = f
   const hurt = (n, by) => { const was = d.air; d.air = Math.min(was, Math.max(0.5, was - n)); d.hits.push({ by, n: Math.round(was - d.air), t: 0 }); };
 
   // What is in the hand to throw. d.sp: null without a spear.
-  if (spear || harpoon || fork) d.sp = makeSpear(d, { slow, arm: harpoon ? 'harpoon' : fork ? 'fork' : barbs ? 'barbs' : 'spear' });
+  /** Breath you give on purpose. */
+  d.spend = hurt;
+  if (spear || harpoon || fork || airgun) d.sp = makeSpear(d, { slow, float, arm: harpoon ? 'harpoon' : fork ? 'fork' : airgun ? 'airgun' : barbs ? 'barbs' : 'spear' });
 
   d.step = (dt, ask) => {
     const real = dt, S = d.sp; if (S) dt = S.time(dt); d.pace = dt / real;

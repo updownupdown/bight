@@ -25,6 +25,8 @@ export function drawDive(u, g, o) {
   if (o.dev && d.sp) { const all = [['slow', o.dev.slow ? 'Slow' : 'Full speed', 76], ['air', o.dev.air ? 'Endless air' : 'Real air', 80]]; let x0 = safe.left + 66; for (const [id, text, w0] of all) { const b = { x: x0, y: H - safe.bottom - 34, w: w0, h: 34 }; u.button({ ...b, text, down: o.down === id }); out.push({ id, ...b, quick: true }); x0 += w0 + 4; } }
   const R0 = 41, sx = W - safe.right - R0 - 8, put = () => { if (!d.sp || d.stone) return; const s = spearAct(d), y0 = H - safe.bottom - R0 - 22 - (tall ? 118 : 116); u.round({ x: sx, y: y0, r: 39, ...s, down: o.spear }); out.push({ id: 'spear', x: sx - 46, y: y0 - 46, w: 92, h: 92, quick: true }); };
   put();
+  // Something big on the line, and a float to give it.
+  if (d.sp?.canFloat() && !d.stone) { const r = 29, y1 = H - safe.bottom - R0 - 22 - (tall ? 118 : 116) - 39 - r - 28; u.round({ x: sx, y: y1, r, icon: 'lineharp', text: 'Float', down: o.down === 'float' }); out.push({ id: 'float', x: sx - r - 6, y: y1 - r - 4, w: r * 2 + 12, h: r * 2 + 20, quick: true }); }
   // A jar of silt, if there is one in the bag.
   const jars = d.held.filter(h => h.kind === 'siltjar').length; if (jars) { const r = 29, b = { x: d.sp && !d.stone ? sx - 39 - r - 16 : sx + R0 - r, y: H - safe.bottom - R0 - 22 - (tall ? 118 : 116) + 10 }; u.round({ ...b, r, kind: 'siltjar', text: 'Silt', down: o.down === 'silt' }); out.push({ id: 'silt', x: b.x - r - 4, y: b.y - r - 4, w: r * 2 + 8, h: r * 2 + 8, quick: true }); if (jars > 1) u.badge(jars, b.x + r - 6, b.y - r + 6); }
   if (!o.buttons) return out;

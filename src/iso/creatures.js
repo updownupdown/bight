@@ -50,14 +50,25 @@ export const MORE = {
 
 /** The spear, its point to the right, held at the middle. arm: which one. */
 const spearModel = (m, arm) => {
+  if (arm === 'bolt') { const I = [168, 170, 190]; m.limb([-0.10, 0, 0], [0.80, 0, 0], 0.012, 0.012, I, { n: 5 }); for (const q of [-1, 1]) m.poly([[1.0, 0.01, 0], [0.78, 0.02, q * 0.05], [0.82, 0.02, 0]], I, { n: [0.1, 0.9, 0.35 * q] }); return; }
   const H = arm === 'harpoon', wood = [150, 108, 86]; m.limb([-0.95, 0, 0], [0.52, 0, 0], 0.020, 0.026, wood, { n: 6 }); m.limb([-0.98, 0, 0], [-0.90, 0, 0], 0.034, 0.030, [226, 198, 160], { n: 6 }); for (const x of [0.40, 0.46, 0.52]) m.limb([x - 0.02, 0, 0], [x + 0.02, 0, 0], 0.036, 0.036, [226, 198, 160], { n: 6 });
   if (H) { const B = [226, 168, 96]; m.limb([0.52, 0, 0], [0.80, 0, 0], 0.026, 0.020, B, { n: 6 }); for (const q of [-1, 1]) { m.poly([[1.02, 0, 0], [0.76, 0.02, q * 0.10], [0.80, 0.02, 0]], B, { n: [0.1, 0.9, 0.35 * q] }); m.poly([[0.78, 0.02, q * 0.02], [0.64, 0.02, q * 0.13], [0.70, 0.02, q * 0.02]], B, { n: [0.1, 0.9, 0.35 * q] }); } return; }
   if (arm === 'fork') { const I = [150, 150, 172]; m.limb([0.54, 0, -0.17], [0.54, 0, 0.17], 0.020, 0.020, I, { n: 6 }); for (const q of [-1, 0, 1]) { m.limb([0.54, 0, q * 0.17], [0.90, 0, q * 0.19], 0.017, 0.004, I, { n: 5 }); m.limb([0.86, 0, q * 0.19], [0.78, 0, q * 0.19 + 0.05], 0.010, 0.003, I, { n: 4 }); } return; }
   const S = [168, 172, 184]; for (const q of [-1, 1]) m.poly([[0.86, 0.01, 0], [0.70, 0.03, q * 0.068], [0.54, 0.02, q * 0.040], [0.54, 0.02, 0]], S, { n: [0.1, 0.8, 0.5 * q], k: q > 0 ? 1.15 : 0.85 }); if (arm === 'barbs') for (let i = 0; i < 3; i++) for (const q of [-1, 1]) m.limb([0.52 - i * 0.09, 0, q * 0.02], [0.42 - i * 0.09, 0, q * 0.095], 0.014, 0.003, BONE, { n: 4 });
 };
+/** The air gun: a stock, a copper barrel with a flask of air under it. What it shoots is a thin bolt. */
+const gunModel = m => {
+  const CU = [214, 132, 84], W = [150, 108, 86], B = [226, 168, 96]; m.limb([-0.44, 0, -0.10], [-0.12, 0, 0], 0.075, 0.045, W, { n: 7 }); m.limb([-0.12, 0, 0], [0.22, 0, 0], 0.045, 0.036, W, { n: 7 }); m.limb([-0.10, 0, 0.035], [0.70, 0, 0.035], 0.028, 0.026, CU, { n: 8, cut: [30, 24, 28] });
+  m.limb([0.04, 0, -0.10], [0.36, 0, -0.10], 0.070, 0.070, CU, { n: 10, round: 1 }); m.limb([0.20, 0, -0.08], [0.20, 0, 0.03], 0.020, 0.020, B, { n: 5 }); for (const x of [0.0, 0.42]) m.limb([x - 0.015, 0, 0.035], [x + 0.015, 0, 0.035], 0.042, 0.042, B, { n: 7 }); m.limb([-0.08, 0, 0], [-0.10, 0, -0.13], 0.022, 0.016, B, { n: 5 });
+};
+/** The float of green glass in its net, and the line down to what pulls at it. */
+function buoy(b, t, { put, model, glow, cord }, night) {
+  const q = b.q, tug = q.spent ? 0 : 0.03 * Math.sin(t * 13), y = b.y + 0.04 * Math.sin(t * 1.9); put(model('buoy', m => { m.ball(0, 0, 0, 0.23, [150, 206, 190], { n: 13, glow: 0.12 }); const R = [226, 198, 160]; for (let k = 0; k < 4; k++) { const a = k * 0.785, c = Math.cos(a), s = Math.sin(a); m.rope(Array.from({ length: 13 }, (_, i) => { const u = i / 12 * 6.283; return [Math.cos(u) * c * 0.236, Math.cos(u) * s * 0.236, Math.sin(u) * 0.236]; }), 0.012, R); } m.rope(Array.from({ length: 13 }, (_, i) => [Math.cos(i / 12 * 6.283) * 0.238, Math.sin(i / 12 * 6.283) * 0.238, 0]), 0.012, R); }), b.x + tug, 0.2, y, 1); glow(b.x, 0.45, -y, 0.5, [170, 230, 210], 0.12 + 0.22 * (night || 0));
+  const x1 = q.x, y1 = q.y - 0.12; cord.rope(Array.from({ length: 8 }, (_, i) => { const u = i / 7, w = Math.sin(u * 3.1416); return [b.x + tug + (x1 - b.x) * u + (q.spent ? 0.10 : 0.03) * Math.sin(t * 2 + i) * w, 0.2, -(y + 0.22 + (y1 - y - 0.22) * u)]; }), 0.015, [226, 198, 160], { n: 4, cut: null });
+}
 /** Your spear and its cord, wherever they are. hand: the place of the hand that holds it, in metres. cord: a mesh of its own, made anew each picture. */
 export function spearing({ d, t, put, model, glow, cord, live }, hand) {
-  const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !['spear', 'harpoon', 'fork'].includes(d.hand)) return; const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
+  const s = d.sp, arm = s ? s.arm : d.hand; if (!s && !['spear', 'harpoon', 'fork', 'airgun'].includes(d.hand)) return; cord.clear(); if (s?.buoy) { buoy(s.buoy, t, { put, model, glow, cord }, d.night); live.push({ m: cord, at: [0, 0, 0, 1] }); } if (arm === 'airgun' && s) return gun({ d, t, put, model, glow, cord, live }, hand); const M = model('spear:' + arm, m => spearModel(m, arm)), aim = s?.stage === 'aim', [hx, hy] = hand;
   if (!s || ['ready', 'aim'].includes(s.stage)) {
     let [dx, dy] = s ? s.dir : [d.face, 0]; if (!aim) { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.34]; } const f = dx < 0 ? -1 : 1, back = aim ? -0.55 * s.k : 0.05, a = Math.atan2(-dy, dx * f) * f, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.012 * Math.sin(t * 40) : 0;
     put(M, hx + dx * back, 0.46, hy + dy * back + shake, 0.92, [f, 1, 0, 0], a); if (s?.ripe > 0) glow(hx + dx * (back + 0.75), 0.7, -(hy + dy * (back + 0.75)), 0.42, [255, 220, 130], 0.8); return;
@@ -65,7 +76,18 @@ export function spearing({ d, t, put, model, glow, cord, live }, hand) {
   const q = s.prey, tx = s.x, ty = s.y, bx = tx - hx, by = ty - hy, l = Math.hypot(bx, by) || 0.01, [dx, dy] = s.stage === 'fly' ? [s.vx, s.vy].map(v => v / (Math.hypot(s.vx, s.vy) || 1)) : s.stage === 'back' && !q && s.wait > 0 ? s.dir : [bx / l, by / l], f = dx < 0 ? -1 : 1, a = Math.atan2(-dy, dx * f) * f, in_ = q ? 0.55 : 0.75; put(M, tx - dx * in_, 0.30, ty - dy * in_, 0.92, [f, 1, 0, 0], a);
   // The cord hangs slack, or hums.
   const x1 = tx - dx * (in_ + 0.9), y1 = ty - dy * (in_ + 0.9), F = s.fight, slack = F ? Math.max(0, F.len - l) * 0.45 + 0.05 : s.stage === 'back' ? 0.10 * l : 0.16 * l, tight = F ? F.strain : 0, N = 9, P = Array.from({ length: N }, (_, i) => { const u = i / (N - 1), w = Math.sin(u * 3.1416); return [hx + (x1 - hx) * u + (tight > 0.2 ? 0.02 * Math.sin(t * 70 + i) * w : 0.03 * Math.sin(t * 3 + i) * w), 0.40, -(hy + (y1 - hy) * u + slack * w)]; });
-  cord.clear(); cord.rope(P, 0.017, [226 + 29 * tight, 198 - 110 * tight, 160 - 100 * tight], { n: 4, cut: null }); live.push({ m: cord, at: [0, 0, 0, 1] });
+  cord.rope(P, 0.017, [226 + 29 * tight, 198 - 110 * tight, 160 - 100 * tight], { n: 4, cut: null }); if (!s.buoy) live.push({ m: cord, at: [0, 0, 0, 1] });
+}
+/** The air gun stays in your hands; only its bolt flies, on a line. */
+function gun({ d, t, put, model, glow, cord, live }, [hx, hy]) {
+  const s = d.sp, F = s.fight, aim = s.stage === 'aim', out = ['fly', 'back', 'fight'].includes(s.stage); let [dx, dy] = s.stage === 'fight' ? [s.x - hx, s.y - hy] : s.stage === 'back' ? [s.x - hx, s.y - hy] : s.dir; if (s.stage === 'ready') { const v = Math.hypot(d.vx, d.vy); [dx, dy] = v > 0.4 ? [d.vx / v, d.vy / v] : [d.face * 0.94, 0.30]; }
+  const l = Math.hypot(dx, dy) || 0.01; dx /= l; dy /= l; const f = dx < 0 ? -1 : 1, a = Math.atan2(-dy, dx * f) * f, kick = s.stage === 'fly' ? -0.16 * Math.max(0, 1 - s.len / 3) : 0, full = aim ? s.k : 0, shake = aim && s.k >= 1 && !(s.ripe > 0) ? 0.010 * Math.sin(t * 40) : 0, G = 0.10 + kick;
+  put(model('airgun', gunModel), hx + dx * G, 0.46, hy + dy * G + shake, 1.05, [f, 1, 0, 0], a); const mx = hx + dx * (G + 0.80), my = hy + dy * (G + 0.80); if (full > 0.02) glow(hx + dx * 0.3, 0.6, -(hy + dy * 0.3), 0.24 + 0.2 * full, [150, 226, 240], 0.45 * full); if (s.ripe > 0) glow(mx, 0.7, -my, 0.45, [255, 220, 130], 0.8);
+  // The puff of air it goes with.
+  if (s.stage === 'fly' && s.len < 6) for (let i = 0; i < 9; i++) { const u = s.len / 6, r = 0.15 + u * (0.4 + 0.5 * ((i * 0.618) % 1)), w = ((i * 0.381) % 1 - 0.5) * 1.1; glow(mx + dx * r - dy * w * u, 0.6, -(my + dy * r + dx * w * u - 0.4 * u * u), 0.10 + 0.05 * (i % 3), [214, 240, 246], 0.75 * (1 - u)); }
+  const B = model('spear:bolt', m => spearModel(m, 'bolt')); if (!out) { put(B, hx + dx * (G + 0.05), 0.47, hy + dy * (G + 0.05) - 0.037 + shake, 0.95, [f, 1, 0, 0], a); return; }
+  const [ux, uy] = s.stage === 'fly' ? [s.vx, s.vy].map(v => v / (Math.hypot(s.vx, s.vy) || 1)) : [dx, dy], g = ux < 0 ? -1 : 1; put(B, s.x - ux * 0.85, 0.30, s.y - uy * 0.85, 0.95, [g, 1, 0, 0], Math.atan2(-uy, ux * g) * g);
+  const x1 = s.x - ux * 0.9, y1 = s.y - uy * 0.9, L = Math.hypot(x1 - mx, y1 - my), slack = F ? Math.max(0, F.len - L) * 0.35 + 0.04 : 0.10 * L, tight = F ? F.strain : 0; cord.rope(Array.from({ length: 11 }, (_, i) => { const u = i / 10, w = Math.sin(u * 3.1416); return [mx + (x1 - mx) * u + (tight > 0.2 ? 0.02 * Math.sin(t * 70 + i) : 0.03 * Math.sin(t * 3 + i)) * w, 0.40, -(my + (y1 - my) * u + slack * w)]; }), 0.014, [226 + 29 * tight, 198 - 110 * tight, 160 - 100 * tight], { n: 4, cut: null }); if (!s.buoy) live.push({ m: cord, at: [0, 0, 0, 1] });
 }
 const FISH = { lantern: 1.10, needle: 0.86, veil: 1.25 };
 /** By night the sea glows where it is stirred: whatever swims draws a pale line behind it, and so does a thrown spear. That is how you see what your jar does not reach. */

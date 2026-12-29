@@ -7,19 +7,22 @@
 import { clamp } from './util.js';
 import { SORTS, open, sortOf, startle } from './life.js';
 
-/** draw: seconds until the arm is full back. reach: metres. speed: metres a second. hold: what is hit stays on. pierce: goes through plates, and kills a hunter. wide: how much further to the side it hits, many: how many small fish it holds at once; on big ones it slides off. */
+/** draw: seconds until the arm is full back. reach: metres. speed: metres a second. hold: what is hit stays on. pierce: goes through plates, and kills a hunter. wide: how much further to the side it hits, many: how many small fish it holds at once; on big ones it slides off. breath: what a shot takes from you, after a short draw and a full one. cord: how much line it has. loud: how far off a shot scares fish. */
 export const ARMS = {
   spear: { name: 'Stone spear', draw: 0.55, reach: 5.6, speed: 13, bite: 1, hold: false, pierce: false },
   barbs: { name: 'Bone barbs', draw: 0.55, reach: 6.6, speed: 14, bite: 1.25, hold: true, pierce: false },
   fork: { name: 'Fork', draw: 0.32, reach: 3.9, speed: 13, bite: 0.6, hold: false, pierce: false, wide: 0.42, many: 3 },
   harpoon: { name: 'Bronze harpoon', draw: 0.95, reach: 7.4, speed: 16, bite: 2.2, hold: true, pierce: true },
+  airgun: { name: 'Air gun', draw: 0.8, reach: 11.5, speed: 27, bite: 2.2, hold: true, pierce: true, breath: [1.5, 4], cord: 11, loud: 5 },
 };
 const BELL = 0.42, RIPE = 0.24, FOCUS = 1.5, CORD = 7.5, SLOW = 0.38;
+/** The line and float. LEASH: from the float down to the fish. NEAR: how close you come to take it in. HANG: how deep it hangs once it is spent. */
+const LEASH = 1.7, NEAR = 1.5, HANG = 3;
 
-/** d: the dive. o: { slow, arm }. ask, once a step: { down, dir: [x, y] or null, off (let go now, and nothing is thrown) } */
-export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
+/** d: the dive. o: { slow, arm, float: whether there is a line and float to clip on }. ask, once a step: { down, dir: [x, y] or null, off (let go now, and nothing is thrown) } */
+export function makeSpear(d, { slow = false, arm = 'spear', float = false } = {}) {
   const A = ARMS[arm], site = d.site, say = (type, more) => d.events.push({ type, ...more });
-  const s = { slow, arm, A, stage: 'ready', t: 0, k: 0, ripe: 0, dir: [d.face || 1, 0], x: d.x, y: d.y, vx: 0, vy: 0, len: 0, prey: null, fight: null, focus: FOCUS, wait: 0, will: null, note: null, hits: 0, throws: 0, down: false, load: [], wills: [] }, SIDE = A.wide || 0;
+  const s = { slow, arm, A, stage: 'ready', t: 0, k: 0, ripe: 0, dir: [d.face || 1, 0], x: d.x, y: d.y, vx: 0, vy: 0, len: 0, prey: null, fight: null, focus: FOCUS, wait: 0, will: null, note: null, hits: 0, throws: 0, down: false, load: [], wills: [], float: float && !ARMS[arm].many, buoy: null }, ROPE = A.cord || CORD, SIDE = A.wide || 0;
   const targets = () => (d.stone ? [] : [...site.fish.filter(q => !(q.hidden > 0.75) && !q.held), ...site.hunters]), isHunter = q => site.hunters.includes(q), isJelly = q => site.jellies.includes(q), jellies = () => (d.stone ? [] : site.jellies), radius = q => (isJelly(q) ? BELL : isHunter(q) ? SORTS.hunter.r : sortOf(q).r) * (q.grown || 1), spec = q => (isHunter(q) ? SORTS.hunter : sortOf(q));
   const unit = (x, y) => { const l = Math.hypot(x, y); return l > 1e-3 ? [x / l, y / l] : null; };
   const power = () => 0.45 + 0.55 * s.k;
@@ -42,11 +45,14 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
 
   // ---------------------------------------------------------------- the arm
   function begin() { s.stage = 'aim'; s.t = s.k = s.ripe = 0; s.led = false; say('draw'); }
-  function cancel() { s.stage = 'ready'; s.k = s.t = 0; s.will = null; }
+  function cancel() { s.stage = 'ready'; s.k = s.t = s.ripe = 0; s.will = null; }
+  /** What a shot from the air gun would take out of you now, in seconds. */
+  s.cost = () => (A.breath ? A.breath[0] + (A.breath[1] - A.breath[0]) * s.k : 0);
   /** Lets go. */
   function loose() {
-    const p = power(); s.popped = false; s.clean = s.ripe > 0; s.throws++; s.will = null; if (Math.abs(s.dir[0]) > 0.15) d.face = Math.sign(s.dir[0]);
-    const dir = helped(s.dir, p), v = A.speed * (0.6 + 0.4 * p) * (s.clean ? 1.12 : 1); s.dir = dir; s.stage = 'fly'; s.t = 0; s.len = 0; s.max = reachOf(p) * (s.clean ? 1.08 : 1); s.x = d.x + dir[0] * 0.5; s.y = d.y + dir[1] * 0.5; s.vx = dir[0] * v; s.vy = dir[1] * v; d.vx -= dir[0] * 0.7; d.vy -= dir[1] * 0.7; say('fling');
+    if (A.breath) { const n = s.cost(); if (d.air < n + 2) { cancel(); s.note = { type: 'glance', x: d.x, y: d.y, t: 0 }; say('no'); return; } d.spend(n, 'Shot'); startle(site, d.x, d.y, A.loud); }
+    const p = power(); s.popped = false; s.clean = s.ripe > 0; s.ripe = 0; s.throws++; s.will = null; if (Math.abs(s.dir[0]) > 0.15) d.face = Math.sign(s.dir[0]);
+    const dir = helped(s.dir, p), v = A.speed * (0.6 + 0.4 * p) * (s.clean ? 1.12 : 1); s.dir = dir; s.stage = 'fly'; s.t = 0; s.len = 0; s.max = reachOf(p) * (s.clean ? 1.08 : 1); s.x = d.x + dir[0] * 0.5; s.y = d.y + dir[1] * 0.5; s.vx = dir[0] * v; s.vy = dir[1] * v; const kick = A.breath ? 1.8 : 0.7; d.vx -= dir[0] * kick; d.vy -= dir[1] * kick; if (A.breath) say('shot'); else say('fling');
   }
   /** Hits something between two places? */
   function struck(x0, y0, x1, y1, wide = 0.12) { let best = null, bt = 2; const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1e-6; for (const q of targets()) { const u = clamp(((q.x - x0) * dx + (q.y - y0) * dy) / l2, 0, 1), m = Math.hypot(x0 + dx * u - q.x, y0 + dy * u - q.y); if (m < radius(q) + wide + SIDE && u < bt) { bt = u; best = q; } } return best; }
@@ -68,7 +74,7 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
     if (isHunter(q) && !A.pierce) { q.full = 14; q.mood = q.warn = q.dash = 0; q.mark = null; q.vx = s.dir[0] * 5; q.vy = s.dir[1] * 5; say('driven'); s.stage = 'back'; s.wait = 0.2; return; }
     q.held = true; q.hidden = 0; q.warn = 0; q.ram = q.snap = q.dash = 0; q.mark = null; s.prey = q;
     if (S.size === 1) { s.stage = 'back'; s.wait = 0; return; }
-    q.vigor ??= S.vigor * (q.grown || 1); q.vigor -= 0.55 * A.bite * (s.clean ? 1.8 : 1) * power(); s.stage = 'fight'; s.fight = { full: S.vigor * (q.grown || 1), size: S.size, len: Math.min(CORD, Math.hypot(q.x - d.x, q.y - d.y) + 0.3), strain: 0, run: 0.7, rest: 0, swing: q.x >= d.x ? 1 : -1, beat: 0, sweet: 0, t: 0, n: 1 };
+    q.vigor ??= S.vigor * (q.grown || 1); q.vigor -= 0.55 * A.bite * (s.clean ? 1.8 : 1) * power(); s.stage = 'fight'; s.fight = { full: S.vigor * (q.grown || 1), size: S.size, len: Math.min(ROPE, Math.hypot(q.x - d.x, q.y - d.y) + 0.3), strain: 0, run: 0.7, rest: 0, swing: q.x >= d.x ? 1 : -1, beat: 0, sweet: 0, t: 0, n: 1 };
   }
 
   // ---------------------------------------------------------------- what is on the line
@@ -82,8 +88,8 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
     if (running) {
       // Away from you, and a little to one side, but not into the ground.
       let ax = ux - uy * 0.55 * f.swing, ay = uy + ux * 0.55 * f.swing; if (q.y > site.ground(q.x) - 1) ay = Math.min(ay, -0.4); const sp = (1.5 + 0.45 * f.size) * strong; q.vx += (ax * sp - q.vx) * Math.min(1, dt * 5); q.vy += (ay * sp - q.vy) * Math.min(1, dt * 5);
-      if (pull) { f.strain += dt / (A.hold ? 1.5 : 1); q.vigor -= dt * 0.35; } else { f.strain = Math.max(0, f.strain - dt * 1.6); f.len = Math.min(CORD, f.len + dt * 2.4); q.vigor -= dt * 0.45; }
-      if (f.strain >= 1) { if (!A.hold) return torn(); f.strain = 0.35; f.len = Math.min(CORD, f.len + 1.6); s.note = { type: 'slip', x: q.x, y: q.y, t: 0 }; say('heave'); }
+      if (pull) { f.strain += dt / (A.hold ? 1.5 : 1); q.vigor -= dt * 0.35; } else { f.strain = Math.max(0, f.strain - dt * 1.6); f.len = Math.min(ROPE, f.len + dt * 2.4); q.vigor -= dt * 0.45; }
+      if (f.strain >= 1) { if (!A.hold) return torn(); f.strain = 0.35; f.len = Math.min(ROPE, f.len + 1.6); s.note = { type: 'slip', x: q.x, y: q.y, t: 0 }; say('heave'); }
     } else {
       q.vx *= Math.exp(-dt * 3); q.vy *= Math.exp(-dt * 3); f.strain = Math.max(0, f.strain - dt * 1.1);
       if (pull && !f.was && f.sweet > 0) { f.len -= 0.5; q.vigor -= 0.45 * A.bite; f.sweet = 0; s.note = { type: 'sweet', x: q.x, y: q.y, t: 0 }; say('ripe'); }
@@ -94,12 +100,33 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
     const nx = q.x - d.x, ny = q.y - d.y, now = Math.hypot(nx, ny) || 0.01; if (now > f.len) { const over = now - f.len, mine = clamp(0.18 + 0.13 * f.size, 0, 0.7) * strong, k = Math.min(1, dt * 9); q.x -= nx / now * over * (1 - mine) * k * 1.4; q.y -= ny / now * over * (1 - mine) * k * 1.4; d.vx += nx / now * over * mine * dt * 13; d.vy += ny / now * over * mine * dt * 13; }
     if (f.len <= 0.85 && q.vigor < f.full * 0.35) q.vigor = 0; s.x = q.x; s.y = q.y;
   }
+  // ---------------------------------------------------------------- the line and float
+  /** Whether what you are fighting could be left to the float. */
+  s.canFloat = () => s.float && !s.buoy && s.stage === 'fight' && !!s.prey && !s.prey.spent && !s.prey.eaten;
+  /** Clips the float to the line and lets go: the fish tires against it by itself, and your hands are free. */
+  s.clip = () => {
+    if (!s.canFloat()) return false; const q = s.prey, f = s.fight; s.buoy = { q, full: f.full, size: f.size, x: q.x, y: Math.max(0.3, q.y - 0.8), turn: 0, way: q.x >= d.x ? 1 : -1, t: 0 };
+    s.prey = s.fight = null; s.stage = 'ready'; s.lull = 0.3; s.note = { type: 'hit', x: q.x, y: q.y, t: 0 }; say('buoyed'); return true;
+  };
+  /** It runs to and fro under the float, slower and slower. Spent, it hangs in the shallows and drifts to your anchor line, until you come by. */
+  function drag(dt) {
+    const b = s.buoy, q = b.q; b.t += dt; if (q.eaten) { s.note = { type: 'eaten', x: q.x, y: q.y, t: 0 }; s.buoy = null; return; }
+    const strong = clamp(q.vigor / b.full, 0.2, 1), bed = site.ground(q.x) - 0.6;
+    if (q.vigor > 0) {
+      q.vigor -= dt * 0.42; b.turn -= dt; if (b.turn <= 0) { b.turn = 1.3 + 0.5 * Math.sin(b.t * 3 + q.id); b.way = Math.abs(q.x - d.lineX) > 15 ? -Math.sign(q.x - d.lineX) : -b.way; } const sp = (1.1 + 0.3 * b.size) * strong, k = Math.min(1, dt * 3);
+      q.vx += (b.way * sp - q.vx) * k; q.vy += ((0.55 * Math.sin(b.t * 2.1) * strong - 0.45 * (1.2 - strong)) - q.vy) * k; if (q.vigor <= 0) { q.spent = true; say('spentfish'); }
+    } else { const k = Math.min(1, dt * 1.5); q.vx += (clamp((d.lineX - q.x) * 0.3, -0.55, 0.55) - q.vx) * k; q.vy += (clamp((HANG - q.y) * 0.6, -1.1, 0.5) - q.vy) * k; if (Math.hypot(q.x - d.x, q.y - d.y) < NEAR && s.stage !== 'fight') { s.buoy = null; land(q); return; } }
+    q.look = 0; const x0 = q.x, y0 = q.y; q.x += q.vx * dt; q.y = clamp(q.y + q.vy * dt, 1.4, Math.max(1.5, bed)); if (solid(q.x, q.y)) { q.x = x0; q.y = Math.max(1.4, y0 - 0.5 * dt); b.way = -b.way; }
+    // The float would rather be at the top, but the line holds it.
+    b.x += (q.x - b.x) * Math.min(1, dt * 3); b.y -= 1.6 * dt; const dx = b.x - q.x, dy = b.y - q.y, l = Math.hypot(dx, dy) || 0.01; if (l > LEASH) { b.x = q.x + dx / l * LEASH; b.y = q.y + dy / l * LEASH; } b.y = Math.max(0.12, b.y);
+  }
   /** A jellyfish comes apart, and the spear goes on. It gives nothing, but it is out of the way until another drifts in. */
   function burst(j) { site.jellies.splice(site.jellies.indexOf(j), 1); (site.burst ||= []).push({ x: j.x, y: j.y, t: 0 }); (site.popped ||= []).push(j); s.hits++; s.popped = true; s.note = { type: 'hit', x: j.x, y: j.y, t: 0 }; say('popped'); }
   function torn() { const q = s.prey; q.held = false; q.scare = 2.5; q.from = { x: d.x, y: d.y }; if (q.rest !== undefined || q.sort === 'warden') q.rest = 3; if (isHunter(q)) { q.full = 6; q.mood = 0; } s.note = { type: 'torn', x: q.x, y: q.y, t: 0 }; s.prey = s.fight = null; s.stage = 'back'; s.wait = 0.4; say('torn'); }
-  function caught() { const q = s.prey; s.prey = s.fight = null; q.held = false; s.note = { type: 'got', x: d.x, y: d.y - 0.6, t: 0 }; if (isHunter(q)) { q.sort = 'hunter'; say('killed'); } d.bring(q); s.stage = 'ready'; s.lull = 0.15; }
-  /** The dive is over. What is on the line and nearly done comes up with you; the rest swims off. */
-  s.end = home => { if (home) unload(); else for (const q of s.load.splice(0)) { q.held = false; q.scare = 2; } const q = s.prey; if (!q) return; if (home) { s.fight = null; caught(); } else { q.held = false; q.scare = 2; s.prey = s.fight = null; } };
+  function land(q) { q.held = false; s.note = { type: 'got', x: d.x, y: d.y - 0.6, t: 0 }; if (isHunter(q)) { q.sort = 'hunter'; say('killed'); } d.bring(q); }
+  function caught() { const q = s.prey; s.prey = s.fight = null; land(q); s.stage = 'ready'; s.lull = 0.15; }
+  /** The dive is over. What is on the line or the float comes up with you; without you, it swims off. */
+  s.end = home => { if (s.buoy) { const q = s.buoy.q; s.buoy = null; if (home) land(q); else { q.held = q.spent = false; q.scare = 2; } } if (home) unload(); else for (const q of s.load.splice(0)) { q.held = false; q.scare = 2; } const q = s.prey; if (!q) return; if (home) { s.fight = null; caught(); } else { q.held = false; q.scare = 2; s.prey = s.fight = null; } };
 
   // ---------------------------------------------------------------- one step
   /** Time runs slower while you aim, for as long as your focus lasts. real: seconds on the clock. */
@@ -108,7 +135,7 @@ export function makeSpear(d, { slow = false, arm = 'spear' } = {}) {
   s.drag = () => (s.stage === 'aim' ? 0.55 : s.stage === 'fight' ? 0.7 : 1);
   s.step = (dt, ask, real = dt) => {
     ask ||= {}; if (s.note && (s.note.t += real) > 1.1) s.note = null; s.lull = Math.max(0, (s.lull || 0) - real); const press = ask.down && !s.down, lift = !ask.down && s.down; s.down = !!ask.down;
-    if (d.stone) { if (s.stage === 'aim') cancel(); return; }
+    if (s.buoy) drag(dt); if (d.stone) { if (s.stage === 'aim') cancel(); return; }
     if (press && s.stage === 'ready' && !s.lull) begin(); else if (press) s.eager = real;   // pressed too early: it starts as soon as the spear is back
     if (s.stage === 'ready' && s.eager && ask.down && !s.lull) { s.eager = 0; begin(); } if (lift) s.eager = 0;
     if (s.stage === 'aim') {
