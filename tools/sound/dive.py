@@ -145,3 +145,11 @@ def cloud():
     for k, (i, j) in enumerate([('214186', '166510'), ('51161', '401346'), ('214191', '166510')]):
         shard = mix(*[(even(clank(q, r, 0.03)), -3 * n - 2, 0.03 * n + 0.012 * k) for n, (q, r) in enumerate([(i, 0.62), ('214190', 0.7), ('51161', 0.8)])]); puff = curve(lp(hp(speed(cut('403764', 170 + k, 171.2 + k), 0.45), 70), 480), (0, 0), (0.25, 1), (1.0, 0.6), (2.3, 0))
         yield wet(mix((even(lp(shard, 2100)), -1, 0), (even(thud(k, 0.6, 500)), -2, 0), (even(fade(lp(speed(snap(cut(j, 0, 0.4)), 0.6), 1200), 0.002, 0.2)), -7, 0.02), (even(puff), -7, 0.1), (even(speed(bubbles(k + 5, 0.9), 0.85)), -13, 0.25)), 1500, 0.6, 670 + k)
+@shot('airgun', 'dive', 'Air gun', 'Pressed air throws the spear')
+def airgun():
+    for k, (i, r) in enumerate([('324538', 0.5), ('324537', 0.46), ('324530', 0.48)]):
+        hiss = curve(lp(hp(speed(snap(cut('212139', 0, 0.7)), 0.7 - 0.04 * k), 250), 2000), (0, 1), (0.12, 0.8), (0.45, 0))
+        yield wet(mix((even(fade(lp(speed(snap(cut(i, 0, 0.5)), r), 1100), 0.0008, 0.3)), 0, 0), (even(thud(k, 0.5, 420)), -2, 0), (even(hiss), -8, 0.01), (even(speed(bubbles(k, 0.8), 1.0)), -4, 0.09), (even(lp(speed(cut(['75540', '75542', '75544'][k]), 0.7), 1500)), -9, 0.05)), 1700, 0.5, 680 + k)
+@shot('buoy', 'dive', 'Float clipped on', 'The fish is tied to a float and starts to rise')
+def buoy():
+    for k in range(3): yield wet(mix((even(cord(690 + k, 0.2, (50, 80, 60))), -5, 0), (even(lp(np.tanh(2 * even(knocks()[k])), 1500)[:int(0.12 * SR)]), 0, 0.2), (even(rush('403764', 60 + k, 60.9 + k, 1.0, 700)), -8, 0.26), (even(speed(bubbles(k + 1, 0.8), 1.15)), -7, 0.3)), 1700, 0.4, 690 + k)

@@ -126,6 +126,8 @@ export const NAMES = {
   spent: ["dive", "It gives up", "The fish stops fighting"],
   popped: ["dive", "Jellyfish bursting", "Your spear goes through it"],
   cloud: ["dive", "Silt jar breaking", "Clay cracks, and mud spreads in the water"],
+  airgun: ["dive", "Air gun", "Pressed air throws the spear"],
+  buoy: ["dive", "Float clipped on", "The fish is tied to a float and starts to rise"],
   press: ["ui", "Button", "You press a button"],
   pick: ["ui", "Picking", "You choose something"],
   no: ["ui", "Not possible", "That does not work here"],
