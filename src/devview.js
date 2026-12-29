@@ -5,7 +5,7 @@ import { TRAITS } from './places.js';
 import { iconOf } from './treeview.js';
 import { makeTouch } from './touch.js';
 
-const KINDS = ['timber', 'cord', 'frond', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'fish', 'mussels', 'meal', 'water', 'siltjar'], TOOLS = ['spear', 'fork', 'bar', 'harpoon', 'goggles', 'fins'], TABS = [['items', 'Items', 'chest'], ['tech', 'Tech', 'tree'], ['world', 'World', 'map'], ['spear', 'Spear', 'spear'], ['hook', 'Hook', 'hook']], HOURS = [['Dawn', 5.6], ['Noon', 12], ['Evening', 17.8], ['Night', 21]];
+const KINDS = ['timber', 'cord', 'frond', 'plastic', 'cloth', 'barrel', 'float', 'iron', 'copper', 'rock', 'clay', 'sand', 'pewter', 'bone', 'skin', 'fish', 'mussels', 'meal', 'water', 'siltjar'], TOOLS = ['spear', 'fork', 'bar', 'harpoon', 'goggles', 'fins'], TABS = [['items', 'Items', 'chest'], ['tech', 'Tech', 'tree'], ['world', 'World', 'map'], ['spear', 'Spear', 'spear']], HOURS = [['Dawn', 5.6], ['Noon', 12], ['Evening', 17.8], ['Night', 21]];
 /** opts: { roomy, stats }, kept with the settings. does: { copy, fresh, changed }. */
 export function makeDev(opts, does) {
   const t = makeTouch(), v = { open: false, side: 'bottom', size: 0, area: null, touch: t, tab: 'items', to: 'chest', n: 5 }; let g = null;
@@ -30,14 +30,10 @@ export function makeDev(opts, does) {
       ['Press Spear and slide to aim. Let go to throw.', 'Slide back to the middle to call it off.'].forEach((line, i) => u.text(line, x + p, y + 74 + i * 20, { size: 13.5, tone: 'dim' })); const end = y + 64;
       flip('Time slows while you aim', opts.slow, end + 66, () => { opts.slow = !opts.slow; does.changed(); }); flip('Air never runs out', opts.air, end + 104, () => { opts.air = !opts.air; does.changed(); });
       pick([['spear', 'Stone'], ['barbs', 'Barbs'], ['fork', 'Fork'], ['harpoon', 'Harpoon']], g.gear.hand === 'fork' ? 'fork' : g.own('harpoon') ? 'harpoon' : g.own('barbs') ? 'barbs' : g.own('spear') ? 'spear' : null, x + p, end + 130, room, id => { if (id === 'fork') { g.grant('spear'); g.grant('fork'); g.equip('hand', 'fork'); } else { g.grant('harpoon', id === 'harpoon'); g.grant('barbs', id !== 'spear'); g.grant('spear', true); if (g.gear.hand !== id) g.equip('hand', id === 'harpoon' ? id : 'spear'); } does.changed(); }); press([['practise', 'Dive to practise', 'spear']], y + h - 50, 1, () => (does.practise() ? 'did' : 'no'), 42);
-    } else if (v.tab === 'hook') {
-      pick([['new', 'Throw it yourself'], ['old', 'As it is now']], opts.cast === false ? 'old' : 'new', x + p, y + 58, room, id => { opts.cast = id === 'new'; does.changed(); });
-      (opts.cast === false ? ['Press Hook when something is near.', 'It takes the nearest thing by itself.'] : ['Press Hook and slide to aim. Let go to throw.', 'A short tap throws at what is nearest.', 'Then hold to pull, and slide to swing the line.', 'It takes up to four things on the way in.', 'Two palm leaves make a cord, under Build, Gear.']).forEach((line, i) => u.text(line, x + p, y + 122 + i * 22, { size: 13.5, tone: 'dim' }));
-      press([['adrift', opts.cast === false ? 'Set sail' : 'Sail to a line of drift', 'hook']], y + h - 50, 1, () => (does.adrift() ? 'did' : 'no'), 42);
     } else {
       let by = press(HOURS.map(([n, hr]) => [hr, n]), y + 56, 4, hr => { g.hour = hr; does.changed(); return 'did'; }) + 4; const end = y + h - 134;
       grid(Object.entries(TRAITS), 3, 40, by, end, ([id, q], bx, yy, cw, ch) => { const on = g.place?.trait === id; u.card(bx, yy, cw, ch, on); u.text(q.name, bx + cw / 2, yy + ch / 2 + 1, { size: 12.5, weight: 600, align: 'center', tone: on ? 'gold' : 'ink' }); return () => { const ok = g.goTo(id); does.changed(); return ok ? 'did' : 'no'; }; });
-      press([['sounds', 'Listen to every sound', 'sound']], y + h - 128, 1, id => { does[id](); return 'did'; }, 36);
+      press([['adrift', 'Line of drift', 'hook'], ['sounds', 'Every sound', 'sound']], y + h - 128, 2, id => (does[id]() === false ? 'no' : 'did'), 36);
       flip('Frame time', opts.stats, y + h - 66, () => { opts.stats = !opts.stats; does.changed(); }); press([['walk', 'Walk an island'], ['copy', 'Copy my voyage'], ['fresh', 'New voyage']], y + h - 46, 3, id => (does[id]() === false ? 'no' : 'did'), 36);
     }
   };
